@@ -657,3 +657,25 @@ test('a newer night calibration supersedes a previously validated fit',()=>{
   const newer=c.calcSalaryEst(2026,10,{nightFit:{...model,validatedMonth:'2026-09'}});
   assert.equal(newer.nightRate,300);
 });
+
+test('cleared payroll rate fields use the engine defaults and preserve explicit zero',()=>{
+  const c=formEnv();
+  for(const key of Object.keys(c.Payroll.standardPayRules))c.fields['sal_'+key].value='';
+  assert.equal(c.saveSalaryForm(),true);
+  for(const [key,rate] of Object.entries(c.Payroll.standardPayRules))assert.equal(c.SAL[key],rate);
+  c.fields.sal_sickRate.value='0';assert.equal(c.saveSalaryForm(),true);
+  assert.equal(c.SAL.sickRate,0);
+});
+
+test('HR overtime and cash-settlement hours remain reference data after roster edits',()=>{
+  const c=env(),ref=JSON.parse(fs.readFileSync(path.join(__dirname,'../private-import/2026-09-payroll.json')));
+  c.SAL=c.Payroll.attachReference(c.SAL,ref);
+  const base=c.calcSalaryEst(2026,9);
+  const hr={overtimeHourRows:[26,26],expiredCompPaidH:52};
+  c.SAL=c.Payroll.attachReference(c.SAL,{...ref,sourceDetails:{periodOnly:true,hrAttendance:hr}});
+  const e=c.calcSalaryEst(2026,9);
+  assert.deepEqual(e.hrAttendance,hr);assert.equal(e.otPay,base.otPay);assert.equal(e.net,base.net);
+  c.OTD['2026-09-10']=0;
+  assert.equal(c.calcSalaryEst(2026,9).otPay,0);
+  assert.deepEqual(c.calcSalaryEst(2026,9).hrAttendance,hr);
+});

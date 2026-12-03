@@ -8,6 +8,18 @@
   const number=v=>!['number','string'].includes(typeof v)||(typeof v==='string'&&v.trim()==='')?null:
     (Number.isFinite(Number(v))&&Number(v)>=0?Number(v):null);
   const money=v=>Math.round((number(v)||0)+1e-8);
+  const standardPayRules=Object.freeze({sickRate:0.5,personalRate:1,otTier1Rate:1.33340,otTier2Rate:1.66670});
+  function hourlyWage(monthlyBase){return (number(monthlyBase)??0)/240;}
+  function monthlyLeaveDeductions(days){
+    let sickRaw=0,personalRaw=0;
+    for(const day of days){
+      sickRaw+=day.dayLeaveHourly*day.daySickH*day.sickRate;
+      personalRaw+=day.dayLeaveHourly*day.dayPersonalH*day.personalRate;
+    }
+    // The statement posts one deduction after all dates and leave types are combined.
+    const leaveDed=money(sickRaw+personalRaw),sickDed=money(sickRaw);
+    return {leaveDed,sickDed,personalDed:leaveDed-sickDed};
+  }
   const incomeKeys=['baseSum','proposal','otherIncome','otTaxFree','otTaxable','holidayPay','nightPay'];
   const deductionKeys=['fixedDed','leaveDed','laborPensionSelf'];
   const totalKeys=['income','deduction','net'];
@@ -104,7 +116,7 @@
   function dailyOT(kind,worked,ordinaryOT,hourly,r1,r2){
     worked=Math.max(0,Math.min(12,number(worked)||0));
     const h=Math.max(0,Math.min(4,number(ordinaryOT)||0));
-    r1=number(r1)===null?4/3:r1;r2=number(r2)===null?5/3:r2;
+    r1=number(r1)??standardPayRules.otTier1Rate;r2=number(r2)??standardPayRules.otTier2Rate;
     if(kind==='rest')return{weekdayH:0,holidayH:worked,front:0,back:0,ordinary:0,
       holiday:hourly*(Math.min(worked,2)*r1+Math.min(Math.max(0,worked-2),6)*r2+Math.max(0,worked-8)*(1+r2))};
     if(kind==='holiday')return{weekdayH:0,holidayH:worked,front:0,back:0,ordinary:0,
@@ -125,7 +137,7 @@
       const checked=slip(record.slip),s=checked.data;
       if(!checked.valid||!(s.weekdayH>0)||s.weekdayH%4!==0)continue;
       const historical=ruleAt(source,key+'-25');
-      if((historical.otWageBase||s.baseSum)/240!==hourly||
+      if(hourlyWage(historical.otWageBase||s.baseSum)!==hourly||
           historical.otTier1Rate!==rule.otTier1Rate||historical.otTier2Rate!==rule.otTier2Rate||
           historical.payRounding!=='nearest')continue;
       const count=s.weekdayH/4,paid=s.otTaxFree+s.otTaxable;
@@ -164,7 +176,7 @@
   function roundPay(value,policy){return policy==='floor'?Math.floor(value+1e-7):Math.round(value+1e-7);}
   const fixedKeys=['base','meal','transport','position','union','welfare','laborIns','healthIns','otherDed'];
   const ruleDefaults={night:0,nightMode:'shift',nightWindowStart:1200,nightWindowEnd:480,nightPolicy:'auto',nightRateSource:'unconfirmed',
-    otWageBase:0,leaveWageBase:0,otTier1Rate:1.3334,otTier2Rate:1.6667,sickRate:.5,personalRate:1,
+    otWageBase:0,leaveWageBase:0,...standardPayRules,
     payRounding:'nearest',dayRuleMode:'roster',weeklyDayKinds:[],laborPensionWage:0,laborPensionSelfRate:0,laborPensionEmployerRate:6,
     // 天災假（颱風停班）：依「天然災害發生事業單位勞工出勤管理及工資給付要點」第 7 點，未出勤宜不扣發工資；
     // 2026-10 公司薪資條：12h 班停班列天災假 8h、未扣款、排定加班 4h 不給 → 預設 normalOnly。
@@ -185,6 +197,7 @@
       .sort((a,b)=>a.effectiveFrom.localeCompare(b.effectiveFrom));
     const out=ruleSnapshot(rows.length?source.ruleBaseline||source:source);
     for(const row of rows)if(row.effectiveFrom<=date)for(const key of ruleKeys)if(row[key]!==undefined)out[key]=Array.isArray(row[key])?row[key].slice():row[key];
+    for(const key of Object.keys(standardPayRules))out[key]=number(out[key])??standardPayRules[key];
     return out;
   }
   // Clock ranges are relative to the start of the shift. Null means their location
@@ -304,6 +317,14 @@
     s.monthly[parsed.month]={...previous};
     if(!slip(previous.slip).valid)Object.assign(s.monthly[parsed.month],{slip:parsed.slip,referenceSource:'provided-payslip',inputVersion:3});
     const target=s.monthly[parsed.month];
+    // HR's settlement hours document a payment. Daily attendance drives earnings.
+    const hr=details.hrAttendance;
+    if(details.periodOnly&&hr){
+      const rows=Array.isArray(hr.overtimeHourRows)?hr.overtimeHourRows.map(number):[];
+      const settled=number(hr.expiredCompPaidH);
+      if(!rows.length||rows.includes(null)||settled===null)throw Error('HR 工時參照資料不完整');
+      target.hrAttendance={overtimeHourRows:rows,expiredCompPaidH:settled};
+    }
     const calibration=calibrateNight(parsed.month,target.slip,details.nightBaseline);
     if(calibration&&slip(target.slip).data.nightPay===parsed.slip.nightPay&&!target.nightCalibration)target.nightCalibration=calibration;
     const current={...(details.fixedIncome||{}),...(details.fixedDeduction||{})};
@@ -426,5 +447,5 @@
     const hourMismatches=Object.keys(hourValues).filter(k=>s[k]!==null&&number(hourValues[k])!==null&&Math.abs(s[k]-hourValues[k])>.001);
     return{...checked,rows,deltas,hourMismatches,matched:checked.valid&&!est.incomplete&&!hourMismatches.length&&rows.every(r=>r.delta===0)&&totalKeys.every(k=>deltas[k]===0)};
   }
-  return{number,money,migrate,period,slip,parseImport,dailyOT,fullShiftOtCents,suspensionHours,suspensionWorkPay,nightUnits,roundPay,salaryAt,monthSalary,ruleAt,ruleSnapshot,ruleKeys,attendanceRanges,nightAllowance,calibrateNight,automaticNightCalibration,attachReference,inferNightRule,validateNightRule,historyAudit,fixedKeys,reconcile,incomeKeys,deductionKeys,totalKeys,hourKeys,optionalKeys};
+  return{number,money,standardPayRules,hourlyWage,monthlyLeaveDeductions,migrate,period,slip,parseImport,dailyOT,fullShiftOtCents,suspensionHours,suspensionWorkPay,nightUnits,roundPay,salaryAt,monthSalary,ruleAt,ruleSnapshot,ruleKeys,attendanceRanges,nightAllowance,calibrateNight,automaticNightCalibration,attachReference,inferNightRule,validateNightRule,historyAudit,fixedKeys,reconcile,incomeKeys,deductionKeys,totalKeys,hourKeys,optionalKeys};
 });
