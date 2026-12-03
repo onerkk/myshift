@@ -1479,9 +1479,8 @@ const SAL_DEFAULT={
   otWageBase:0,leaveWageBase:0,
   // 勞退：自願提繳是員工扣款；公司提繳只顯示，不扣實領。
   laborPensionWage:0,laborPensionSelfRate:0,laborPensionEmployerRate:6,
-  otTier1Rate:1.33340,otTier2Rate:1.66670,
+  ...Payroll.standardPayRules,
   payRounding:'nearest',nightPolicy:'auto',dayRuleMode:'roster',weeklyDayKinds:[],
-  sickRate:0.5,personalRate:1,
   disasterPolicy:'normalOnly',disasterWorkRate:0,
   // 每期只保存真正會變動的輸入，以及公司薪資條的「核對值」。核對值不得反向覆蓋公式結果。
   monthly:{},
@@ -1598,10 +1597,11 @@ function setSalPeriod(y,m,data){
 }
 function _leaveId(lt){return String((lt&&lt.id)||"").toLowerCase()}
 function _leaveName(lt){return String((lt&&lt.name)||"")}
-function leaveWageDeductRate(lt){
+function leaveWageDeductRate(lt,date){
+  const rules=Payroll.ruleAt(SAL,date);
   const id=_leaveId(lt),nm=_leaveName(lt);
-  if(id==="sick"||nm.indexOf("病假")>=0)return Math.max(0,+SAL.sickRate||0);
-  if(id==="personal"||nm.indexOf("事假")>=0){const r=Number(SAL.personalRate);return Number.isFinite(r)?Math.max(0,r):1;}
+  if(id==="sick"||nm.indexOf("病假")>=0)return rules.sickRate;
+  if(id==="personal"||nm.indexOf("事假")>=0)return rules.personalRate;
   return 0;
 }
 function leaveNumber(v){return v!==null&&v!==undefined&&v!==""&&Number.isFinite(+v)?+v:null}
@@ -1774,7 +1774,7 @@ async function loadPayrollReference(){
       return reference;
     }));
     if(unlock){
-      const response=await fetch('./private-import/'+unlock[1]+'.enc',{signal:controller.signal,cache:'no-cache'});
+      const response=await fetch('./private-import/'+unlock[1]+'.enc?v=420',{signal:controller.signal,cache:'no-cache'});
       if(!response.ok)throw Error('Private reference unavailable');
       const bytes=new Uint8Array(await response.arrayBuffer());
       const secret=Uint8Array.from(atob(unlock[2].replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
@@ -1970,11 +1970,11 @@ function calcSalaryEst(y,m,options={}){
   const pp=calcPayPeriod(y,m);if(!pp||!rot())return null;
   const period=getSalPeriod(y,m),n=Payroll.number;
   const monthSalary=Payroll.monthSalary(SAL,salPeriodKey(y,m)),baseSum=monthSalary.baseSum,monthRule=Payroll.ruleAt(SAL,salPeriodKey(y,m)+'-25');
-  const hourly=baseSum/240,otHourly=(monthRule.otWageBase>0?monthRule.otWageBase:baseSum)/240;
-  const leaveHourly=(monthRule.leaveWageBase>0?monthRule.leaveWageBase:baseSum)/240;
+  const hourly=Payroll.hourlyWage(baseSum),otHourly=Payroll.hourlyWage(monthRule.otWageBase||baseSum);
+  const leaveHourly=Payroll.hourlyWage(monthRule.leaveWageBase||baseSum);
   const sh=rot().h,dailyOT=Math.max(0,sh-8),uid=fbUser&&fbUser.uid,notes=[],days=[];
   let annualH=0,disasterH=0,disasterAbsentH=0,legacyLeaveCount=0,disasterWorkedH=0,disasterPayRaw=0,disasterDedRaw=0,disasterOtCut=0,disasterAutoCount=0,disasterPaidRaw=0,disasterPaidOtH=0;
-  let sickH=0,personalH=0,autoFront=0,autoBack=0,holidayH=0,holidayRaw=0,ordinaryRaw=0,sickRaw=0,personalRaw=0;
+  let sickH=0,personalH=0,autoFront=0,autoBack=0,holidayH=0,holidayRaw=0,ordinaryRaw=0;
   const fullShiftUnit=sh===12?Payroll.fullShiftOtCents(SAL,salPeriodKey(y,m),otHourly,monthRule):null;
   let usedFullShiftUnit=false;
   const historicalFit=Object.prototype.hasOwnProperty.call(options,'nightFit')?options.nightFit:!options.skipNightFit?automaticNightRule(salPeriodKey(y,m)):null;
@@ -1993,8 +1993,8 @@ function calcSalaryEst(y,m,options={}){
     const cy=dt.getFullYear(),cm=dt.getMonth()+1,cd=dt.getDate(),key=ek(cy,cm,cd);
     const shift=gs(cy,cm,cd),isWork=!!(shift&&shift!=="休"),o=period.days[key]||{};
     const daySalary=Payroll.salaryAt(SAL,key),dayRule=Payroll.ruleAt(SAL,key);
-    const dayOtHourly=(dayRule.otWageBase>0?dayRule.otWageBase:daySalary.baseSum)/240;
-    const dayLeaveHourly=(dayRule.leaveWageBase>0?dayRule.leaveWageBase:daySalary.baseSum)/240;
+    const dayOtHourly=Payroll.hourlyWage(dayRule.otWageBase||daySalary.baseSum);
+    const dayLeaveHourly=Payroll.hourlyWage(dayRule.leaveWageBase||daySalary.baseSum);
     const weekly=dayRule.dayRuleMode==='weekly'&&Array.isArray(dayRule.weeklyDayKinds)?dayRule.weeklyDayKinds[dt.getDay()]:'work';
     const kind=['work','rest','holiday'].includes(o.kind)?o.kind:(['rest','holiday'].includes(weekly)?weekly:'work');
     const leaves=options.leaveOverrides&&Object.prototype.hasOwnProperty.call(options.leaveOverrides,key)?options.leaveOverrides[key]:getPayrollLeaves(key),sum=summarizeRegularLeaveForDay(leaves,sh,uid);
@@ -2030,7 +2030,7 @@ function calcSalaryEst(y,m,options={}){
         // 照給金額（資訊列）：正常工時按固定時薪，排定加班按當日倍率；已包含在本薪與平日加班費內，不重複相加。
         const regH=Math.min(8,disasterHours),otH=dayRule.disasterPolicy==='paid'?Math.min(normalOT,Math.max(0,disasterHours-8)):0;
         const front=Math.min(2,otH),back=Math.max(0,otH-2);
-        disasterPaidRaw+=regH*(daySalary.baseSum/240)+front*dayOtHourly*dayRule.otTier1Rate+back*dayOtHourly*dayRule.otTier2Rate;disasterPaidOtH+=otH;
+        disasterPaidRaw+=regH*Payroll.hourlyWage(daySalary.baseSum)+front*dayOtHourly*dayRule.otTier1Rate+back*dayOtHourly*dayRule.otTier2Rate;disasterPaidOtH+=otH;
       }
     }
     const paidHours=isWork?Math.max(0,Math.min(8,sh)-sum.totalHours)+normalOT:0;
@@ -2075,7 +2075,6 @@ function calcSalaryEst(y,m,options={}){
     const ordinaryPay=fullBlock?fullShiftUnit:pay.ordinary;
     ordinaryRaw+=ordinaryPay;
     if(fullBlock)usedFullShiftUnit=true;
-    sickRaw+=daySickH*dayLeaveHourly*dayRule.sickRate;personalRaw+=dayPersonalH*dayLeaveHourly*dayRule.personalRate;
     if(worked>0){workedDays++;workedHours+=worked;}
     const dayAuto=dayRule.nightMode!=='hour'&&['auto','unconfirmed'].includes(dayRule.nightPolicy);
     const fitted=dayAuto&&nightFit;
@@ -2099,7 +2098,7 @@ function calcSalaryEst(y,m,options={}){
         else if(!autoRule&&((night.basis==='shift'&&['auto','unconfirmed'].includes(dayRule.nightPolicy))||['legacy-unverified','unconfirmed'].includes(dayRule.nightRateSource)))notes.push('nightEstimate');
       }
     }
-    days.push({key,shift,kind,worked,shiftHours:sh,dayOtHourly,dayLeaveHourly,disasterHours,normalOT:pay.weekdayH,holidayH:pay.holidayH,
+    days.push({key,shift,kind,worked,shiftHours:sh,dayOtHourly,dayLeaveHourly,sickRate:dayRule.sickRate,personalRate:dayRule.personalRate,disasterHours,normalOT:pay.weekdayH,holidayH:pay.holidayH,
       ordinaryPay,nightUnits,nightUnknown,nightHours:night.hours,nightAmount:night.amount,nightRate:nightRule.night,nightBasis:night.basis,
       nightSource:fitted?'history-matched':calibrated?'payslip-calibrated':dayRule.nightRateSource,daySickH,dayPersonalH,legacyWageH,sickOrLeaveH:sum.totalHours,
       disasterWorked:!!(tyMeta.worked&&tyHours>0)||suspendedWorkH>0,suspendedWorkH,disasterAuto:!!tyMeta.auto,disasterText:tyMeta.text||''});
@@ -2118,8 +2117,7 @@ function calcSalaryEst(y,m,options={}){
   const nightAutoPay=Payroll.roundPay(nightRaw,'nearest');
   const nightPay=nightAutoPay;
   const sickPayH=sickH,personalPayH=personalH;
-  // The statement posts a single leave deduction. Allocate its rounding remainder to personal leave.
-  const leaveDed=Payroll.money(sickRaw+personalRaw),sickDed=Payroll.money(sickRaw),personalDed=leaveDed-sickDed;
+  const {sickDed,personalDed,leaveDed}=Payroll.monthlyLeaveDeductions(days);
   const proposal=n(period.proposal)||0,otherIncome=n(period.otherIncome)||0;
   const pensionWage=n(monthRule.laborPensionWage)||0,pensionSelfRate=n(monthRule.laborPensionSelfRate)||0,pensionEmployerRate=n(monthRule.laborPensionEmployerRate)===null?6:n(monthRule.laborPensionEmployerRate);
   const laborPensionSelf=Math.round(pensionWage*pensionSelfRate/100),laborPensionEmployer=Math.round(pensionWage*pensionEmployerRate/100);
@@ -2139,7 +2137,7 @@ function calcSalaryEst(y,m,options={}){
     const months=salaryCalendarMonths(pp.sd,pp.ed);
     if(payrollLeaveState.uid!==uid||payrollLeaveState.loading||payrollLeaveState.error||(!payrollLeaveState.ownHistoryLoaded&&months.some(k=>!payrollLeaveState.months.includes(k))))notes.push('leaveNotReady');
   }
-  const est={annualH,disasterH,disasterAbsentH,disasterWorkedH,disasterPay,disasterDed,disasterPaid,disasterPaidOtH,disasterOtCut,disasterPolicy:monthRule.disasterPolicy,disasterAutoCount,legacyLeaveCount,hourly,otHourly,leaveHourly,baseSum,proposal,otherIncome,nightCount,sickH,personalH,sickPayH,personalPayH,
+  const est={hrAttendance:period.hrAttendance,annualH,disasterH,disasterAbsentH,disasterWorkedH,disasterPay,disasterDed,disasterPaid,disasterPaidOtH,disasterOtCut,disasterPolicy:monthRule.disasterPolicy,disasterAutoCount,legacyLeaveCount,hourly,otHourly,leaveHourly,baseSum,proposal,otherIncome,nightCount,sickH,personalH,sickPayH,personalPayH,
     fullShiftUnit:usedFullShiftUnit?fullShiftUnit:null,healthIns:monthSalary.healthIns,healthInsSourceMonth:monthSalary.healthInsSourceMonth,
     otH,weekdayH,holidayH,autoOtH,otPay,holidayPay,rawOtPay,otTaxFree,otTaxable,nightPay,nightAutoPay,sickDed,personalDed,leaveDed,
     pensionWage,pensionSelfRate,pensionEmployerRate,laborPensionSelf,laborPensionEmployer,income,deduction,fixedDed,net,totalFront,totalBack,
@@ -2282,7 +2280,7 @@ function saveSalaryForm(){
     if(periodEnd<periodStart)throw Error(lang==='zh'?'計薪迄日不可早於起日。':'Tanggal akhir harus setelah tanggal mulai.');
     if(salaryRangeDays(periodStart,periodEnd)>MAX_SALARY_PERIOD_DAYS)throw Error(lang==='zh'?`計薪區間最多 ${MAX_SALARY_PERIOD_DAYS} 天。`:`Maksimal ${MAX_SALARY_PERIOD_DAYS} hari.`);
     const next=Object.assign({},SAL),globals=['base','meal','transport','position','night','union','welfare','laborIns','healthIns','otherDed','laborPensionWage','laborPensionSelfRate','laborPensionEmployerRate','otWageBase','leaveWageBase','otTier1Rate','otTier2Rate','sickRate','personalRate','disasterWorkRate'];
-    for(const k of globals){if(!document.getElementById('sal_'+k))continue;const value=read('sal_'+k);next[k]=value===null?(k==='otTier1Rate'?1.3334:k==='otTier2Rate'?1.6667:0):value;}
+    for(const k of globals){if(!document.getElementById('sal_'+k))continue;const value=read('sal_'+k);next[k]=value??Payroll.standardPayRules[k]??0;}
     next.disasterPolicy=choice('disasterPolicy',['paid','normalOnly','unpaid'],['paid','normalOnly','unpaid'].includes(SAL.disasterPolicy)?SAL.disasterPolicy:'normalOnly');
     if(next.disasterPolicy!==SAL.disasterPolicy)next.disasterPolicySource='user';
     if(!(next.base>0))throw Error(lang==='zh'?'請先填職能俸':'Isi gaji pokok');
@@ -3191,7 +3189,7 @@ function updateLeaveTimePreview(date){
     lines.push(isZh?`預估實領${d.net<=0?'減少':'增加'} ${money(d.net)} · 儲存後 ${netMoney}`:`Estimasi bersih ${d.net>0?'+':'−'}${money(d.net)} · Sesudah ${netMoney}`);
     if(impact.after.incomplete)lines.push(isZh?'依目前計薪規則試算；待核對項目見薪資頁。':'Estimasi memakai aturan saat ini; rincian di halaman gaji.');
   }else if(hours.regularHours){
-    const rate=leaveWageDeductRate(v.lt);
+    const rate=leaveWageDeductRate(v.lt,date);
     lines.push(isZh?(rate>0?`正常請假依扣薪時薪 × ${hours.regularHours}h × ${rate} 計算。`:'正常請假不扣本薪；加班依所選時段換算。'):'Potongan mengikuti jenis cuti dan jam yang dipilih.');
   }
   box.textContent=lines.join("\n");
@@ -5534,8 +5532,14 @@ function salaryReconciliationHtml(est){
   if(est.dataPending)return `<p class="payroll-help">${salaryNoteText('leaveNotReady')}</p>`;
   const isZh=lang==='zh',labels=salaryFieldLabels(),hasTarget=check.rows.some(r=>r.actual!==null)||Object.values(check.deltas).some(x=>x!==null);
   if(!hasTarget)return '';
+  const hr=est.hrAttendance;
+  const hrRows=Array.isArray(hr?.overtimeHourRows)?hr.overtimeHourRows.map(Payroll.number):[];
+  const showHr=hrRows.length>0&&!hrRows.includes(null)&&Payroll.number(hr.expiredCompPaidH)!==null;
+  const hrText=showHr?(isZh?
+    `HR 加班時數為 ${hrRows.join(' ＋ ')} 小時，屆期未休補折發工資 ${Number(hr.expiredCompPaidH)} 小時列作核對。加班費依逐日班表計入一次。`:
+    `Rincian jam lembur HR: ${hrRows.join(' + ')} jam. Pencairan sisa cuti pengganti: ${Number(hr.expiredCompPaidH)} jam untuk dicocokkan. Lembur dihitung sekali dari jadwal harian.`):'';
   const delta=n=>n===null?'—':n===0?'':(n>0?'+':'−')+studioMoney(Math.abs(n));
-  return `<section class="payroll-reconciliation"><div class="payroll-reconciliation-title"><h3>${isZh?'估算與薪資條核對':'Estimasi vs slip'}</h3><span class="source-badge">${est.nightCalibration?(isZh?'校準估算':'Estimasi terkalibrasi'):check.matched?(isZh?'分項一致':'Cocok'):(isZh?'待核對':'Periksa')}</span></div><p>${isZh?'差額＝估算 − 公司；應扣的負差額表示少扣。':'Selisih = estimasi − slip. Selisih potongan negatif berarti potongan kurang.'}</p>${(()=>{const s=check.data||{},g=Payroll.number(s.generalH),sw=Payroll.number(s.weekdayH),ew=Payroll.number(est.weekdayH);
+  return `<section class="payroll-reconciliation">${hrText?'<p>'+hrText+'</p>':''}<div class="payroll-reconciliation-title"><h3>${isZh?'估算與薪資條核對':'Estimasi vs slip'}</h3><span class="source-badge">${est.nightCalibration?(isZh?'校準估算':'Estimasi terkalibrasi'):check.matched?(isZh?'分項一致':'Cocok'):(isZh?'待核對':'Periksa')}</span></div><p>${isZh?'差額＝估算 − 公司；應扣的負差額表示少扣。':'Selisih = estimasi − slip. Selisih potongan negatif berarti potongan kurang.'}</p>${(()=>{const s=check.data||{},g=Payroll.number(s.generalH),sw=Payroll.number(s.weekdayH),ew=Payroll.number(est.weekdayH);
       if(!(g>0)||sw===null||ew===null||ew-sw<g-1e-3)return'';
       return `<p class="payroll-help payroll-action">${isZh?`公司列「一般加班 ${g}h」＝排定加班沒做、不給加班費；App 仍算平日加班 ${ew}h（公司 ${sw}h）。請在沒加班那天的日期彈窗把加班改成實際時數，差額會自動消失。`:`Slip mencatat lembur umum ${g} jam tidak dikerjakan; ubah jam lembur pada hari itu.`}</p>`;})()}<div class="payroll-net-compare"><span>${isZh?'班表估算實領':'Estimasi bersih'}<strong>${studioMoney(est.net)}</strong></span><span>${isZh?'與公司差額':'Selisih bersih'}<strong>${delta(check.deltas.net)}</strong></span></div><table><caption>${isZh?'薪資逐項對照':'Perbandingan komponen'}</caption><thead><tr><th scope="col">${isZh?'項目 / 差額':'Item / selisih'}</th><th scope="col">${isZh?'估算':'Estimasi'}</th><th scope="col">${isZh?'公司':'Slip'}</th></tr></thead><tbody>${check.rows.map(r=>`<tr><th scope="row">${labels[r.key]}<small class="${r.delta?'payroll-difference':''}">${delta(r.delta)}</small></th><td>${r.estimate===null?'—':studioMoney(r.estimate)}</td><td>${r.actual===null?'—':studioMoney(r.actual)}</td></tr>`).join('')}${Payroll.totalKeys.map(k=>`<tr class="payroll-total"><th scope="row">${labels[k]}<small>${delta(check.deltas[k])}</small></th><td>${studioMoney(est[k])}</td><td>${check.data[k]===null?'—':studioMoney(check.data[k])}</td></tr>`).join('')}</tbody></table>${check.hourMismatches&&check.hourMismatches.length?`<p class="payroll-callout">${isZh?'公司與班表時數不符：':'Jam berbeda dari slip: '}${check.hourMismatches.map(k=>labels[k]).join('、')}</p>`:''}${!check.valid?`<p class="payroll-callout">${check.errors.length?esc(check.errors.join('；')):(isZh?'薪資條欄位尚未填齊；不會標示為已核對。':'Slip belum lengkap.')}</p>`:''}</section>`;
 }
