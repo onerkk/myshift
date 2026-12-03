@@ -102,3 +102,29 @@ test('manual bonus changes during a reference fetch are preserved, and stale par
   for(const p of pending.slice(0,3))p.resolve({ok:true,json:async()=>pick(p.url)});
   await old;assert.equal(c.writes.length,1);
 });
+test('private statement requires the fragment key and preserves later user deductions',async()=>{
+  const {webcrypto,randomBytes,createCipheriv}=require('node:crypto');
+  const c=context();
+  await c.loadPayrollReference();
+  const reference={...october,month:'2030-02',sourceDetails:{periodOnly:true,
+    fixedDeduction:{...october.sourceDetails.fixedDeduction,healthIns:1029},
+    nightBaseline:{version:2,source:'app-screenshot',policy:'prorated',shiftHours:12,workedDays:10,
+      workedHours:100,equivalentShifts:5,nightRate:350,nightPay:1750,baseSum:october.slip.baseSum,
+      otPay:october.slip.otTaxFree+october.slip.otTaxable,otHours:72}},
+    slip:{...october.slip,nightPay:2000,income:59516,fixedDed:2440,deduction:5739,net:53777}};
+  assert.equal(Payroll.slip(reference.slip).valid,true);
+  const iv=randomBytes(12),secret=randomBytes(32),cipher=createCipheriv('aes-256-gcm',secret,iv);
+  const bytes=Buffer.concat([iv,cipher.update(JSON.stringify(reference)),cipher.final(),cipher.getAuthTag()]);
+  c.crypto=webcrypto;c.TextDecoder=TextDecoder;c.atob=atob;c.alert=()=>{};c.lang='zh';c.PAY_VIEW=null;c.setUiTab=t=>{c.tab=t};
+  c.history={replaceState:()=>{c.location.hash=''}};c.location={hash:'#payroll=2030-02.'+randomBytes(32).toString('base64url')};
+  c.fetch=async()=>({ok:true,arrayBuffer:async()=>bytes});
+  await c.loadPayrollReference();assert.equal(c.SAL.monthly['2030-02'],undefined);
+  c.location.hash='#payroll=2030-02.'+secret.toString('base64url');
+  await c.loadPayrollReference();assert.equal(c.tab,'pay');assert.equal(c.location.hash,'');
+  assert.equal(c.SAL.monthly['2030-02'].slip.net,53777);
+  assert.equal(Payroll.automaticNightCalibration(c.SAL,'2030-02').rate,400);
+  assert.equal(Payroll.monthSalary(c.SAL,'2030-01').healthIns,1129);
+  assert.equal(Payroll.monthSalary(c.SAL,'2030-03').healthIns,1029);
+  c.SAL.wageHistory.push({source:'user-change',effectiveFrom:'2030-03-01',healthIns:1222});
+  assert.equal(Payroll.monthSalary(c.SAL,'2030-03').healthIns,1222);
+});

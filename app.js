@@ -376,7 +376,7 @@ function _doAuthInit(){
   // user's roster. Only restore the user document before showing/editing it.
   loadAppConfig();
   _autoLocateOnLogin();
-  return cloudLoad().then(()=>{
+  return cloudLoad().then(restored=>{
     if(!current())return;
     _cloudLoading=false;render();
     // Touch this document only after its restore has finished: even the SDK's
@@ -385,7 +385,7 @@ function _doAuthInit(){
     // These reads must not wait for loginTouch/salary writes or each other.
     // loadLeaves already includes the full own history and synchronizes ALD.
     loadLeaves();loadAdminEv();
-    loadPayrollReference().then(()=>{if(current())render()});
+    if(restored!==false)loadPayrollReference().then(()=>{if(current())render()});
   }).catch(e=>{if(current()){_cloudLoading=false;render();console.log("auth init err",e)}});
 }
 // 登入後自動定位：權限已授予就重抓最新位置，確保天氣對應實際所在地
@@ -593,7 +593,7 @@ function cloudLoad(){
     if(!current())return;
     _loading=false;
     console.log("cloudLoad err",e);
-    render();
+    render();return false;
   });
 }
 let fbLoginPending=false,fbLogoutPending=false;
@@ -1731,7 +1731,7 @@ function sSAL(){
   // 雲端：只寫到自己的 users 文件 sal 欄位
   if(fbUser){
     const uid=fbUser.uid,payload={sal:JSON.stringify(SAL)};
-    fsEnqueue(()=>fbDb.collection("users").doc(uid).set(payload,{merge:true}),"salSave").catch(e=>{console.log("salSave err",e)});
+    return fsEnqueue(()=>fbDb.collection("users").doc(uid).set(payload,{merge:true}),"salSave").then(()=>true,e=>{console.log("salSave err",e);return false});
   }
 }
 // 登入後從雲端拉回薪資（雲端有就用雲端，並更新本機快取）
@@ -1756,25 +1756,51 @@ async function loadPayrollReference(){
   // statement to another account just because salary amounts happen to match.
   const user=fbUser;
   if(!user||user.emailVerified!==true||String(user.email||'').toLowerCase()!=='onerkk@gmail.com')return;
+  // The private link conveys only a decryption key in the fragment (never sent in HTTP).
+  const unlock=typeof location==='undefined'?null:/^#payroll=(\d{4}-(?:0[1-9]|1[0-2]))\.([A-Za-z0-9_-]{43})$/.exec(location.hash);
   // 新增公司薪資條：轉錄成 private-import/<月>-payroll.json，登記月份並把版本號加一，所有裝置會自動補載。
   const REFERENCE_VERSION=353,months=['2026-08','2026-09','2026-10'];
-  if(SAL.referenceVersion===REFERENCE_VERSION&&SAL.referenceOwnerUid===user.uid&&months.every(k=>Payroll.slip((SAL.monthly[k]||{}).slip).valid)){payrollReferenceState='ready';return;}
+  const cached=SAL.referenceVersion===REFERENCE_VERSION&&SAL.referenceOwnerUid===user.uid&&months.every(k=>Payroll.slip((SAL.monthly[k]||{}).slip).valid);
+  if(cached&&!unlock){payrollReferenceState='ready';return;}
   const request=++payrollReferenceRequest;
   payrollReferenceState='loading';
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),6000);
   try{
-    const references=await Promise.all(months.map(async month=>{
+    const references=cached?[]:await Promise.all(months.map(async month=>{
       const response=await fetch(`./private-import/${month}-payroll.json?v=${REFERENCE_VERSION}`,{signal:controller.signal,cache:'no-cache'});
       if(!response.ok)throw Error('Payroll reference unavailable');
       const reference=await response.json(),parsed=Payroll.parseImport(JSON.stringify(reference));
       if(parsed.month!==month)throw Error('Payroll reference month mismatch');
       return reference;
     }));
+    if(unlock){
+      const response=await fetch('./private-import/'+unlock[1]+'.enc',{signal:controller.signal,cache:'no-cache'});
+      if(!response.ok)throw Error('Private reference unavailable');
+      const bytes=new Uint8Array(await response.arrayBuffer());
+      const secret=Uint8Array.from(atob(unlock[2].replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+      const key=await crypto.subtle.importKey('raw',secret,'AES-GCM',false,['decrypt']);
+      const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},key,bytes.slice(12));
+      const reference=JSON.parse(new TextDecoder().decode(plain));
+      if(reference.month!==unlock[1]||!reference.sourceDetails?.periodOnly)throw Error('Private reference mismatch');
+      references.push(reference);
+    }
     if(request!==payrollReferenceRequest||!fbUser||fbUser.uid!==user.uid)return;
     let next=SAL;for(const reference of references)next=Payroll.attachReference(next,reference);
     SAL=next;SAL.referenceOwnerUid=user.uid;SAL.referenceVersion=REFERENCE_VERSION;
-    normalizeSal();sSAL();payrollReferenceState='ready';
-  }catch(e){if(request===payrollReferenceRequest&&fbUser&&fbUser.uid===user.uid)payrollReferenceState='error';}
+    normalizeSal();const save=sSAL();
+    if(unlock){
+      if(await save===false)throw Error('Private reference sync failed');
+      if(request!==payrollReferenceRequest||fbUser?.uid!==user.uid)return;
+      history.replaceState(history.state,'',location.pathname+location.search);
+      const [y,m]=unlock[1].split('-').map(Number);PAY_VIEW={y,m};setUiTab('pay');
+    }
+    payrollReferenceState='ready';
+  }catch(e){
+    if(request===payrollReferenceRequest&&fbUser&&fbUser.uid===user.uid){
+      payrollReferenceState='error';
+      if(unlock)alert(lang==='zh'?'薪資單同步未完成。請檢查網路、確認本月沒有不同的薪資單，再重新開啟完整連結。':'Slip belum diimpor. Periksa jaringan dan slip yang sudah tersimpan, lalu buka kembali tautan lengkap.');
+    }
+  }
   finally{clearTimeout(timer);}
 }
 function payrollHistoryEstimates(beforeMonth){
@@ -2044,7 +2070,7 @@ function calcSalaryEst(y,m,options={}){
     if(worked>0){workedDays++;workedHours+=worked;}
     const dayAuto=dayRule.nightMode!=='hour'&&['auto','unconfirmed'].includes(dayRule.nightPolicy);
     const fitted=dayAuto&&nightFit;
-    const calibrated=dayAuto&&!fitted&&nightCalibration&&key>=nightCalibration.baseline.periodStart;
+    const calibrated=dayAuto&&!fitted&&nightCalibration&&(nightCalibration.version===2||key>=nightCalibration.baseline.periodStart);
     const autoRule=fitted||(calibrated?nightCalibration:null);
     const nightRule={...dayRule,night:autoRule?autoRule.rate:dayRule.night,
       nightPolicy:autoRule?autoRule.policy:['attendance','prorated','full'].includes(dayRule.nightPolicy)?dayRule.nightPolicy:'prorated'};
@@ -2082,7 +2108,8 @@ function calcSalaryEst(y,m,options={}){
   const nightAutoPay=Payroll.roundPay(nightRaw,'nearest');
   const nightPay=nightAutoPay;
   const sickPayH=sickH,personalPayH=personalH;
-  const sickDed=Math.round(sickRaw+1e-8),personalDed=Math.round(personalRaw+1e-8),leaveDed=sickDed+personalDed;
+  // The statement posts a single leave deduction. Allocate its rounding remainder to personal leave.
+  const leaveDed=Payroll.money(sickRaw+personalRaw),sickDed=Payroll.money(sickRaw),personalDed=leaveDed-sickDed;
   const proposal=n(period.proposal)||0,otherIncome=n(period.otherIncome)||0;
   const pensionWage=n(monthRule.laborPensionWage)||0,pensionSelfRate=n(monthRule.laborPensionSelfRate)||0,pensionEmployerRate=n(monthRule.laborPensionEmployerRate)===null?6:n(monthRule.laborPensionEmployerRate);
   const laborPensionSelf=Math.round(pensionWage*pensionSelfRate/100),laborPensionEmployer=Math.round(pensionWage*pensionEmployerRate/100);
