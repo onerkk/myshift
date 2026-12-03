@@ -208,7 +208,18 @@
   // divide the slip amount by today's editable roster or leave totals.
   function calibrateNight(month,official,baseline){
     const check=slip(official),b=baseline||{};
-    if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month||'')||!check.valid||b.version!==1||b.source!=='app-screenshot'||
+    if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month||'')||!check.valid||b.source!=='app-screenshot')return null;
+    // Newer screenshots show equivalent shifts directly, without the calendar boundaries.
+    if(b.version===2){
+      const units=number(b.equivalentShifts),days=number(b.workedDays),hours=number(b.workedHours),sh=number(b.shiftHours);
+      if(b.policy!=='prorated'||!(units>0&&days>=units&&Number.isInteger(days)&&sh>0&&sh<=12&&hours>0&&hours<=days*sh)||
+          !(number(b.nightRate)>0)||money(units*b.nightRate)!==number(b.nightPay)||
+          number(b.baseSum)!==check.data.baseSum||number(b.otPay)!==check.data.otTaxFree+check.data.otTaxable||
+          check.data.weekdayH===null||check.data.holidayH===null||number(b.otHours)!==check.data.weekdayH+check.data.holidayH||!(check.data.nightPay>0))return null;
+      return {version:2,source:'payslip-calibrated',sourceMonth:month,sourceNightPay:check.data.nightPay,
+        sourceUnits:units,shiftHours:sh,rate:check.data.nightPay/units,policy:b.policy,verified:false,baseline:{...b}};
+    }
+    if(b.version!==1||
         !['attendance','prorated','full'].includes(b.policy))return null;
     const validDate=value=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(value||''))return false;
       const date=new Date(value+'T00:00:00Z');return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===value;};
@@ -264,6 +275,8 @@
   function attachReference(source,raw){
     const parsed=parseImport(JSON.stringify(raw)),s=migrate(source),details=raw.sourceDetails||{};
     const previous=s.monthly[parsed.month]||{};
+    if(details.periodOnly&&slip(previous.slip).valid&&JSON.stringify(slip(previous.slip).data)!==JSON.stringify(parsed.slip))
+      throw Error('此月份已有另一份有效薪資單');
     // A user's later saved, complete statement wins over the bundled reference.
     s.monthly[parsed.month]={...previous};
     if(!slip(previous.slip).valid)Object.assign(s.monthly[parsed.month],{slip:parsed.slip,referenceSource:'provided-payslip',inputVersion:3});
@@ -277,6 +290,20 @@
       if(target.bonusSources[key]!=='manual'&&!(number(previous[key])>0)){
         target[key]=slip(target.slip).data[key];target.bonusSources[key]='provided-payslip';
       }
+    }
+    if(details.periodOnly){
+      // Carry a documented deduction change forward only while the prior setting still applies.
+      // Income effective dates on a statement do not establish earlier deduction rates.
+      if(!target.deductionForecast){
+        const forecast={},prior=Object.keys(source.monthly||{}).filter(k=>k<parsed.month&&source.monthly[k]?.fixedSalary).sort().pop();
+        const before=prior?source.monthly[prior].fixedSalary:{};
+        for(const key of Object.keys(details.fixedDeduction||{})){
+          if(fixedKeys.includes(key)&&number(before[key])!==null&&number(current[key])!==null&&before[key]!==current[key])
+            forecast[key]={before:before[key],after:current[key]};
+        }
+        target.deductionForecast=forecast;
+      }
+      return s;
     }
     for(const k of fixedKeys)if(number(current[k])!==null&&(!(number(s[k])>0)||(details.fixedIncomeHistory||[]).some(r=>number(r[k])===number(s[k]))))s[k]=number(current[k]);
     const history=Array.isArray(s.wageHistory)?s.wageHistory.slice():[];
@@ -297,6 +324,15 @@
   }
   function monthSalary(source,month){
     const result=salaryAt(source,month+'-25'),saved=source.monthly&&source.monthly[month]&&source.monthly[month].fixedSalary;
+    const latest=Object.keys(source.monthly||{}).filter(k=>k<month&&source.monthly[k]?.fixedSalary).sort().pop();
+    if(!saved&&latest){
+      const observed=source.monthly[latest];
+      for(const [key,change] of Object.entries(observed.deductionForecast||{})){
+        const edited=(source.wageHistory||[]).some(r=>r.source==='user-change'&&r.effectiveFrom.slice(0,7)>=latest&&r.effectiveFrom<=month+'-25'&&number(r[key])!==null);
+        if(!edited&&result[key]===change.before)result[key]=change.after;
+      }
+      result.fixedDed=['union','welfare','laborIns','healthIns','otherDed'].reduce((v,k)=>v+(number(result[k])||0),0);
+    }
     if(saved){for(const key of fixedKeys)if(number(saved[key])!==null)result[key]=number(saved[key]);
       result.baseSum=['base','meal','transport','position'].reduce((v,k)=>v+(number(result[k])||0),0);
       result.fixedDed=['union','welfare','laborIns','healthIns','otherDed'].reduce((v,k)=>v+(number(result[k])||0),0);}

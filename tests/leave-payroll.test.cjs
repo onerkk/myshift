@@ -619,3 +619,10 @@ test('announcements are recorded even on days without a shift, and keep the star
   assert.equal(c.TYM['2026-10-23'].stopOnly,true);assert.equal(c.TYD['2026-10-23'],undefined);assert.equal(c.EVS['2026-10-23'],undefined);
   assert.equal(c.TYM['2026-10-24'].fromHour,15);assert.ok(c.TYD['2026-10-24']>0);assert.equal(c.calls,1);
 });
+test('sick and personal leave share a single monthly rounding step',()=>{
+  const c=env();c.SAL.base=25390;c.shifts['2026-09-11']='早';
+  c.leavesCache['2026-09-10']=[record('sick',0,240)];
+  c.leavesCache['2026-09-11']=[record('personal',0,60)];
+  const e=c.calcSalaryEst(2026,9);
+  assert.equal(e.leaveDed,317);assert.equal(e.sickDed+e.personalDed,e.leaveDed);
+});
