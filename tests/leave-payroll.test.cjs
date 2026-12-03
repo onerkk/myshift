@@ -626,3 +626,34 @@ test('sick and personal leave share a single monthly rounding step',()=>{
   const e=c.calcSalaryEst(2026,9);
   assert.equal(e.leaveDed,317);assert.equal(e.sickDed+e.personalDed,e.leaveDed);
 });
+
+test('full four-hour blocks select cent precision from matching statements and still follow roster edits',()=>{
+  const c=env();c.SAL.base=0;
+  for(const suffix of ['08','09','10']){
+    const file=path.join(__dirname,'../private-import/2026-'+suffix+'-payroll.json');
+    c.SAL=c.Payroll.attachReference(c.SAL,JSON.parse(fs.readFileSync(file)));
+  }
+  // Reconstruct each ordinary-hours pattern, independent of the unknown dates.
+  for(const [month,count,paid] of [[8,11,10888],[9,13,12867],[10,16,15836]]){
+    c.shifts={};for(let d=1;d<=count;d++)c.shifts[c.ek(2026,month,d)]='早';
+    const e=c.calcSalaryEst(2026,month);
+    assert.equal(e.otPay,paid);
+    if(month===10){
+      assert.equal(e.fullShiftUnit,989.78);
+      c.OTD['2026-10-01']=1;
+      const partial=c.calcSalaryEst(2026,month);
+      assert.equal(partial.weekdayH,61);
+      assert.equal(partial.otPay,Math.round(15*989.78+39590/240*1.3334));
+      assert.ok(partial.notes.includes('fullShiftCentEstimate'));
+    }else assert.equal(e.fullShiftUnit,null);
+  }
+  c.SAL.payRounding='floor';assert.equal(c.calcSalaryEst(2026,10).fullShiftUnit,null);
+});
+test('a newer night calibration supersedes a previously validated fit',()=>{
+  const {c,reference}=septemberEnv();c.SAL=c.Payroll.attachReference(c.SAL,reference);
+  const model={policy:'prorated',rate:300,validatedMonth:'2026-08'};
+  const e=c.calcSalaryEst(2026,9,{nightFit:model});
+  assert.equal(e.nightPay,reference.slip.nightPay);assert.equal(e.nightFit,null);
+  const newer=c.calcSalaryEst(2026,10,{nightFit:{...model,validatedMonth:'2026-09'}});
+  assert.equal(newer.nightRate,300);
+});
