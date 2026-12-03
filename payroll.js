@@ -112,6 +112,29 @@
     return{weekdayH:h,holidayH:0,front:Math.min(h,2),back:Math.max(0,h-2),
       ordinary:hourly*(Math.min(h,2)*r1+Math.max(0,h-2)*r2),holiday:0};
   }
+  // For 12-hour rosters, test a full four-hour block against this account's
+  // statements. Only select cent precision if it explains a difference from
+  // monthly rounding. Partial blocks retain the normal tier calculation.
+  function fullShiftOtCents(source,month,hourly,rule){
+    if(rule.payRounding!=='nearest'||!(hourly>0))return null;
+    const raw=dailyOT('work',12,4,hourly,rule.otTier1Rate,rule.otTier2Rate).ordinary;
+    const unit=money(raw*100)/100;
+    let matches=0,distinguishes=false;
+    for(const [key,record] of Object.entries(source.monthly||{})){
+      if(key>month||!record?.slip)continue;
+      const checked=slip(record.slip),s=checked.data;
+      if(!checked.valid||!(s.weekdayH>0)||s.weekdayH%4!==0)continue;
+      const historical=ruleAt(source,key+'-25');
+      if((historical.otWageBase||s.baseSum)/240!==hourly||
+          historical.otTier1Rate!==rule.otTier1Rate||historical.otTier2Rate!==rule.otTier2Rate||
+          historical.payRounding!=='nearest')continue;
+      const count=s.weekdayH/4,paid=s.otTaxFree+s.otTaxable;
+      if(money(unit*count)!==paid)return null;
+      matches++;
+      if(money(raw*count)!==paid)distinguishes=true;
+    }
+    return matches>=3&&distinguishes?unit:null;
+  }
   // 班別落在停班時段內的時數。startMinute：班別起點（0–1439）；
   // stopFrom(offsetDay)：該日（0＝班別起始日、1＝翌日…）停班自幾分起算（0＝全日），非停班回傳 null。
   function suspensionHours(startMinute,shiftHours,stopFrom){
@@ -324,12 +347,21 @@
   }
   function monthSalary(source,month){
     const result=salaryAt(source,month+'-25'),saved=source.monthly&&source.monthly[month]&&source.monthly[month].fixedSalary;
-    const latest=Object.keys(source.monthly||{}).filter(k=>k<month&&source.monthly[k]?.fixedSalary).sort().pop();
-    if(!saved&&latest){
-      const observed=source.monthly[latest];
-      for(const [key,change] of Object.entries(observed.deductionForecast||{})){
-        const edited=(source.wageHistory||[]).some(r=>r.source==='user-change'&&r.effectiveFrom.slice(0,7)>=latest&&r.effectiveFrom<=month+'-25'&&number(r[key])!==null);
-        if(!edited&&result[key]===change.before)result[key]=change.after;
+    if(!saved){
+      const prior=Object.keys(source.monthly||{}).filter(k=>k<month&&source.monthly[k]?.fixedSalary).sort();
+      // Subsequent statements can confirm the same rate with an empty change
+      // list. Replay consecutive changes rather than discarding their origin.
+      let start=prior.length;
+      while(start>0&&source.monthly[prior[start-1]].deductionForecast)start--;
+      for(const k of prior.slice(start)){
+        const record=source.monthly[k];
+        for(const [key,change] of Object.entries(record.deductionForecast)){
+          const edited=(source.wageHistory||[]).some(r=>r.source==='user-change'&&r.effectiveFrom.slice(0,7)>=k&&r.effectiveFrom<=month+'-25'&&number(r[key])!==null&&(!Array.isArray(r.changedKeys)||r.changedKeys.includes(key)));
+          if(!edited&&result[key]===change.before){
+            result[key]=change.after;
+            if(key==='healthIns')result.healthInsSourceMonth=k;
+          }
+        }
       }
       result.fixedDed=['union','welfare','laborIns','healthIns','otherDed'].reduce((v,k)=>v+(number(result[k])||0),0);
     }
@@ -394,5 +426,5 @@
     const hourMismatches=Object.keys(hourValues).filter(k=>s[k]!==null&&number(hourValues[k])!==null&&Math.abs(s[k]-hourValues[k])>.001);
     return{...checked,rows,deltas,hourMismatches,matched:checked.valid&&!est.incomplete&&!hourMismatches.length&&rows.every(r=>r.delta===0)&&totalKeys.every(k=>deltas[k]===0)};
   }
-  return{number,money,migrate,period,slip,parseImport,dailyOT,suspensionHours,suspensionWorkPay,nightUnits,roundPay,salaryAt,monthSalary,ruleAt,ruleSnapshot,ruleKeys,attendanceRanges,nightAllowance,calibrateNight,automaticNightCalibration,attachReference,inferNightRule,validateNightRule,historyAudit,fixedKeys,reconcile,incomeKeys,deductionKeys,totalKeys,hourKeys,optionalKeys};
+  return{number,money,migrate,period,slip,parseImport,dailyOT,fullShiftOtCents,suspensionHours,suspensionWorkPay,nightUnits,roundPay,salaryAt,monthSalary,ruleAt,ruleSnapshot,ruleKeys,attendanceRanges,nightAllowance,calibrateNight,automaticNightCalibration,attachReference,inferNightRule,validateNightRule,historyAudit,fixedKeys,reconcile,incomeKeys,deductionKeys,totalKeys,hourKeys,optionalKeys};
 });

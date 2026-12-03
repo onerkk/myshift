@@ -211,3 +211,15 @@ test('matching component values cannot hide wrong totals or contradictory attend
   assert.equal(Payroll.reconcile({...est,net:27601},official).matched,false);
   const result=Payroll.reconcile({...est,sickPayH:7},official);assert.equal(result.matched,false);assert.deepEqual(result.hourMismatches,['sickH']);
 });
+
+test('repeated and consecutive statement deductions survive payroll months and unrelated salary edits',()=>{
+  const source={base:25000,healthIns:900,monthly:{
+    '2030-01':{fixedSalary:{healthIns:850},deductionForecast:{healthIns:{before:900,after:850}}},
+    '2030-02':{fixedSalary:{healthIns:850},deductionForecast:{}},
+    '2030-03':{fixedSalary:{healthIns:810},deductionForecast:{healthIns:{before:850,after:810}}}
+  },wageHistory:[{effectiveFrom:'2030-04-01',source:'user-change',base:30000,healthIns:900,changedKeys:['base']}]};
+  assert.equal(Payroll.monthSalary(source,'2029-12').healthIns,900);
+  assert.equal(Payroll.monthSalary(source,'2030-04').healthIns,810);
+  source.wageHistory.push({effectiveFrom:'2030-05-01',source:'user-change',healthIns:900,changedKeys:['healthIns']});
+  assert.equal(Payroll.monthSalary(source,'2030-05').healthIns,900);
+});
