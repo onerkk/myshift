@@ -1455,3 +1455,16 @@ body.v4 .personal-leave {font-variant-numeric:tabular-nums}
 .pl-entry {padding-top:6px;justify-content:flex-start}
 .pl-entry small,.pl-records header span,.pl-period small {color:var(--v4-ink2);font-size:.82rem}
 .personal-leave .v4-pill {margin-top:10px}
+
+/* Dates organize the ledger; each leave has its own aligned monetary figure. */
+.pl-records article {margin:12px 0;padding:0;border:1px solid #9bbbd14d;border-radius:16px;background:linear-gradient(145deg,#213f59ed,#142c48e8);box-shadow:inset 0 1px 0 #ffffff24,0 4px 12px #06162933}
+.pl-records article header {padding:10px 14px;border-bottom:1px solid #c5e0f02e}
+.pl-records .pl-entry {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:12px 14px;align-items:start}
+.pl-records .pl-entry + .pl-entry {border-top:1px solid #c5e0f025}
+.pl-entry > :not(.pl-cost) {grid-column:1}
+.pl-entry > .pl-cost {grid-column:2;grid-row:1 / span 3;align-self:center;text-align:end}
+.pl-cost {display:grid;gap:2px;font-variant-numeric:tabular-nums}
+.pl-cost b {color:#ffe2ac;font-size:1.05rem}
+.pl-cost small {color:#d1e0ee;font-size:.8rem}
+.mine .pl-cost {margin-block:8px}
+@media(max-width:350px){.pl-records .pl-entry{padding:10px;column-gap:6px}}

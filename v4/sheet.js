@@ -44,9 +44,10 @@ window.modalLeaveHtml=function(y,m,d){
     }).join('')}</section>`;
   }
   if(fbUser&&myLeaves.length){
+    const amounts=personalDayAmounts(date);
     html+=`<section class="v4-card v4-leave-list mine"><h3>${studioIcon('leave',17)}${zh?'我的請假':'Cuti saya'}</h3>${myLeaves.map(l=>{
       const lt=getLT(l.leaveType);
-      return `<div class="v4-leave-row" style="--lt:${lt?lt.color:'#999'}"><div class="v4-leave-row-top"><span><b>${esc(leaveRecordLabel(l))}</b><small>🕒 ${esc(formatLeaveRange(l,date))}</small></span><button class="v4-btn danger" onclick="removeLeave('${date}','${l.leaveType}','${l.docId||''}')">${zh?'取消':'Batal'}</button></div>${l.reason?`<small class="reason">💬 ${esc(l.reason)}</small>`:''}${!hasPreciseLeaveTime(l)?`<small class="warn">⚠️ ${zh?'舊紀錄沒有起訖時間；薪資暫沿用舊推算。建議取消後重登。':'Data lama tanpa waktu; masukkan ulang untuk akurat.'}</small>`:''}</div>`;
+      return `<div class="v4-leave-row" style="--lt:${lt?lt.color:'#999'}"><div class="v4-leave-row-top"><span><b>${esc(leaveRecordLabel(l))}</b><small>🕒 ${esc(formatLeaveRange(l,date))}</small></span><button class="v4-btn danger" onclick="removeLeave('${date}','${l.leaveType}','${l.docId||''}')">${zh?'取消':'Batal'}</button></div>${personalLossLabel(amounts.get(l))}${l.reason?`<small class="reason">💬 ${esc(l.reason)}</small>`:''}${!hasPreciseLeaveTime(l)?`<small class="warn">⚠️ ${zh?'舊紀錄沒有起訖時間；薪資暫沿用舊推算。建議取消後重登。':'Data lama tanpa waktu; masukkan ulang untuk akurat.'}</small>`:''}</div>`;
     }).join('')}</section>`;
   }
   if(fbUser&&Object.prototype.hasOwnProperty.call(OTD,date)){
