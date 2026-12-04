@@ -411,7 +411,7 @@
     }
     function drawSeasonDrift(dt,m,season,phase){
       if(!allowed('seasonal')||reduced.matches)return;
-      const windy=['wind','typhoon'].includes(m),speedW=preview?(windy?60:m==='cold'?26:8):Math.max(0,Number(details.context?.wind)||0);
+      const windy=['wind','typhoon'].includes(m),speedW=preview?(windy?60:m==='cold'?26:8):Math.max(0,gust*3.6);
       const monsoon=season==='winter'&&(m==='cold'||speedW>=20||windy);
       const calmDrift=season==='spring'||season==='autumn'||season==='summer';
       if(!calmDrift&&speedW<8&&!windy&&!monsoon)return;
@@ -437,14 +437,57 @@
         if(!cv)continue;const x=p.x*w,y=p.y*h,sz=size*(.6+p.z*.7),c=Math.cos(p.rot),sn=Math.sin(p.rot),tumble=heavy?.75+.25*Math.abs(Math.cos(time+p.phase)):.45+.55*Math.abs(Math.cos(time*1.3+p.phase));
         ctx.globalAlpha=(phase==='night'?.45:.88)*(.68+.32*p.z)*vignette(x,y);ctx.setTransform(c*f*tumble,sn*f*tumble,-sn*f,c*f,x*f,y*f);ctx.drawImage(cv,-sz,-sz*cv.height/cv.width,sz*2,sz*2*cv.height/cv.width);
       }ctx.setTransform(f,0,0,f,0,0);ctx.globalAlpha=1;
-      // wind made visible: faint streaks when it blows hard (typhoon, strong wind, NE monsoon)
-      if(windy||monsoon){const n=monsoon?7:9,night=phase==='night';ctx.lineWidth=1;for(let i=0;i<n;i++){const x=((time*(260+i*40)+i*131)%(w+260))-130,y=(i*97+Math.sin(time*.7+i)*12)%h,len=70+i%3*40;ctx.strokeStyle=night?`rgba(190,205,215,${.12+i%2*.06})`:`rgba(255,255,255,${.18+i%2*.08})`;ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+len*.5*dir,y-4,x+len*dir,y+2);ctx.stroke()}}
+
+    }
+    // Each panicle has a stable silhouette; animate its stem and hanging head separately.
+    const heads=new Map();
+    function grainHead(seed,night){
+      const key=seed+(night?10:0);
+      if(heads.has(key))return heads.get(key);
+      const cv=document.createElement('canvas');cv.width=100;cv.height=96;
+      const c=cv.getContext('2d');c.lineCap='round';
+      c.strokeStyle=night?'#776c51':'#b59c67';c.lineWidth=1.6;
+      c.beginPath();c.moveTo(4,12);c.quadraticCurveTo(32,1,63,32);c.stroke();
+      for(let j=0;j<10;j++){
+        const t=j/10,x=4+56*t+3*t*t,y=12-22*t+42*t*t;
+        const reach=10+7*Math.sin(seed+1.7*j),drop=13+20*Math.sin(t*Math.PI)+seed;
+        c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+reach,y+3,x+reach+4,y+drop);c.stroke();
+        for(let k=1;k<=5;k++){
+          const u=k/5,gx=x+reach*(2*u-u*u)+4*u*u,gy=y+6*u*(1-u)+drop*u*u;
+          c.fillStyle=night?(k%2?'#88754f':'#77694d'):(k%2?'#d5b676':'#af905b');
+          c.beginPath();c.ellipse(gx+(k%2?1.8:-1.8),gy+2,1.8,4.4,k%2?-.34:.28,0,TAU);c.fill();
+        }
+      }
+      heads.set(key,cv);return cv;
+    }
+    function drawRice(phase){
+      const night=phase==='night',strength=clamp(gust/12,0,1.6),dir=windDir(),still=reduced.matches;
+      for(let i=0;i<(effLevel()==='subtle'?5:8);i++){
+        const side=i%2,sign=side?-1:1,seed=i*2.399,near=(1+Math.sin(seed+1))*.5;
+        const length=Math.min(166,h*.23)*(.65+.35*near);
+        const x=side?w-5-(i%3)*8:5+(i%3)*8,y=h-70+side*10+9*Math.cos(seed);
+        const wave=still?0:Math.sin(time*1.18+seed*.32)*(.035+.048*strength)
+          +Math.sin(time*.53-side*1.3)*.04+dir*strength*(.16+.16*breeze(side));
+        const lean=sign*(.21+.37*near),tx=x+length*(lean+wave),ty=y-length+length*Math.abs(lean+wave)*.15;
+        ctx.globalAlpha=(night?.56:.88)*(.72+.28*near);
+        ctx.lineWidth=.9+near*.55;ctx.strokeStyle=night?'#716e50':near?'#ac985c':'#817b53';
+        ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+length*lean*.16,y-length*.71,tx,ty);ctx.stroke();
+        ctx.fillStyle=night?'#565d46':near?'#82834f':'#686f48';
+        const bx=x+(tx-x)*.18,by=y-length*.42;
+        ctx.beginPath();ctx.moveTo(bx,by);ctx.quadraticCurveTo(bx-sign*12,by-31,bx-sign*27+wave*25,by-42);
+        ctx.quadraticCurveTo(bx-sign*8,by-23,bx,by);ctx.fill();
+        ctx.save();ctx.translate(tx,ty);ctx.scale(sign,1);
+        ctx.rotate(.14+.24*near+sign*wave+(still?0:.055*Math.sin(time*1.18+seed*.32-.55)));
+        const scale=.36+.15*near;ctx.scale(scale,scale);ctx.drawImage(grainHead(i%4,night),-4,-12);ctx.restore();
+      }
+      ctx.globalAlpha=1;
     }
     // Rooted foreground botany on both lower sides; sway follows measured wind only.
     function drawBotany(m,season,phase){
       if(!allowed('seasonal'))return;
-      const speed=preview?(['wind','typhoon'].includes(m)?70:8):Math.max(0,Number(details.context?.wind)||0),dir=windDir(),night=phase==='night',f=dprFx;
-      const bottom=h-96,sw=Math.min(.6,speed*.014),set=season==='spring'?[['tung-branch',150]]:season==='summer'?[['flame-branch',160]]:season==='autumn'?[['miscanthus',70],['rain-tree-branch',130]]:[['cypress-branch',150]];
+      const speed=preview?(['wind','typhoon'].includes(m)?70:8):Math.max(0,gust*3.6),dir=windDir(),night=phase==='night',f=dprFx;
+      if(season==='winter'){drawRice(phase);return}
+      const bottom=h-96,sw=.10+Math.min(.48,speed*.014),set=season==='spring'?[['tung-branch',150]]:season==='summer'?[['flame-branch',160]]:season==='autumn'?[['miscanthus',70],['rain-tree-branch',130]]:[['cypress-branch',150]];
       for(let side=0;side<2;side++)for(let i=0;i<set.length;i++){
         const [key,baseSize]=set[i],size=baseSize*(side?.86:1),cv=tw(key)||sprite(key);if(!cv)continue;
         const rootX=side?w+6:-6,rootY=bottom+side*14-i*30+(key==='miscanthus'?70:0),motion=reduced.matches?0:(dir*breeze(side)*.65+Math.sin(time*(.85+i*.24)+side*1.6)*.22)*sw;
@@ -586,7 +629,7 @@
       const m=activeMode(),d=new Date(),hour=d.getHours()+d.getMinutes()/60,name=seasonName();
       solar=solarPosition(d.getTime(),details.lat,details.lon);
       const phase=lightPhase(hour),cover=cloudCover(m),hum=sceneHumidity();
-      const sceneWind=preview&&m==='typhoon'?110:preview&&m==='wind'?45:wind;
+      const sceneWind=preview&&m==='typhoon'?110:preview&&m==='wind'?45:known(details.context?.wind)?Number(details.context.wind):wind;
       interactionWind*=Math.exp(-dt*.6);gust+=(Math.min(52,Math.max(0,sceneWind)/3.6)*(1+.2*Math.sin(time*.31)+.1*Math.sin(time*.93))+interactionWind-gust)*Math.min(1,dt*1.3);
       cloudBlend+=(cover-cloudBlend)*Math.min(1,Math.max(.02,dt*.45));
       lightning=Math.max(0,lightning-dt*1.6);
@@ -646,7 +689,7 @@
       if(last){const gap=now-last;if(gap<250){realFrame.ema+=(gap-realFrame.ema)*.05;if(realFrame.ema>48){if(++realFrame.slow>90){realFrame.slow=0;realFrame.ema=33;const order=['subtle','balanced','rich'],idx=order.indexOf(effLevel());if(idx>0){sessionLevel=order[idx-1];resize()}}}else realFrame.slow=Math.max(0,realFrame.slow-2)}}
       const elapsed=last?Math.min((now-last)/1000,.08):0;last=now;accum+=elapsed;
       const rate=effLevel()==='subtle'?24:30;
-      if(accum>=1/rate){const t0=performance.now();time+=accum;try{draw(accum);failures=0}catch(e){if(failures++<3)console.log('nature fx frame error',e);if(failures>60){console.log('nature fx stopped after repeated errors');return}}budgetFrame(performance.now()-t0);accum=0;frameCount++}
+      if(accum>=1/rate){const step=Math.floor(accum*rate)/rate,t0=performance.now();time+=step;try{draw(step);failures=0}catch(e){if(failures++<3)console.log('nature fx frame error',e);if(failures>60){console.log('nature fx stopped after repeated errors');return}}budgetFrame(performance.now()-t0);accum-=step;frameCount++}
       raf=requestAnimationFrame(tick);
     }
     function resume(){
