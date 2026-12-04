@@ -1754,7 +1754,7 @@ let payrollReferenceRequest=0;
 const privatePayrollMonth='2026-11';
 let privatePayrollRead=null;
 function privatePayrollOwner(){
-  return fbUser?.emailVerified===true&&String(fbUser.email||'').toLowerCase()==='onerkk@gmail.com';
+  return Payroll.isReferenceOwner(fbUser);
 }
 function payrollUnlock(value){
   return /#payroll=(\d{4}-(?:0[1-9]|1[0-2]))\.([A-Za-z0-9_-]{43})$/.exec(String(value||'').trim());
@@ -1789,15 +1789,6 @@ async function refreshPrivatePayroll(){
     finally{if(privatePayrollRead===read)privatePayrollRead=null}
   })();
   return read.promise;
-}
-function promptPrivatePayroll(){
-  if(_cloudLoading||!privatePayrollMissing())return;
-  const zh=lang==='zh';
-  const value=prompt(zh?'貼上對話裡「載入我的 11 月 HR 核對明細」的完整連結。':'Tempel tautan pribadi lengkap untuk slip November.');
-  if(!value)return;
-  const unlock=payrollUnlock(value);
-  if(!unlock||unlock[1]!==privatePayrollMonth){alert(zh?'連結不完整，請長按原連結並選「複製連結」。':'Tautan tidak lengkap. Salin tautan asli.');return;}
-  loadPayrollReference(unlock).then(()=>render());
 }
 async function loadPayrollReference(suppliedUnlock){
   const unlock=suppliedUnlock||payrollUnlock(typeof location==='undefined'?'':location.hash);
@@ -2017,7 +2008,8 @@ function calcSalaryEst(y,m,options={}){
   if(!SAL.enabled||!SAL.base)return null;
   const pp=calcPayPeriod(y,m);if(!pp||!rot())return null;
   const period=getSalPeriod(y,m),n=Payroll.number;
-  const monthSalary=Payroll.monthSalary(SAL,salPeriodKey(y,m)),baseSum=monthSalary.baseSum,monthRule=Payroll.ruleAt(SAL,salPeriodKey(y,m)+'-25');
+  const revision=Payroll.forecastRevision(SAL,salPeriodKey(y,m),fbUser);
+  const monthSalary=Payroll.monthSalary(SAL,salPeriodKey(y,m),revision),baseSum=monthSalary.baseSum,monthRule=Payroll.ruleAt(SAL,salPeriodKey(y,m)+'-25');
   const hourly=Payroll.hourlyWage(baseSum),otHourly=Payroll.hourlyWage(monthRule.otWageBase||baseSum);
   const leaveHourly=Payroll.hourlyWage(monthRule.leaveWageBase||baseSum);
   const sh=rot().h,dailyOT=Math.max(0,sh-8),uid=fbUser&&fbUser.uid,notes=[],days=[];
@@ -2027,7 +2019,7 @@ function calcSalaryEst(y,m,options={}){
   let usedFullShiftUnit=false;
   const historicalFit=Object.prototype.hasOwnProperty.call(options,'nightFit')?options.nightFit:!options.skipNightFit?automaticNightRule(salPeriodKey(y,m)):null;
   const calibration=Object.prototype.hasOwnProperty.call(options,'nightCalibration')?options.nightCalibration:
-    options.skipNightCalibration?null:Payroll.automaticNightCalibration(SAL,salPeriodKey(y,m));
+    options.skipNightCalibration?null:Payroll.automaticNightCalibration(SAL,salPeriodKey(y,m),revision);
   const nightCalibration=calibration&&calibration.shiftHours===sh?calibration:null;
   // A more recent statement with observed night units supersedes an older fit.
   const nightFit=nightCalibration&&historicalFit?.validatedMonth<nightCalibration.sourceMonth?null:historicalFit;
@@ -2126,7 +2118,7 @@ function calcSalaryEst(y,m,options={}){
     if(worked>0){workedDays++;workedHours+=worked;}
     const dayAuto=dayRule.nightMode!=='hour'&&['auto','unconfirmed'].includes(dayRule.nightPolicy);
     const fitted=dayAuto&&nightFit;
-    const calibrated=dayAuto&&!fitted&&nightCalibration&&(nightCalibration.version===2||key>=nightCalibration.baseline.periodStart);
+    const calibrated=dayAuto&&!fitted&&nightCalibration&&(nightCalibration.source==='dated-rate'||nightCalibration.version===2||key>=nightCalibration.baseline.periodStart);
     const autoRule=fitted||(calibrated?nightCalibration:null);
     const nightRule={...dayRule,night:autoRule?autoRule.rate:dayRule.night,
       nightPolicy:autoRule?autoRule.policy:['attendance','prorated','full'].includes(dayRule.nightPolicy)?dayRule.nightPolicy:'prorated'};
@@ -2185,7 +2177,7 @@ function calcSalaryEst(y,m,options={}){
     const months=salaryCalendarMonths(pp.sd,pp.ed);
     if(payrollLeaveState.uid!==uid||payrollLeaveState.loading||payrollLeaveState.error||(!payrollLeaveState.ownHistoryLoaded&&months.some(k=>!payrollLeaveState.months.includes(k))))notes.push('leaveNotReady');
   }
-  const est={hrAttendance:period.hrAttendance,annualH,disasterH,disasterAbsentH,disasterWorkedH,disasterPay,disasterDed,disasterPaid,disasterPaidOtH,disasterOtCut,disasterPolicy:monthRule.disasterPolicy,disasterAutoCount,legacyLeaveCount,hourly,otHourly,leaveHourly,baseSum,proposal,otherIncome,nightCount,sickH,personalH,sickPayH,personalPayH,
+  const est={liveForecast:Payroll.isReferenceOwner(fbUser),hrAttendance:period.hrAttendance,annualH,disasterH,disasterAbsentH,disasterWorkedH,disasterPay,disasterDed,disasterPaid,disasterPaidOtH,disasterOtCut,disasterPolicy:monthRule.disasterPolicy,disasterAutoCount,legacyLeaveCount,hourly,otHourly,leaveHourly,baseSum,proposal,otherIncome,nightCount,sickH,personalH,sickPayH,personalPayH,
     fullShiftUnit:usedFullShiftUnit?fullShiftUnit:null,healthIns:monthSalary.healthIns,healthInsSourceMonth:monthSalary.healthInsSourceMonth,
     otH,weekdayH,holidayH,autoOtH,otPay,holidayPay,rawOtPay,otTaxFree,otTaxable,nightPay,nightAutoPay,sickDed,personalDed,leaveDed,
     pensionWage,pensionSelfRate,pensionEmployerRate,laborPensionSelf,laborPensionEmployer,income,deduction,fixedDed,net,totalFront,totalBack,
@@ -2201,12 +2193,7 @@ function calcSalaryEst(y,m,options={}){
   est.grossDelta=check.deltas.income;est.deductionDelta=check.deltas.deduction;est.verificationDelta=check.deltas.net;
   return est;
 }
-function salaryEstHtml(y,m){
-  const dashboard=uiSalaryDashboardHtml(y,m);
-  if(salPeriodKey(y,m)!==privatePayrollMonth||!privatePayrollMissing())return dashboard;
-  const zh=lang==='zh';
-  return `<div class="v4-root v4-slab v4-paycall" role="status"><strong>${zh?'11 月公司薪資單尚未載入':'Slip November belum dimuat'}</strong><p>${zh?'下方金額為班表試算。可在此貼上私人連結，載入公司實領與逐項差額。':'Angka di bawah adalah estimasi jadwal. Tempel tautan pribadi untuk melihat gaji aktual dan selisihnya.'}</p><button class="v4-btn" data-a="privatePayImport">${zh?'貼上薪資單連結':'Tempel tautan slip'}</button></div>`+dashboard;
-}
+function salaryEstHtml(y,m){return uiSalaryDashboardHtml(y,m)}
 
 // ═══════════════════════════════════════════════════════════════
 // 薪資設定 Modal
@@ -2285,6 +2272,9 @@ function salaryClockText(minutes){return String(Math.floor(minutes/60)).padStart
 function parseSalaryClock(value){const match=/^(\d{2}):(\d{2})$/.exec(String(value||''));return match&&+match[1]<24&&+match[2]<60?+match[1]*60+(+match[2]):null}
 function salaryNightCalibrationHtml(est){
   const model=est&&est.nightCalibration;if(!model)return'';const zh=lang==='zh';
+  if(model.source==='dated-rate')return `<section class="payroll-form-section payroll-basis"><h3>${zh?'夜點費試算':'Estimasi tunjangan malam'}</h3><p>${zh?
+    `本期 ${Number(est.nightCount.toFixed(4))} 等值班 × 每班 ${studioMoney(model.rate)}，夜點合計 ${studioMoney(est.nightPay)}。部分出勤暫按工時比例估算。`:
+    `${Number(est.nightCount.toFixed(4))} shift setara × ${studioMoney(model.rate)} = ${studioMoney(est.nightPay)}. Shift parsial dihitung secara proporsional.`}</p></section>`;
   return `<section class="payroll-form-section payroll-basis"><h3>${zh?'夜點自動校準':'Kalibrasi malam otomatis'}</h3><p>${zh?
     `來源：${model.sourceMonth} 薪資單 ${studioMoney(model.sourceNightPay)} ÷ 原基準 ${Number(model.sourceUnits.toFixed(4))} 等值班，校準估算單價 $${model.rate.toFixed(4)}／等值班。`:
     `Sumber: slip ${model.sourceMonth} ${studioMoney(model.sourceNightPay)} / ${Number(model.sourceUnits.toFixed(4))} unit asal; tarif estimasi $${model.rate.toFixed(4)} / unit.`}</p><p>${zh?
@@ -3312,7 +3302,6 @@ function handle(e){
     case "wod":{S.wD=+el.dataset.v;const ci=rO(S.wN,S.wD),c=cyc(),todOff=dayOff(TY,TM,TD);S.pos=((ci-todOff%c.length)+c.length*1000)%c.length;S.step="cal";sv();break;}
     case "tabToday":setUiTab("today");break;
     case "tabCalendar":setUiTab("calendar");break;
-    case "privatePayImport":promptPrivatePayroll();break;
     case "tabPay":setUiTab("pay");refreshPrivatePayroll();break;
     case "payPrev":payViewMove(-1);loadLeaves();break;
     case "payNext":payViewMove(1);loadLeaves();break;
@@ -5561,7 +5550,7 @@ function salaryForecastTitle(est){
 function uiPayPreviewHtml(y,m){
   const pv=latestClosedSalaryMonth();y=pv.y;m=pv.m;
   const est=calcSalaryEst(y,m),pp=calcPayPeriod(y,m);if(!pp)return'';
-  const actual=est&&est.hasSlip?est.official:null;
+  const actual=est&&est.hasSlip&&!est.liveForecast?est.official:null;
   const value=actual?studioMoney(actual.net):(est?(est.dataPending?'—':studioMoney(est.net)):`${pp.tH}h`);
   const title=actual?(lang==='zh'?'公司實領':'Gaji bersih'):est?salaryForecastTitle(est):(lang==='zh'?'設定自動計薪':'Atur hitungan otomatis');
   return `<button class="insight-row insight-pay" data-a="tabPay"><span class="insight-icon pay">${studioIcon('money',23)}</span><span class="insight-copy"><small>${m} 月 · ${title}</small><strong>${value}</strong></span><span class="insight-meta">${actual?(lang==='zh'?'薪資條記錄':'Slip tersimpan'):(lang==='zh'?'班表自動計算':'Hitungan jadwal')}</span>${uiIcon('chevron',18)}</button>`;
@@ -5592,10 +5581,12 @@ function salaryReconciliationHtml(est){
   const hrText=showHr?(isZh?
     `HR 加班時數為 ${hrRows.join(' ＋ ')} 小時，屆期未休補折發工資 ${Number(hr.expiredCompPaidH)} 小時列作核對。加班費依逐日班表計入一次。`:
     `Rincian jam lembur HR: ${hrRows.join(' + ')} jam. Pencairan sisa cuti pengganti: ${Number(hr.expiredCompPaidH)} jam untuk dicocokkan. Lembur dihitung sekali dari jadwal harian.`):'';
+  const companyDetail=est.liveForecast&&check.valid?
+    `<details class="salary-breakdown"><summary>${isZh?'公司薪資單明細':'Rincian slip perusahaan'}</summary>${studioSalaryRows({...check.data,isSlip:true})}</details>`:'';
   const delta=n=>n===null?'—':n===0?'':(n>0?'+':'−')+studioMoney(Math.abs(n));
   return `<section class="payroll-reconciliation">${hrText?'<p>'+hrText+'</p>':''}<div class="payroll-reconciliation-title"><h3>${isZh?'估算與薪資條核對':'Estimasi vs slip'}</h3><span class="source-badge">${est.nightCalibration?(isZh?'校準估算':'Estimasi terkalibrasi'):check.matched?(isZh?'分項一致':'Cocok'):(isZh?'待核對':'Periksa')}</span></div><p>${isZh?'差額＝估算 − 公司；應扣的負差額表示少扣。':'Selisih = estimasi − slip. Selisih potongan negatif berarti potongan kurang.'}</p>${(()=>{const s=check.data||{},g=Payroll.number(s.generalH),sw=Payroll.number(s.weekdayH),ew=Payroll.number(est.weekdayH);
       if(!(g>0)||sw===null||ew===null||ew-sw<g-1e-3)return'';
-      return `<p class="payroll-help payroll-action">${isZh?`公司列「一般加班 ${g}h」＝排定加班沒做、不給加班費；App 仍算平日加班 ${ew}h（公司 ${sw}h）。請在沒加班那天的日期彈窗把加班改成實際時數，差額會自動消失。`:`Slip mencatat lembur umum ${g} jam tidak dikerjakan; ubah jam lembur pada hari itu.`}</p>`;})()}<div class="payroll-net-compare"><span>${isZh?'班表估算實領':'Estimasi bersih'}<strong>${studioMoney(est.net)}</strong></span><span>${isZh?'與公司差額':'Selisih bersih'}<strong>${delta(check.deltas.net)}</strong></span></div><table><caption>${isZh?'薪資逐項對照':'Perbandingan komponen'}</caption><thead><tr><th scope="col">${isZh?'項目 / 差額':'Item / selisih'}</th><th scope="col">${isZh?'估算':'Estimasi'}</th><th scope="col">${isZh?'公司':'Slip'}</th></tr></thead><tbody>${check.rows.map(r=>`<tr><th scope="row">${labels[r.key]}<small class="${r.delta?'payroll-difference':''}">${delta(r.delta)}</small></th><td>${r.estimate===null?'—':studioMoney(r.estimate)}</td><td>${r.actual===null?'—':studioMoney(r.actual)}</td></tr>`).join('')}${Payroll.totalKeys.map(k=>`<tr class="payroll-total"><th scope="row">${labels[k]}<small>${delta(check.deltas[k])}</small></th><td>${studioMoney(est[k])}</td><td>${check.data[k]===null?'—':studioMoney(check.data[k])}</td></tr>`).join('')}</tbody></table>${check.hourMismatches&&check.hourMismatches.length?`<p class="payroll-callout">${isZh?'公司與班表時數不符：':'Jam berbeda dari slip: '}${check.hourMismatches.map(k=>labels[k]).join('、')}</p>`:''}${!check.valid?`<p class="payroll-callout">${check.errors.length?esc(check.errors.join('；')):(isZh?'薪資條欄位尚未填齊；不會標示為已核對。':'Slip belum lengkap.')}</p>`:''}</section>`;
+      return `<p class="payroll-help payroll-action">${isZh?`公司列「一般加班 ${g}h」＝排定加班沒做、不給加班費；App 仍算平日加班 ${ew}h（公司 ${sw}h）。請在沒加班那天的日期彈窗把加班改成實際時數，差額會自動消失。`:`Slip mencatat lembur umum ${g} jam tidak dikerjakan; ubah jam lembur pada hari itu.`}</p>`;})()}<div class="payroll-net-compare"><span>${isZh?'班表估算實領':'Estimasi bersih'}<strong>${studioMoney(est.net)}</strong></span><span>${isZh?'與公司差額':'Selisih bersih'}<strong>${delta(check.deltas.net)}</strong></span></div><table><caption>${isZh?'薪資逐項對照':'Perbandingan komponen'}</caption><thead><tr><th scope="col">${isZh?'項目 / 差額':'Item / selisih'}</th><th scope="col">${isZh?'估算':'Estimasi'}</th><th scope="col">${isZh?'公司':'Slip'}</th></tr></thead><tbody>${check.rows.map(r=>`<tr><th scope="row">${labels[r.key]}<small class="${r.delta?'payroll-difference':''}">${delta(r.delta)}</small></th><td>${r.estimate===null?'—':studioMoney(r.estimate)}</td><td>${r.actual===null?'—':studioMoney(r.actual)}</td></tr>`).join('')}${Payroll.totalKeys.map(k=>`<tr class="payroll-total"><th scope="row">${labels[k]}<small>${delta(check.deltas[k])}</small></th><td>${studioMoney(est[k])}</td><td>${check.data[k]===null?'—':studioMoney(check.data[k])}</td></tr>`).join('')}</tbody></table>${companyDetail}${check.hourMismatches&&check.hourMismatches.length?`<p class="payroll-callout">${isZh?'公司與班表時數不符：':'Jam berbeda dari slip: '}${check.hourMismatches.map(k=>labels[k]).join('、')}</p>`:''}${!check.valid?`<p class="payroll-callout">${check.errors.length?esc(check.errors.join('；')):(isZh?'薪資條欄位尚未填齊；不會標示為已核對。':'Slip belum lengkap.')}</p>`:''}</section>`;
 }
 function salaryDailyAuditHtml(est){
   if(!est.days)return'';const isZh=lang==='zh';
@@ -5610,7 +5601,7 @@ function uiSalaryDashboardHtml(y,m){
   const head=`<div class="salary-dashboard-head"><div class="period-navigation"><button class="icon-action previous" data-a="payPrev" aria-label="${isZh?'上個薪資月':'Bulan gaji sebelumnya'}">${uiIcon('chevron',18)}</button><h2>${label}</h2><button class="icon-action" data-a="payNext" aria-label="${isZh?'下個薪資月':'Bulan gaji berikutnya'}">${uiIcon('chevron',18)}</button></div><div class="period-caption"><span>${period}</span><button class="text-action" data-a="payLatest">${isZh?'最近已結算':'Terbaru'}</button></div><button class="pay-current-action" data-a="payCurrent">${uiIcon('clock',15)}${isZh?'本期試算 · 請假後自動更新':'Periode aktif · otomatis setelah cuti'}${uiIcon('chevron',14)}</button></div>`;
   const est=calcSalaryEst(y,m);
   if(!est)return `<section class="salary-dashboard salary-empty">${head}<div class="salary-empty-copy">${studioIcon('money',34)}<h3>${isZh?'先設定，再掌握薪資':'Atur data gaji Anda'}</h3><p>${isZh?'填入固定應領、扣款與加班規則，即可查看預估實領。':'Masukkan data tetap untuk estimasi.'}</p><button class="salary-primary-action" data-a="salOpen">${isZh?'設定薪資資料':'Atur data gaji'}${uiIcon('arrow',17)}</button></div></section>`;
-  const actual=est.hasSlip?est.official:null,display=actual||est;
+  const actual=est.hasSlip&&!est.liveForecast?est.official:null,display=actual||est;
   if(est.dataPending&&!actual)return `<section class="salary-dashboard">${head}<div class="payroll-auto-badge">${isZh?'薪資紀錄 · 自動核算':'Catatan gaji · hitungan otomatis'}</div><div class="salary-hero payroll-incomplete"><span>${salaryForecastTitle(est)}</span><p>${salaryNoteText('leaveNotReady')}</p><button class="soft-btn" data-a="salRefresh">${isZh?'重新同步':'Sinkronkan lagi'}</button></div></section>`;
   const gross=Math.max(1,display.income),netPct=Math.max(0,Math.min(100,display.net/gross*100)),dedPct=100-netPct;
   const notes=(est.notes||[]).map(k=>`<li>${salaryNoteText(k)}</li>`).join('');

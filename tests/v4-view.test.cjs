@@ -201,11 +201,13 @@ test('more page: role restrictions hold and the destructive reset goes through a
   fire('reset');assert.equal(stopped,1,'reset is intercepted');fire('alEdit');assert.equal(stopped,2,'annual-leave edit is intercepted');fire('stats');assert.equal(stopped,2,'other actions pass through');
 });
 
-test('pay page exposes the private import action only for the missing statement',()=>{
+test('live payroll shows the roster net with or without a separate statement',()=>{
   const c=v4env();c.PAY_VIEW={y:2026,m:11};
-  c.privatePayrollMissing=()=>true;
-  assert.match(c.salaryEstHtml(2026,11),/data-a="privatePayImport"/);
-  assert.doesNotMatch(c.salaryEstHtml(2026,10),/privatePayImport/);
-  c.privatePayrollMissing=()=>false;
-  assert.doesNotMatch(c.salaryEstHtml(2026,11),/privatePayImport/);
+  c.estimate.liveForecast=true;
+  for(const hasSlip of [false,true]){
+    Object.assign(c.estimate,{hasSlip,official:hasSlip?{net:9999}:null});
+    const html=c.salaryEstHtml(2026,11);
+    assert.match(html,/v4-paynet-num[^>]*>\$27,700</);
+    assert.doesNotMatch(html,/privatePayImport|11 月公司薪資單尚未載入/);
+  }
 });
