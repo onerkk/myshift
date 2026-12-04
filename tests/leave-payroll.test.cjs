@@ -679,3 +679,25 @@ test('HR overtime and cash-settlement hours remain reference data after roster e
   assert.equal(c.calcSalaryEst(2026,9).otPay,0);
   assert.deepEqual(c.calcSalaryEst(2026,9).hrAttendance,hr);
 });
+
+test('dated rate inputs recalculate shifts without installing the target-month slip',()=>{
+  const c=env();Object.assign(c.fbUser,{email:'onerkk@gmail.com',emailVerified:true});
+  c.SAL.healthIns=1129;c.SAL.referenceOwnerUid=c.fbUser.uid;
+  c.shifts={'2026-11-01':'晚','2026-11-02':'早','2026-12-01':'晚'};
+  const before=c.calcSalaryEst(2026,11);
+  assert.equal(before.hasSlip,false);assert.equal(before.nightPay,676);assert.equal(before.fixedDed,1036);
+  c.shifts['2026-11-02']='晚';
+  assert.equal(c.calcSalaryEst(2026,11).net-before.net,676);
+  c.leavesCache['2026-11-01']=[record('sick',0,720)];
+  const after=c.calcSalaryEst(2026,11);
+  assert.equal(after.nightCount,1);assert.equal(after.nightPay,676);assert.ok(after.leaveDed>0);
+  assert.equal(c.calcSalaryEst(2026,12).fixedDed,1036);
+  assert.equal(c.calcSalaryEst(2026,10).fixedDed,1129);
+  c.SAL.wageHistory=[{source:'user-change',effectiveFrom:'2026-12-01',healthIns:1129,changedKeys:['healthIns']}];
+  assert.equal(c.calcSalaryEst(2026,12).fixedDed,1129);
+  c.SAL.night=400;c.SAL.nightPolicy='full';
+  assert.equal(c.calcSalaryEst(2026,12).nightPay,400);
+  c.fbUser.emailVerified=false;
+  assert.equal(c.calcSalaryEst(2026,11).liveForecast,false);
+  assert.equal(c.calcSalaryEst(2026,11).fixedDed,1129);
+});

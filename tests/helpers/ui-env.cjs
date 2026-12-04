@@ -17,7 +17,7 @@ const fixed=Date.parse('2026-09-10T10:10:00Z');
 class Clock extends Date{constructor(...args){super(...(args.length?args:[fixed]))}static now(){return fixed}}
 function env(lang='zh'){
   const store=new Map();
-  const c={privatePayrollMonth:'2026-11',privatePayrollMissing:()=>false,salaryHistoryAudit:()=>({total:0}),WxFx:{getQuality:()=>"balanced"},Date:Clock,Math,Number,String,Array,Object,Set,console,Payroll:require('../../payroll.js'),lang,TY:2026,TM:9,TD:10,
+  const c={salaryHistoryAudit:()=>({total:0}),WxFx:{getQuality:()=>"balanced"},Date:Clock,Math,Number,String,Array,Object,Set,console,Payroll:require('../../payroll.js'),lang,TY:2026,TM:9,TD:10,
     S:{step:'cal',yr:2026,mo:9,rt:'4on2off',unit:'測試單位',showLunar:false,instH:true},UI_TAB:'today',UI_CAL_VIEW:'month',UI_CAL_FILTER:'all',adminEvState:{months:['2026-09'],loading:false,error:false},payrollLeaveState:{uid:'me',unit:'測試單位',months:['2026-09'],loading:false,error:false},PAY_VIEW:{y:2026,m:8},
     RN:{zh:{'4on2off':'四休二'},id:{'4on2off':'4 kerja 2 libur'}},SC:{早:'e',晚:'n',中:'m',休:'o'},
     EVS:{},NOTES:{},TYD:{},ALD:{},SHIFT_OV:{},DP:null,IMG:{icon:'./icons/icon-192x192.png'},

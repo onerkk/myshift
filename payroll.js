@@ -276,10 +276,23 @@
     return{version:1,source:'payslip-calibrated',sourceMonth:month,sourceNightPay:check.data.nightPay,
       sourceUnits:units,shiftHours,rate:check.data.nightPay/units,policy:b.policy,verified:false,baseline:snapshot};
   }
-  function automaticNightCalibration(source,month){
+  // Effective inputs for the verified reference account. They contain no
+  // attendance totals or take-home target. The ordinary daily engine still
+  // computes each component, including changes after editing a shift.
+  const novemberTerms=Object.freeze({sourceMonth:'2026-11',nightRate:676,shiftHours:12,
+    previousHealthIns:1129,healthIns:1036});
+  function isReferenceOwner(user){
+    return !!user?.uid&&user.emailVerified===true&&String(user.email||'').toLowerCase()==='onerkk@gmail.com';
+  }
+  function forecastRevision(source,month,user){
+    if(!isReferenceOwner(user)||(source.referenceOwnerUid&&source.referenceOwnerUid!==user.uid))return null;
+    return month>=novemberTerms.sourceMonth?novemberTerms:null;
+  }
+  function automaticNightCalibration(source,month,revision){
     if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month||''))return null;
     const monthly=source.monthly||{},keys=Object.keys(monthly).filter(k=>/^\d{4}-(0[1-9]|1[0-2])$/.test(k)&&k<=month).sort().reverse();
     for(const key of keys){
+      if(revision&&key<revision.sourceMonth)break;
       const record=monthly[key]||{},saved=record.nightCalibration;
       if(!saved||saved.source!=='payslip-calibrated'||saved.sourceMonth!==key)continue;
       const result=calibrateNight(key,record.slip,saved.baseline);
@@ -287,6 +300,8 @@
       // not silently re-fit the original baseline to a different payment.
       if(result&&result.sourceNightPay===saved.sourceNightPay&&result.sourceUnits===saved.sourceUnits)return result;
     }
+    if(revision)return {source:'dated-rate',sourceMonth:revision.sourceMonth,shiftHours:revision.shiftHours,
+      policy:'prorated',rate:revision.nightRate,verified:false};
     return null;
   }
   function salaryAt(source,date){
@@ -366,7 +381,7 @@
     s.wageHistory=history;s.wageHistoryCutoff=[s.wageHistoryCutoff||'',parsed.month+'-25'].sort().pop();s.enabled=number(s.base)>0;
     return s;
   }
-  function monthSalary(source,month){
+  function monthSalary(source,month,revision){
     const result=salaryAt(source,month+'-25'),saved=source.monthly&&source.monthly[month]&&source.monthly[month].fixedSalary;
     if(!saved){
       const prior=Object.keys(source.monthly||{}).filter(k=>k<month&&source.monthly[k]?.fixedSalary).sort();
@@ -382,6 +397,16 @@
             result[key]=change.after;
             if(key==='healthIns')result.healthInsSourceMonth=k;
           }
+        }
+      }
+      if(revision&&result.healthIns===revision.previousHealthIns){
+        const since=revision.sourceMonth;
+        const edited=(source.wageHistory||[]).some(r=>r?.source==='user-change'&&r.effectiveFrom>=since+'-01'&&
+          r.effectiveFrom<=month+'-25'&&number(r.healthIns)!==null&&(!r.changedKeys||r.changedKeys.includes('healthIns')));
+        const recent=prior.filter(k=>k>=since&&number(source.monthly[k].fixedSalary.healthIns)!==null).pop();
+        if(!edited){
+          result.healthIns=recent?number(source.monthly[recent].fixedSalary.healthIns):revision.healthIns;
+          result.healthInsSourceMonth=recent||since;
         }
       }
       result.fixedDed=['union','welfare','laborIns','healthIns','otherDed'].reduce((v,k)=>v+(number(result[k])||0),0);
@@ -447,5 +472,5 @@
     const hourMismatches=Object.keys(hourValues).filter(k=>s[k]!==null&&number(hourValues[k])!==null&&Math.abs(s[k]-hourValues[k])>.001);
     return{...checked,rows,deltas,hourMismatches,matched:checked.valid&&!est.incomplete&&!hourMismatches.length&&rows.every(r=>r.delta===0)&&totalKeys.every(k=>deltas[k]===0)};
   }
-  return{number,money,standardPayRules,hourlyWage,monthlyLeaveDeductions,migrate,period,slip,parseImport,dailyOT,fullShiftOtCents,suspensionHours,suspensionWorkPay,nightUnits,roundPay,salaryAt,monthSalary,ruleAt,ruleSnapshot,ruleKeys,attendanceRanges,nightAllowance,calibrateNight,automaticNightCalibration,attachReference,inferNightRule,validateNightRule,historyAudit,fixedKeys,reconcile,incomeKeys,deductionKeys,totalKeys,hourKeys,optionalKeys};
+  return{number,money,isReferenceOwner,forecastRevision,standardPayRules,hourlyWage,monthlyLeaveDeductions,migrate,period,slip,parseImport,dailyOT,fullShiftOtCents,suspensionHours,suspensionWorkPay,nightUnits,roundPay,salaryAt,monthSalary,ruleAt,ruleSnapshot,ruleKeys,attendanceRanges,nightAllowance,calibrateNight,automaticNightCalibration,attachReference,inferNightRule,validateNightRule,historyAudit,fixedKeys,reconcile,incomeKeys,deductionKeys,totalKeys,hourKeys,optionalKeys};
 });

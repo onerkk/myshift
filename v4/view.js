@@ -55,7 +55,7 @@ window.uiWeatherPreviewHtml=function(){
 window.uiPayPreviewHtml=function(y,m){
   var zh=lang==='zh',pv=latestClosedSalaryMonth();y=pv.y;m=pv.m;
   var est=calcSalaryEst(y,m),pp=calcPayPeriod(y,m);if(!pp)return'';
-  var actual=est&&est.hasSlip?est.official:null;
+  var actual=est&&est.hasSlip&&!est.liveForecast?est.official:null;
   var value=actual?studioMoney(actual.net):(est?(est.dataPending?'—':studioMoney(est.net)):pp.tH+'h');
   var title=actual?(zh?'公司實領':'Gaji bersih'):est?salaryForecastTitle(est):(zh?'設定自動計薪':'Atur hitungan otomatis');
   return insight('tabPay','pay',studioIcon('money',23),m+' 月 · '+title,value,'',actual?(zh?'薪資條記錄':'Slip tersimpan'):(zh?'班表自動計算':'Hitungan jadwal'));
