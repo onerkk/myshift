@@ -2932,6 +2932,7 @@ function modalLeaveHtml(y,m,d){
       <div class="leave-shift-hint">${isZh?`班別 ${formatShiftOffset(rule,0)}–${formatShiftOffset(rule,full)} · 正常 ${rule.regularMinutes/60}h${rule.overtimeMinutes?`＋加班 ${rule.overtimeMinutes/60}h`:""}`:`Shift ${formatShiftOffset(rule,0)}–${formatShiftOffset(rule,full)} · Normal ${rule.regularMinutes/60}h${rule.overtimeMinutes?` + lembur ${rule.overtimeMinutes/60}h`:""}`}</div>
       <div class="leave-time-grid"><label for="leaveStartSel">${isZh?"開始":"Mulai"}<select id="leaveStartSel" onchange="updateLeaveTimePreview('${date}')"></select></label><label for="leaveEndSel">${isZh?"結束":"Selesai"}<select id="leaveEndSel" onchange="updateLeaveTimePreview('${date}')"></select></label></div>
       <div class="leave-presets"><button onclick="setLeavePreset('${date}','full')">${isZh?`全班 ${rule.shiftHours}h`:`Penuh ${rule.shiftHours}h`}</button><button onclick="setLeavePreset('${date}','regular')">${isZh?`正常 ${rule.regularMinutes/60}h`:`Normal ${rule.regularMinutes/60}h`}</button>${rule.overtimeMinutes?`<button onclick="setLeavePreset('${date}','overtime')">${isZh?"只不加班":"Tanpa lembur"}</button>`:""}</div>
+      <div id="leaveDraftImpact" class="leave-draft-impact" role="status" aria-live="polite" aria-atomic="true" hidden><span id="leaveDraftLabel"></span><strong id="leaveDraftMoney"></strong></div>
       <div id="leaveTimePreview" class="leave-time-preview" role="status" aria-live="polite"></div>
       ${oldOT}
       <input type="text" id="leaveReasonIn" maxlength="50" aria-label="${isZh?"請假原因（選填）":"Alasan (opsional)"}" placeholder="${isZh?"原因（選填，僅管理員可見）":"Alasan (opsional, hanya admin)"}">
@@ -3203,7 +3204,14 @@ function leaveSalaryImpact(date,entry){
   if(!SAL.enabled||!SAL.base)return null;
   const a=date.split('-').map(Number),periodDate=new Date(a[0],a[1]-1,a[2]);
   if(a[2]>25)periodDate.setMonth(periodDate.getMonth()+1,1);
-  const y=periodDate.getFullYear(),m=periodDate.getMonth()+1;
+  const defaults=salPeriodKey(periodDate.getFullYear(),periodDate.getMonth()+1);
+  const months=[salPeriodKey(PAY_VIEW.y,PAY_VIEW.m),defaults,...Object.keys(SAL.monthly||{})];
+  const match=months.find(key=>{
+    const [yy,mm]=key.split('-').map(Number),range=getSalaryPeriodRange(yy,mm);
+    return range.start<=date&&date<=range.end;
+  });
+  if(!match)return null;
+  const [y,m]=match.split('-').map(Number);
   const before=calcSalaryEst(y,m);if(!before)return null;
   // Freeze the learnt rule for this comparison so adding a leave cannot change
   // the pay rule itself. The same period rounding is used before and after.
@@ -3214,6 +3222,8 @@ function leaveSalaryImpact(date,entry){
 }
 function updateLeaveTimePreview(date){
   const box=document.getElementById("leaveTimePreview"),button=document.getElementById("leaveSubmitBtn"),v=leaveSelection(date);
+  const draft=document.getElementById("leaveDraftImpact");
+  if(draft)draft.hidden=true;
   if(!box||!v)return;
   if(button)button.disabled=!!v.error||button.dataset.saving==="1";
   box.classList.toggle("invalid",!!v.error);
@@ -3224,6 +3234,12 @@ function updateLeaveTimePreview(date){
   if(!hours.regularHours)lines[0]=isZh?`未加班 ${hours.overtimeHours}h · 不扣假、不扣本薪`:`Tidak lembur ${hours.overtimeHours}h · Cuti & gaji pokok tetap`;
   if(v.rule.overtimeMinutes)lines.push(isZh?`儲存後當日加班 ${afterOT}h`:`Lembur setelah simpan: ${afterOT}h`);
   const impact=leaveSalaryImpact(date,v.entry);
+  if(draft){
+    const loss=impact?-impact.delta.net:null;
+    document.getElementById("leaveDraftLabel").textContent=loss<0?(isZh?"本次預估實領增加":"Estimasi kenaikan gaji"):(isZh?"本次請假預估損失":"Estimasi kehilangan gaji");
+    document.getElementById("leaveDraftMoney").textContent=loss===null?(isZh?"待確認計薪設定":"Periksa pengaturan gaji"):"NT$ "+Math.abs(loss).toLocaleString("en-US");
+    draft.hidden=false;
+  }
   if(impact){
     const d=impact.delta,money=n=>'$'+Math.abs(n).toLocaleString('en-US'),netMoney=(impact.after.net<0?'−':'')+money(impact.after.net);
     lines.push(isZh?`${impact.month} 薪資期 · 本次增加扣薪 ${money(d.leaveDed)}`:`Periode ${impact.month} · Tambahan potongan ${money(d.leaveDed)}`);

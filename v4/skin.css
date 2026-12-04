@@ -1468,3 +1468,13 @@ body.v4 .personal-leave {font-variant-numeric:tabular-nums}
 .pl-cost small {color:#d1e0ee;font-size:.8rem}
 .mine .pl-cost {margin-block:8px}
 @media(max-width:350px){.pl-records .pl-entry{padding:10px;column-gap:6px}}
+
+.v4-leave-form .leave-draft-impact:not([hidden]) {
+  display:grid;gap:3px;margin:12px 0 8px;padding:14px 16px;
+  color:#eaf3fa;background:linear-gradient(135deg,#284761,#152a42 78%);
+  border:1px solid #96b6ce70;border-radius:17px;
+  box-shadow:inset 0 1px 0 #ffffff32,0 5px 14px #07182c45;
+}
+.leave-draft-impact span {font-size:.875rem;font-weight:650}
+.leave-draft-impact strong {display:block;color:inherit;font-size:1.5rem;font-variant-numeric:tabular-nums}
+.v4-leave-form .leave-draft-impact strong {color:#ffe2ac}

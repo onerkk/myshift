@@ -718,3 +718,12 @@ test('personal ledger sums only signed-in records and compares both payroll scen
   for(const amount of amounts.values())assert.ok(html.includes(c.personalLossLabel(amount)));
   c.fbUser={uid:'other'};assert.doesNotMatch(c.uiLeaveSummaryHtml(),/NT\$|病假/);
 });
+
+test('draft amount follows presets and invalid ranges without saving',()=>{
+  const c=env(),date='2026-09-10';c.select('sick',0,720);
+  Object.assign(c.fields,{leaveDraftImpact:{},leaveDraftMoney:{},leaveDraftLabel:{},leaveTimePreview:{classList:{toggle(){}}}});
+  c.updateLeaveTimePreview(date);assert.equal(c.fields.leaveDraftMoney.textContent,'NT$ 1,000');
+  c.setLeavePreset(date,'overtime');assert.equal(c.fields.leaveDraftMoney.textContent,'NT$ 600');
+  c.fields.leaveEndSel.value='0';c.updateLeaveTimePreview(date);assert.equal(c.fields.leaveDraftImpact.hidden,true);
+  assert.equal(c.writes.length,0);
+});
