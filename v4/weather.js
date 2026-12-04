@@ -122,7 +122,7 @@ window.rCal=function(){
   const zh=lang==='zh',opt=f=>typeof f==='function'?f():'';let content='';
   if(UI_TAB==='calendar')content=uiCalendarPageHtml();
   else if(UI_TAB==='pay'){
-    content=`${uiScreenHeading(zh?'薪資':'Gaji',zh?'工時、加班與每一筆明細':'Jam kerja, lembur dan rincian',`<button class="icon-action" data-a="salOpen" aria-label="${zh?'薪資設定':'Pengaturan gaji'}">${uiIcon('settings',20)}</button>`)}${uiSalaryDashboardHtml(PAY_VIEW.y,PAY_VIEW.m)}${MyShiftV4.annualBar()}`;
+    content=`${uiScreenHeading(zh?'薪資':'Gaji',zh?'工時、加班與每一筆明細':'Jam kerja, lembur dan rincian',`<button class="icon-action" data-a="salOpen" aria-label="${zh?'薪資設定':'Pengaturan gaji'}">${uiIcon('settings',20)}</button>`)}${salaryEstHtml(PAY_VIEW.y,PAY_VIEW.m)}${MyShiftV4.annualBar()}`;
   }else if(UI_TAB==='weather'){
     content=`${uiScreenHeading(zh?'天氣':'Cuaca',zh?'預報、雨量與災防資訊':'Prakiraan, hujan dan peringatan',`<button class="icon-action" data-a="prefs" aria-label="${zh?'天氣與警報設定':'Pengaturan cuaca'}">${uiIcon('settings',20)}</button>`)}${opt(window.wxAlertHtml)}${rainWarnHtml()}${wxHtml()}${uiAtmosphereSceneHtml()}${opt(window.notifyCtaHtml)}`;
   }else if(UI_TAB==='more'){
