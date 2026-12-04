@@ -13,6 +13,44 @@ window.uiFeatureDirectoryHtml=function(){
   return `<div class="v4-root v4-features"><div class="v4-kicker"><h2>${zh?'功能捷徑':'Pintasan fitur'}</h2></div><div class="v4-feature-grid">${tile('data-a="salOpen"',studioIcon('money',22),zh?'計薪區間與規則':'Periode & aturan gaji',zh?'每月獨立設定':'Per bulan')}${tile('data-a="alEdit"',studioIcon('vacation',22),zh?'特休額度':'Kuota cuti tahunan',zh?'查看與調整餘額':'Lihat & atur kuota')}${tile('onclick="openWxLocation()"',studioIcon('location',22),zh?'天氣地點':'Lokasi cuaca',zh?'定位或手選地點':'GPS atau pilih lokasi')}${tile('data-a="prefs"',uiIcon('settings',22),zh?'動畫與警報':'Animasi & peringatan',zh?'分類開關與通知':'Sakelar & notifikasi')}</div></div>`;
 };
 /* Personal leave uses the same period, rates and rounding as the salary page. */
+function orderedLeaves(date){
+  return myLeave(date).slice().sort((a,b)=>a.startOffset-b.startOffset||String(a.docId||'').localeCompare(String(b.docId||'')));
+}
+function personalImpact(y,m){
+  const amounts=new Map(),range=getSalaryPeriodRange(y,m),overrides={};
+  const days=Object.keys(leavesCache).sort().filter(key=>key>=range.start&&key<=range.end&&myLeave(key).length);
+  const current=days.length?calcSalaryEst(y,m):null;
+  if(!current)return {current,baseline:null,amounts};
+  for(const key of days)overrides[key]=getPayrollLeaves(key).filter(l=>l._legacy);
+  const options={leaveOverrides:overrides,nightFit:current.nightFit,nightCalibration:current.nightCalibration};
+  const baseline=calcSalaryEst(y,m,options);
+  let previous=baseline;
+  for(const key of days){
+    for(const entry of orderedLeaves(key)){
+      overrides[key].push(entry);
+      const next=calcSalaryEst(y,m,options);
+      amounts.set(entry,previous.net-next.net);
+      previous=next;
+    }
+  }
+  return {current,baseline,amounts};
+}
+window.personalLossLabel=function(amount){
+  const zh=lang==='zh';
+  const label=amount<0?(zh?'本次預估增加':'Estimasi kenaikan'):(zh?'本次預估損失':'Estimasi kehilangan');
+  const value=amount==null?(zh?'待試算':'Belum tersedia'):'NT$ '+Math.abs(amount).toLocaleString('en-US');
+  return `<span class="pl-cost"><small>${label}</small><b>${value}</b></span>`;
+};
+window.personalDayAmounts=function(date){
+  if(!fbUser||payrollLeaveState.uid!==fbUser.uid||!payrollLeaveState.ownHistoryLoaded||payrollLeaveState.loading||payrollLeaveState.error)return new Map();
+  const [y,m,d]=date.split('-').map(Number),defaultMonth=new Date(y,m-1+(d>25?1:0),1);
+  const months=[salPeriodKey(PAY_VIEW.y,PAY_VIEW.m),salPeriodKey(defaultMonth.getFullYear(),defaultMonth.getMonth()+1),...Object.keys(SAL.monthly||{})];
+  for(const key of new Set(months)){
+    const [yy,mm]=key.split('-').map(Number),range=getSalaryPeriodRange(yy,mm);
+    if(range.start<=date&&date<=range.end)return personalImpact(yy,mm).amounts;
+  }
+  return new Map();
+};
 window.uiLeaveSummaryHtml=function(){
   const tr=(zh,id)=>lang==='zh'?zh:id;
   const shell=content=>`<section class="v4-root v4-slab personal-leave"><header class="v4-sec-head"><span class="v4-sec-ic">${studioIcon('leave',20)}</span><h2>${tr('我的請假','Cuti saya')}</h2></header>${content}</section>`;
@@ -21,28 +59,26 @@ window.uiLeaveSummaryHtml=function(){
   const nav=`<div class="pl-period"><button class="v4-round prev" data-a="payPrev" aria-label="${tr('上一期','Sebelumnya')}">${uiIcon('chevron',16)}</button><div><b>${salPeriodKey(y,m)}</b><small>${range.start} – ${range.end}</small></div><button class="v4-round" data-a="payNext" aria-label="${tr('下一期','Berikutnya')}">${uiIcon('chevron',16)}</button></div>`;
   if(payrollLeaveState.error)return shell(nav+`<button class="v4-btn" onclick="loadLeaves()">${tr('資料載入失敗，重新載入','Gagal memuat. Coba lagi')}</button>`);
   if(payrollLeaveState.loading||payrollLeaveState.uid!==fbUser.uid||!payrollLeaveState.ownHistoryLoaded)return shell(nav+`<p role="status">${tr('正在讀取個人紀錄…','Memuat catatan Anda…')}</p>`);
-  const rows=[],overrides={};
+  const rows=[];
+  const {current,baseline,amounts}=personalImpact(y,m);
   let regular=0,missed=0;
   const hour=n=>Number(n.toFixed(2))+' h';
   for(const key of Object.keys(leavesCache).sort().reverse()){
     if(key<range.start||key>range.end)continue;
     const entries=myLeave(key);
     if(!entries.length)continue;
-    overrides[key]=getPayrollLeaves(key).filter(l=>l._legacy);
     const [yy,mm,dd]=key.split('-').map(Number),rule=getShiftWorkRule(yy,mm,dd);
     const scheduled=rule.overtimeMinutes/60;
     const missedDay=Math.max(0,scheduled-getActualOTForDay(key,scheduled,rule.shiftHours,fbUser.uid,entries));
     missed+=missedDay;
-    const records=entries.slice().sort((a,b)=>a.startOffset-b.startOffset).map(l=>{
+    const records=orderedLeaves(key).map(l=>{
       const h=leaveHoursDetail(l),lt=getLT(l.leaveType);
       regular+=h.regularHours;
       const label=lt?tr(lt.name,lt.nameId||lt.name):l.leaveType;
-      return `<div class="pl-entry"><strong>${esc(label||tr('未加班','Tidak lembur'))}</strong><span>${esc(formatLeaveRange(l,key))}</span><small>${tr('請假','Cuti')} ${hour(h.regularHours)}${h.overtimeHours?' · '+tr('未加班','Tidak lembur')+' '+hour(h.overtimeHours):''}</small></div>`;
+      return `<div class="pl-entry"><strong>${esc(label||tr('未加班','Tidak lembur'))}</strong><span>${esc(formatLeaveRange(l,key))}</span><small>${tr('請假','Cuti')} ${hour(h.regularHours)}${h.overtimeHours?' · '+tr('未加班','Tidak lembur')+' '+hour(h.overtimeHours):''}</small>${personalLossLabel(amounts.get(l))}</div>`;
     }).join('');
     rows.push(`<article><header><b>${key}</b><span>${tr('當日未加班','Tidak lembur')} ${hour(missedDay)}</span></header>${records}</article>`);
   }
-  const current=rows.length?calcSalaryEst(y,m):null;
-  const baseline=current&&calcSalaryEst(y,m,{leaveOverrides:overrides,nightFit:current.nightFit,nightCalibration:current.nightCalibration});
   const loss=baseline?baseline.net-current.net:rows.length?null:0;
   const money=n=>'NT$ '+n.toLocaleString('en-US');
   const metrics=(label,value)=>`<div><small>${label}</small><strong>${value}</strong></div>`;

@@ -713,5 +713,8 @@ test('personal ledger sums only signed-in records and compares both payroll scen
   assert.match(html,/病假/);assert.match(html,/特休/);assert.doesNotMatch(html,/事假/);
   assert.match(html,/請假時數<\/small><strong>8 h/);assert.match(html,/未加班時數<\/small><strong>4 h/);
   assert.match(html,/NT\$ 1,000/);
+  const amounts=c.personalDayAmounts(day);
+  assert.deepEqual(Array.from(amounts.values()),[400,600]);
+  for(const amount of amounts.values())assert.ok(html.includes(c.personalLossLabel(amount)));
   c.fbUser={uid:'other'};assert.doesNotMatch(c.uiLeaveSummaryHtml(),/NT\$|病假/);
 });
