@@ -19,6 +19,7 @@ function v4env(lang='zh',setup=()=>{}){
   const c=env(lang);
   const listeners=[];
   Object.assign(c,{
+    getSalaryPeriodRange:()=>({start:"2026-08-26",end:"2026-09-25"}),
     window:c,addEventListener(){},requestAnimationFrame(){},matchMedia:()=>({matches:false}),
     document:{addEventListener:(type,fn)=>listeners.push({type,fn}),getElementById:()=>null,querySelector:()=>null,querySelectorAll:()=>[],body:{classList:{contains:()=>true},appendChild(){}},activeElement:null,createElement:()=>({addEventListener(){},querySelector:()=>null,remove(){}})},
     MyShiftNavigation:{pageBar:()=>'',beforeChange(){},back(){}},MyShiftAppearance:{get:()=>'auto',cycle(){},set(){}},
