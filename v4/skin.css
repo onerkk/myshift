@@ -1439,3 +1439,19 @@ html body.v4 .app-main > .app-version { justify-self: center; width: fit-content
   body.v4 .v4-top.has-back { padding-inline: 10px; gap: 5px }
   body.v4 .v4-top.has-back .v4-top-actions { gap: 3px }
 }
+
+/* Personal leave ledger */
+body.v4 .personal-leave {font-variant-numeric:tabular-nums}
+.personal-leave .pl-period,.pl-records article header,.pl-entry {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pl-period {text-align:center;margin:12px 0}
+.pl-period small,.pl-impact strong,.pl-hours strong {display:block}
+.pl-period .prev svg {transform:rotate(180deg)}
+.pl-impact {border:1px solid #8db7d65c;border-radius:20px;padding:16px;background:linear-gradient(135deg,#24445b,#13273e 75%);box-shadow:inset 0 1px 0 #ffffff36,0 5px 12px #06142238}
+.pl-impact strong {font-size:clamp(1.5rem,6vw,2.3rem);color:#ffe3af;line-height:1.35}
+.pl-hours {display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+.pl-hours div {padding-inline-start:10px;border-inline-start:3px solid #93daca}
+.pl-records article {border-top:1px solid var(--v4-line);padding:12px 0}
+.pl-records article header,.pl-entry {flex-wrap:wrap}
+.pl-entry {padding-top:6px;justify-content:flex-start}
+.pl-entry small,.pl-records header span,.pl-period small {color:var(--v4-ink2);font-size:.82rem}
+.personal-leave .v4-pill {margin-top:10px}

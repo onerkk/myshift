@@ -701,3 +701,17 @@ test('dated rate inputs recalculate shifts without installing the target-month s
   assert.equal(c.calcSalaryEst(2026,11).liveForecast,false);
   assert.equal(c.calcSalaryEst(2026,11).fixedDed,1129);
 });
+
+test('personal ledger sums only signed-in records and compares both payroll scenarios',()=>{
+  const c=env(),day='2026-09-10';
+  Object.assign(c,{window:c,studioIcon:()=>'',uiIcon:()=>'',esc:String,getAL:()=>({total:0}),
+    PAY_VIEW:{y:2026,m:9},payrollLeaveState:{uid:'me',ownHistoryLoaded:true}});
+  vm.runInContext("PAY_VIEW={y:2026,m:9}",c);
+  c.leavesCache[day]=[record('sick',0,480),record('annual',480,720),record('personal',0,720,{uid:'other'})];
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'../v4/more.js'),'utf8'),c);
+  const html=c.uiLeaveSummaryHtml();
+  assert.match(html,/病假/);assert.match(html,/特休/);assert.doesNotMatch(html,/事假/);
+  assert.match(html,/請假時數<\/small><strong>8 h/);assert.match(html,/未加班時數<\/small><strong>4 h/);
+  assert.match(html,/NT\$ 1,000/);
+  c.fbUser={uid:'other'};assert.doesNotMatch(c.uiLeaveSummaryHtml(),/NT\$|病假/);
+});
