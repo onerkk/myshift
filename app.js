@@ -693,14 +693,25 @@ function _syncAnnualDateToALD(date){
   if(h>0)ALD[date]=Math.round(h*100)/100;else delete ALD[date];
   sAL();
 }
+function annualQuotaError(date,type,hours){
+  if(!(hours>0)||!_isAnnualLT(type))return "";
+  const year=alYear(...date.split("-").map(Number));
+  const quota=Number(AL[year]?.total)||0,start=year+"-12-26",end=(year+1)+"-12-25";
+  const used=Object.entries(ALD).reduce((sum,[day,value])=>sum+(day>=start&&day<=end?Number(value)||0:0),0);
+  const remaining=Math.max(0,quota-used);
+  return hours<=remaining?"":lang==="zh"?"特休餘額 "+remaining+" h，不足以登記這段正常工時。":"Sisa cuti tahunan "+remaining+" jam tidak mencukupi.";
+}
 function _newLeaveSegmentId(){return"seg_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,8)}
 function addLeave(date,leaveTypeId,hours,reason,detail){
   if(!fbUser)return Promise.resolve();
   reason=(reason||"").toString().slice(0,50);
   detail=detail&&typeof detail==="object"?detail:{};
   const segmentId=detail.segmentId||_newLeaveSegmentId();
-  const docId=fbUser.uid+"_"+date+"_"+leaveTypeId+"_"+segmentId;
   const precise=hasPreciseLeaveTime(detail),regularHours=precise?splitLeaveMinutes(detail.startOffset,detail.endOffset,detail.shiftHours).regularHours:Math.max(0,+hours||0);
+  if(precise&&regularHours===0)leaveTypeId="no_overtime";
+  const quotaError=annualQuotaError(date,leaveTypeId,regularHours);
+  if(quotaError){alert(quotaError);return Promise.resolve()}
+  const docId=fbUser.uid+"_"+date+"_"+leaveTypeId+"_"+segmentId;
   const entry={docId,uid:fbUser.uid,name:fbUser.displayName||fbUser.email,type:"leave",leaveType:leaveTypeId,hours:regularHours,reason:reason,ts:{seconds:Math.floor(Date.now()/1000)},unit:S.unit||"",startOffset:leaveNumber(detail.startOffset),endOffset:leaveNumber(detail.endOffset),shiftStartMinute:leaveNumber(detail.shiftStartMinute),shiftHours:leaveNumber(detail.shiftHours),shiftCode:detail.shiftCode||"",schemaVersion:precise?3:1};
   if(!leavesCache[date])leavesCache[date]=[];
   leavesCache[date].push(entry);
@@ -3180,16 +3191,17 @@ function leaveSelection(date){
   const st=leaveNumber(sSel.value),en=leaveNumber(eSel.value),full=rule.regularMinutes+rule.overtimeMinutes,isZh=lang==="zh";
   let error="";
   if(!rule.isWork)error=isZh?"休假日不需要請假。":"Hari libur tidak perlu cuti.";
-  else if(!lt)error=isZh?"請選擇假別。":"Pilih jenis cuti.";
   else if(st===null||en===null||!Number.isInteger(st)||!Number.isInteger(en)||st<0||en>full||st%30!==0||en%30!==0)error=isZh?"請選擇班別內有效的起訖時間。":"Pilih waktu yang valid dalam shift.";
   else if(en<=st)error=isZh?"結束時間必須晚於開始時間。":"Waktu selesai harus sesudah mulai.";
   const h=splitLeaveMinutes(st,en,rule.shiftHours),step=leaveStepMinutes(lt);
+  if(!error&&h.regularHours>0&&!lt)error=isZh?"請選擇假別。":"Pilih jenis cuti.";
   if(!error&&Math.round(h.regularHours*60)%step!==0)error=isZh?`此假別的正常請假須以 ${step/60} 小時為單位。`:`Cuti normal harus kelipatan ${step/60} jam.`;
   const mine=getPayrollLeaves(date);
   if(!error&&mine.some(l=>hasPreciseLeaveTime(l)&&Math.max(st,+l.startOffset)<Math.min(en,+l.endOffset)))error=isZh?"此時段與已有紀錄重疊，請調整時間或取消舊紀錄。":"Waktu bertumpuk; ubah waktu atau batalkan data lama.";
   const used=summarizeRegularLeaveForDay(mine,rule.shiftHours,fbUser&&fbUser.uid).totalHours;
   if(!error&&used+h.regularHours>rule.regularMinutes/60+1e-7)error=isZh?"加入後超過當日正常工時，請先檢查舊請假或特休標記。":"Total cuti melebihi jam normal; periksa data lama.";
-  const entry={uid:fbUser&&fbUser.uid,leaveType:tSel.value,hours:h.regularHours,startOffset:st,endOffset:en,shiftStartMinute:rule.startMinute,shiftHours:rule.shiftHours,shiftCode:rule.shift,schemaVersion:3};
+  if(!error)error=annualQuotaError(date,tSel.value,h.regularHours);
+  const entry={uid:fbUser&&fbUser.uid,leaveType:h.regularHours?tSel.value:"no_overtime",hours:h.regularHours,startOffset:st,endOffset:en,shiftStartMinute:rule.startMinute,shiftHours:rule.shiftHours,shiftCode:rule.shift,schemaVersion:3};
   return{rule,lt,st,en,h,error,entry,mine};
 }
 function submitLeave(date){
@@ -3225,10 +3237,13 @@ function updateLeaveTimePreview(date){
   const draft=document.getElementById("leaveDraftImpact");
   if(draft)draft.hidden=true;
   if(!box||!v)return;
+  const selector=document.getElementById("leaveTypeSel");
+  const typeField=selector&&selector.closest&&selector.closest("label");
+  if(typeField)typeField.hidden=v.h.regularHours===0&&v.h.overtimeHours>0;
   if(button)button.disabled=!!v.error||button.dataset.saving==="1";
   box.classList.toggle("invalid",!!v.error);
   if(v.error){box.textContent=v.error;return}
-  const isZh=lang==="zh",hours=v.h,ltName=isZh?v.lt.name:(v.lt.nameId||v.lt.name),lines=[];
+  const isZh=lang==="zh",hours=v.h,ltName=v.lt?(isZh?v.lt.name:(v.lt.nameId||v.lt.name)):"",lines=[];
   const afterOT=getActualOTForDay(date,v.rule.overtimeMinutes/60,v.rule.shiftHours,fbUser&&fbUser.uid,v.mine.concat(v.entry));
   lines.push(isZh?`${ltName} ${hours.regularHours}h${hours.overtimeHours?` · 未加班 ${hours.overtimeHours}h`:""}`:`${ltName} ${hours.regularHours}h${hours.overtimeHours?` · Tidak lembur ${hours.overtimeHours}h`:""}`);
   if(!hours.regularHours)lines[0]=isZh?`未加班 ${hours.overtimeHours}h · 不扣假、不扣本薪`:`Tidak lembur ${hours.overtimeHours}h · Cuti & gaji pokok tetap`;
