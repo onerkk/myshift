@@ -74,8 +74,9 @@ window.uiLeaveSummaryHtml=function(){
     const records=orderedLeaves(key).map(l=>{
       const h=leaveHoursDetail(l),lt=getLT(l.leaveType);
       regular+=h.regularHours;
-      const label=lt?tr(lt.name,lt.nameId||lt.name):l.leaveType;
-      return `<div class="pl-entry"><strong>${esc(label||tr('未加班','Tidak lembur'))}</strong><span>${esc(formatLeaveRange(l,key))}</span><small>${tr('請假','Cuti')} ${hour(h.regularHours)}${h.overtimeHours?' · '+tr('未加班','Tidak lembur')+' '+hour(h.overtimeHours):''}</small>${personalLossLabel(amounts.get(l))}</div>`;
+      const onlyOT=h.regularHours===0&&h.overtimeHours>0;
+      const label=onlyOT?tr('未加班','Tidak lembur'):lt?tr(lt.name,lt.nameId||lt.name):l.leaveType;
+      return `<div class="pl-entry"><strong>${esc(label||tr('未加班','Tidak lembur'))}</strong><span>${esc(formatLeaveRange(l,key))}</span><small>${onlyOT?'':tr('請假','Cuti')+' '+hour(h.regularHours)}${onlyOT?tr('未加班','Tidak lembur')+' '+hour(h.overtimeHours):h.overtimeHours?' · '+tr('未加班','Tidak lembur')+' '+hour(h.overtimeHours):''}</small>${personalLossLabel(amounts.get(l))}</div>`;
     }).join('');
     rows.push(`<article><header><b>${key}</b><span>${tr('當日未加班','Tidak lembur')} ${hour(missedDay)}</span></header>${records}</article>`);
   }

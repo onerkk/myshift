@@ -1478,3 +1478,5 @@ body.v4 .personal-leave {font-variant-numeric:tabular-nums}
 .leave-draft-impact span {font-size:.875rem;font-weight:650}
 .leave-draft-impact strong {display:block;color:inherit;font-size:1.5rem;font-variant-numeric:tabular-nums}
 .v4-leave-form .leave-draft-impact strong {color:#ffe2ac}
+
+html body.v4 #mr .v4-leave-form label[hidden] { display:none !important }

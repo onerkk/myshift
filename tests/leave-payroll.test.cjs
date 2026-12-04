@@ -11,7 +11,7 @@ function between(start,end){const a=source.indexOf(start),b=source.indexOf(end,a
 function env(){
   const c={Date,Math,Number,String,Array,Object,Set,Uint8Array,Promise,console,Payroll:require('../payroll.js'),lang:'zh',
     fbUser:{uid:'me',displayName:'測試',email:'test@example.invalid'},S:{unit:'test',modal:null},
-    leavesCache:{},ALD:{},OTD:{},TYD:{},TYM:{},AL:{},shifts:{'2026-09-10':'早'},shiftHours:12,
+    leavesCache:{},ALD:{},OTD:{},TYD:{},TYM:{},AL:{2025:{total:80}},shifts:{'2026-09-10':'早'},shiftHours:12,
     fields:{},alerts:[],writes:[],failWrite:false,
     SAL:{dayRuleMode:'roster',payRounding:'nearest',nightPolicy:'unconfirmed',enabled:true,base:24000,meal:0,transport:0,position:0,night:0,nightCountOverride:0,proposal:0,
       union:0,welfare:0,laborIns:0,healthIns:0,otherDed:0,otWageBase:0,leaveWageBase:0,
@@ -39,6 +39,7 @@ function env(){
     between('function _syncAnnualDateToALD(', 'const ADMIN_EMAILS='),
     between('function leaveStepMinutes(', '// 請假彈窗渲染後'),
     between('function ek(', 'function hk('),
+    between('function alYear(', 'function curALY('),
     between('function calcOT(', 'function calcPayPeriod('),
   ];
   vm.runInContext(chunks.join('\n'),c);
@@ -726,4 +727,13 @@ test('draft amount follows presets and invalid ranges without saving',()=>{
   c.setLeavePreset(date,'overtime');assert.equal(c.fields.leaveDraftMoney.textContent,'NT$ 600');
   c.fields.leaveEndSel.value='0';c.updateLeaveTimePreview(date);assert.equal(c.fields.leaveDraftImpact.hidden,true);
   assert.equal(c.writes.length,0);
+});
+
+test('zero annual balance blocks regular leave but allows overtime-only without a leave type',async()=>{
+  const c=env(),date='2026-09-10';c.AL={2025:{total:0}};
+  c.select('annual',0,480);assert.match(c.leaveSelection(date).error,/特休餘額 0/);
+  await c.submitLeave(date);assert.equal(c.writes.length,0);
+  c.select('annual',480,720);await c.submitLeave(date);
+  assert.equal(c.writes[0].data.leaveType,'no_overtime');
+  assert.equal(c.calcSalaryEst(2026,9).leaveDed,0);
 });
