@@ -128,3 +128,29 @@ test('private statement requires the fragment key and preserves later user deduc
   c.SAL.wageHistory.push({source:'user-change',effectiveFrom:'2030-03-01',healthIns:1222});
   assert.equal(Payroll.monthSalary(c.SAL,'2030-03').healthIns,1222);
 });
+
+test('returning phone retrieves the private receipt without changing local attendance or saving stale settings',async()=>{
+  const c=context(),month='2026-11';
+  const saved={slip:october.slip,fixedSalary:{healthIns:700},days:{old:true}};
+  c.SAL.monthly[month]={days:{mine:true},proposal:500};
+  Object.assign(c,{_cloudLoading:false,_authInitRequest:3,render(){},localStorage:{setItem(){}}});
+  let reads=0;
+  c.fbDb={collection:()=>({doc:uid=>({get:async options=>{
+    reads++;assert.equal(uid,'owner-test');assert.equal(options.source,'server');
+    return {exists:true,data:()=>({sal:JSON.stringify({referenceOwnerUid:uid,monthly:{[month]:saved}})})};
+  }})})};
+  await Promise.all([c.refreshPrivatePayroll(),c.refreshPrivatePayroll()]);
+  await c.refreshPrivatePayroll();
+  assert.equal(reads,1);assert.equal(c.writes.length,0);
+  const row=c.SAL.monthly[month];
+  assert.equal(row.slip.net,october.slip.net);assert.equal(row.fixedSalary.healthIns,700);
+  assert.equal(row.days.mine,true);assert.equal(row.days.old,undefined);assert.equal(row.proposal,500);
+});
+test('a late private receipt read cannot cross an account switch',async()=>{
+  const c=context();let finish;
+  Object.assign(c,{_cloudLoading:false,_authInitRequest:2,render(){}});
+  c.fbDb={collection:()=>({doc:()=>({get:()=>new Promise(resolve=>{finish=resolve})})})};
+  const wait=c.refreshPrivatePayroll();c._authInitRequest++;c.fbUser={uid:'other'};
+  finish({exists:true,data:()=>({sal:{referenceOwnerUid:'owner-test',monthly:{'2026-11':{slip:october.slip}}}})});
+  await wait;assert.equal(c.SAL.monthly['2026-11'],undefined);
+});

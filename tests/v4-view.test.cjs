@@ -200,3 +200,12 @@ test('more page: role restrictions hold and the destructive reset goes through a
   const fire=a=>{for(const l of click)try{l.fn({target:target(a),isTrusted:false,preventDefault(){},stopImmediatePropagation(){stopped++}})}catch(_){/* the dialog itself needs a DOM */}};
   fire('reset');assert.equal(stopped,1,'reset is intercepted');fire('alEdit');assert.equal(stopped,2,'annual-leave edit is intercepted');fire('stats');assert.equal(stopped,2,'other actions pass through');
 });
+
+test('pay page exposes the private import action only for the missing statement',()=>{
+  const c=v4env();c.PAY_VIEW={y:2026,m:11};
+  c.privatePayrollMissing=()=>true;
+  assert.match(c.salaryEstHtml(2026,11),/data-a="privatePayImport"/);
+  assert.doesNotMatch(c.salaryEstHtml(2026,10),/privatePayImport/);
+  c.privatePayrollMissing=()=>false;
+  assert.doesNotMatch(c.salaryEstHtml(2026,11),/privatePayImport/);
+});

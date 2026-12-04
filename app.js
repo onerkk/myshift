@@ -1751,13 +1751,61 @@ function cloudLoadSal(d){
 }
 let payrollReferenceState='idle';
 let payrollReferenceRequest=0;
-async function loadPayrollReference(){
-  // This reference already exists in the repository. Never apply one person's
-  // statement to another account just because salary amounts happen to match.
+const privatePayrollMonth='2026-11';
+let privatePayrollRead=null;
+function privatePayrollOwner(){
+  return fbUser?.emailVerified===true&&String(fbUser.email||'').toLowerCase()==='onerkk@gmail.com';
+}
+function payrollUnlock(value){
+  return /#payroll=(\d{4}-(?:0[1-9]|1[0-2]))\.([A-Za-z0-9_-]{43})$/.exec(String(value||'').trim());
+}
+function privatePayrollMissing(){
+  return privatePayrollOwner()&&!Payroll.slip(SAL.monthly?.[privatePayrollMonth]?.slip).valid;
+}
+async function refreshPrivatePayroll(){
+  if(!privatePayrollMissing()||_cloudLoading||payrollReferenceState==='loading')return;
+  const uid=fbUser.uid,session=_authInitRequest;
+  if(privatePayrollRead?.session===session)return privatePayrollRead.promise;
+  const current=()=>session===_authInitRequest&&fbUser?.uid===uid&&privatePayrollMissing();
+  const read={session};
+  privatePayrollRead=read;
+  read.promise=(async()=>{
+    try{
+      const doc=await fbDb.collection('users').doc(uid).get({source:'server'});
+      if(!current()||!doc.exists)return;
+      const data=doc.data().sal,cloud=typeof data==='string'?JSON.parse(data):data;
+      const saved=cloud?.monthly?.[privatePayrollMonth];
+      if(cloud?.referenceOwnerUid!==uid||!Payroll.slip(saved?.slip).valid)return;
+      // Preserve roster edits made on this device while copying the owner's verified record.
+      const record={...SAL.monthly[privatePayrollMonth],slip:saved.slip};
+      for(const key of ['fixedSalary','deductionForecast','nightCalibration','hrAttendance','referenceSource']){
+        if(saved[key]!==undefined)record[key]=saved[key];
+      }
+      SAL.monthly[privatePayrollMonth]=record;
+      SAL.referenceOwnerUid=uid;
+      try{localStorage.setItem('sb_sal',JSON.stringify(SAL))}catch(e){}
+      render();
+    }catch(e){/* Offline: keep the estimate and the private-link option available. */}
+    finally{if(privatePayrollRead===read)privatePayrollRead=null}
+  })();
+  return read.promise;
+}
+function promptPrivatePayroll(){
+  if(_cloudLoading||!privatePayrollMissing())return;
+  const zh=lang==='zh';
+  const value=prompt(zh?'貼上對話裡「載入我的 11 月 HR 核對明細」的完整連結。':'Tempel tautan pribadi lengkap untuk slip November.');
+  if(!value)return;
+  const unlock=payrollUnlock(value);
+  if(!unlock||unlock[1]!==privatePayrollMonth){alert(zh?'連結不完整，請長按原連結並選「複製連結」。':'Tautan tidak lengkap. Salin tautan asli.');return;}
+  loadPayrollReference(unlock).then(()=>render());
+}
+async function loadPayrollReference(suppliedUnlock){
+  const unlock=suppliedUnlock||payrollUnlock(typeof location==='undefined'?'':location.hash);
   const user=fbUser;
-  if(!user||user.emailVerified!==true||String(user.email||'').toLowerCase()!=='onerkk@gmail.com')return;
-  // The private link conveys only a decryption key in the fragment (never sent in HTTP).
-  const unlock=typeof location==='undefined'?null:/^#payroll=(\d{4}-(?:0[1-9]|1[0-2]))\.([A-Za-z0-9_-]{43})$/.exec(location.hash);
+  if(!privatePayrollOwner()){
+    if(unlock&&user)alert(lang==='zh'?'請用原本存放薪資單的已驗證帳號登入，再開啟此連結。':'Masuk dengan akun terverifikasi pemilik slip, lalu buka tautan lagi.');
+    return;
+  }
   // 新增公司薪資條：轉錄成 private-import/<月>-payroll.json，登記月份並把版本號加一，所有裝置會自動補載。
   const REFERENCE_VERSION=353,months=['2026-08','2026-09','2026-10'];
   const cached=SAL.referenceVersion===REFERENCE_VERSION&&SAL.referenceOwnerUid===user.uid&&months.every(k=>Payroll.slip((SAL.monthly[k]||{}).slip).valid);
@@ -1791,7 +1839,7 @@ async function loadPayrollReference(){
     if(unlock){
       if(await save===false)throw Error('Private reference sync failed');
       if(request!==payrollReferenceRequest||fbUser?.uid!==user.uid)return;
-      history.replaceState(history.state,'',location.pathname+location.search);
+      if(!suppliedUnlock)history.replaceState(history.state,'',location.pathname+location.search);
       const [y,m]=unlock[1].split('-').map(Number);PAY_VIEW={y,m};setUiTab('pay');
     }
     payrollReferenceState='ready';
@@ -2153,7 +2201,12 @@ function calcSalaryEst(y,m,options={}){
   est.grossDelta=check.deltas.income;est.deductionDelta=check.deltas.deduction;est.verificationDelta=check.deltas.net;
   return est;
 }
-function salaryEstHtml(y,m){return uiSalaryDashboardHtml(y,m)}
+function salaryEstHtml(y,m){
+  const dashboard=uiSalaryDashboardHtml(y,m);
+  if(salPeriodKey(y,m)!==privatePayrollMonth||!privatePayrollMissing())return dashboard;
+  const zh=lang==='zh';
+  return `<div class="v4-root v4-slab v4-paycall" role="status"><strong>${zh?'11 月公司薪資單尚未載入':'Slip November belum dimuat'}</strong><p>${zh?'下方金額為班表試算。可在此貼上私人連結，載入公司實領與逐項差額。':'Angka di bawah adalah estimasi jadwal. Tempel tautan pribadi untuk melihat gaji aktual dan selisihnya.'}</p><button class="v4-btn" data-a="privatePayImport">${zh?'貼上薪資單連結':'Tempel tautan slip'}</button></div>`+dashboard;
+}
 
 // ═══════════════════════════════════════════════════════════════
 // 薪資設定 Modal
@@ -3259,7 +3312,8 @@ function handle(e){
     case "wod":{S.wD=+el.dataset.v;const ci=rO(S.wN,S.wD),c=cyc(),todOff=dayOff(TY,TM,TD);S.pos=((ci-todOff%c.length)+c.length*1000)%c.length;S.step="cal";sv();break;}
     case "tabToday":setUiTab("today");break;
     case "tabCalendar":setUiTab("calendar");break;
-    case "tabPay":setUiTab("pay");break;
+    case "privatePayImport":promptPrivatePayroll();break;
+    case "tabPay":setUiTab("pay");refreshPrivatePayroll();break;
     case "payPrev":payViewMove(-1);loadLeaves();break;
     case "payNext":payViewMove(1);loadLeaves();break;
     case "payLatest":payViewLatest();loadLeaves();break;
@@ -5839,7 +5893,7 @@ function rCal(){
   else if(UI_TAB==='pay'){
     const al=getAL(),label=al.total>0?t('alRem'):(lang==='zh'?'設定年度特休':'Atur cuti tahunan');
     const annual=`<button class="al-bar" data-a="alEdit"><span class="insight-icon leave">${studioIcon('leave',22)}</span><span class="al-bar-copy"><strong>${label}</strong><small>${alYRange(curALY())}</small></span><b>${al.total>0?alRem()+' '+t('hr'):uiIcon('chevron',18)}</b></button>`;
-    content=`${uiScreenHeading(lang==='zh'?'薪資':'Gaji',lang==='zh'?'工時、加班與每一筆明細':'Jam kerja, lembur dan rincian',`<button class="icon-action" data-a="salOpen" aria-label="${lang==='zh'?'薪資設定':'Pengaturan gaji'}">${uiIcon('settings',20)}</button>`)}${uiSalaryDashboardHtml(PAY_VIEW.y,PAY_VIEW.m)}${annual}`;
+    content=`${uiScreenHeading(lang==='zh'?'薪資':'Gaji',lang==='zh'?'工時、加班與每一筆明細':'Jam kerja, lembur dan rincian',`<button class="icon-action" data-a="salOpen" aria-label="${lang==='zh'?'薪資設定':'Pengaturan gaji'}">${uiIcon('settings',20)}</button>`)}${salaryEstHtml(PAY_VIEW.y,PAY_VIEW.m)}${annual}`;
   }else if(UI_TAB==='weather'){
     content=`${uiScreenHeading(lang==='zh'?'天氣':'Cuaca',lang==='zh'?'預報、雨量與災防資訊':'Prakiraan, hujan dan peringatan',`<button class="icon-action" data-a="prefs" aria-label="${lang==='zh'?'天氣與警報設定':'Pengaturan cuaca'}">${uiIcon('settings',20)}</button>`)}${typeof notifyCtaHtml==='function'?notifyCtaHtml():''}${typeof wxAlertHtml==='function'?wxAlertHtml():''}${rainWarnHtml()}${uiAtmosphereSceneHtml()}${uiShiftWeatherHtml()}${wxHtml()}`;
   }else if(UI_TAB==='more'){
@@ -5877,8 +5931,15 @@ function wxAlertHtml(){
 // Start after the application globals are initialized; reattach terminal listeners
 // when returning online or restoring the app from the browser's back/forward cache.
 loadAppConfig();
-window.addEventListener('online',()=>loadAppConfig(true));
-window.addEventListener('pageshow',event=>{if(event.persisted)loadAppConfig(true)});
+function resumePrivatePayroll(){
+  if(_cloudLoading||!fbUser)return;
+  if(payrollUnlock(location.hash))loadPayrollReference().then(()=>render());
+  else if(UI_TAB==='pay')refreshPrivatePayroll();
+}
+window.addEventListener('hashchange',resumePrivatePayroll);
+window.addEventListener('online',()=>{loadAppConfig(true);resumePrivatePayroll()});
+window.addEventListener('pageshow',event=>{if(event.persisted){loadAppConfig(true);resumePrivatePayroll()}});
 document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden)resumePrivatePayroll();
   if(!document.hidden&&['error','cached'].includes(appConfigState.phase)&&navigator.onLine!==false)loadAppConfig(true);
 });
