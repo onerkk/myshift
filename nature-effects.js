@@ -202,7 +202,7 @@
 
     // ---- text protection mask (quarter resolution, rebuilt only when layout changes) ----
     const panelSelector='.v4-slab,.v4-hero,.v4-week-row,.v4-insight,.v4-slab-lite,.v4-hl-tile,.v4-anchor,.v4-feature-grid>button,.v4-round,.v4-pill,.v4-back,.v4-dock>button>span,.v4-setup-card,.v4-opt,.v4-rot';
-    const fullSelector='.v4-nav,.v4-dlg,.bottom-nav,.wk-row,.calendar-month-grid,.calendar-view-switch,.screen-heading,.page-returnbar,.modal-sheet,.wx-detail-sheet,.nature-preview-hud,input,select,textarea';
+    const fullSelector='.v4-pagehead,.v4-date,.v4-payhead-nav,.v4-kicker:not(.in),.v4-dock b,.v4-paynet-num,.v4-nav,.v4-dlg,.bottom-nav,.wk-row,.calendar-month-grid,.calendar-view-switch,.screen-heading,.page-returnbar,.modal-sheet,.wx-detail-sheet,.nature-preview-hud,input,select,textarea';
     const stickySelector='.v4-nav,.v4-dlg,.bottom-nav,.wk-row,.nature-preview-hud,.page-returnbar,.modal-sheet,.wx-detail-sheet';
     function scanLayout(){
       pageRects=[];const sy=scrollY||0,sx=scrollX||0;

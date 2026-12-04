@@ -3,8 +3,8 @@
    日夜／天氣怎麼變都不必再換主題色，前景粒子落在深色玻璃上也不會吃字。 */
 body.v4{
   --v4-strong:#fff;--v4-w:255,255,255;--c-mint:#8ff0c4;--c-gold:#ffd27a;--c-sky:#9fd0ff;--c-coral:#ffb3a8;--c-sand:#ffe2ae;--c-ice:#cfe6ff;--c-rose:#ffaa9e;--c-violet:#c3b4ff;--v4-bar:rgba(8,13,24,.74);--v4-sticky:rgba(6,11,21,.9);
-  --v4-ink:#f4f7fc;--v4-ink2:rgba(236,242,252,.74);--v4-ink3:rgba(226,234,248,.56);
-  --v4-glass:rgba(9,15,27,.62);--v4-glass2:rgba(var(--v4-w),.07);--v4-line:rgba(var(--v4-w),.14);--v4-line2:rgba(var(--v4-w),.08);
+  --v4-ink:#f4f7fc;--v4-ink2:#e2ebf6;--v4-ink3:#c7d6e9;
+  --v4-glass:rgba(9,15,27,.78);--v4-glass2:rgba(var(--v4-w),.07);--v4-line:rgba(var(--v4-w),.14);--v4-line2:rgba(var(--v4-w),.08);
   --v4-early:#61ebad;--v4-mid:#ffbd5c;--v4-night:#a899ff;--v4-off:#8fbde6;--v4-none:#9aa7ba;
   --v4-r-slab:30px;--v4-r-chip:16px;--v4-blur:blur(22px) saturate(1.35);
   --v4-num:"SF Pro Rounded","Roboto Flex","Roboto","Noto Sans TC",system-ui,sans-serif;
@@ -1119,7 +1119,7 @@ body.v4 .v4-count.text{font-size:2.3rem;letter-spacing:-.01em;line-height:1.15;m
    夜間＝近黑、較透，柔和；日間＝鋼藍、較實，字更白、線更亮，大太陽下也看得清楚。 */
 html:not([data-theme=dark]) body.v4{
   --v4-glass:rgba(20,48,96,.82);--v4-glass2:rgba(255,255,255,.11);--v4-line:rgba(255,255,255,.26);--v4-line2:rgba(255,255,255,.14);
-  --v4-ink:#ffffff;--v4-ink2:rgba(240,246,255,.86);--v4-ink3:rgba(228,238,252,.68);
+  --v4-ink:#ffffff;--v4-ink2:#edf4fc;--v4-ink3:#cfdeef;
   --v4-bar:rgba(16,42,88,.9);--v4-sticky:rgba(12,34,74,.96);--v4-blur:blur(22px) saturate(1.5);
   --v4-early:#5df2b0;--v4-mid:#ffc65c;--v4-night:#b7abff;--v4-off:#a3d0f5}
 html:not([data-theme=dark]) body.v4 .app-main>.v4-hero::before{background:radial-gradient(120% 60% at 50% 0%,color-mix(in srgb,var(--s) 18%,transparent),transparent 62%),linear-gradient(180deg,rgba(22,54,108,.66),rgba(12,34,78,.88))!important;border-color:rgba(255,255,255,.26)!important}
@@ -1395,3 +1395,47 @@ body.v4 .v4-month .shift-run::after {
 body.v4 .v4-month .shift-run.joins-prev::after {left:0;border-top-left-radius:0;border-bottom-left-radius:0}
 body.v4 .v4-month .shift-run.joins-next::after {right:0;border-top-right-radius:0;border-bottom-right-radius:0}
 body.v4 .v4-month .shift-run.v4-s-off::after {opacity:.45}
+
+/* Local contrast surfaces keep the sky visible between controls. */
+body.v4 {
+  --reading-face: linear-gradient(135deg,rgba(38,62,83,.94),rgba(12,26,44,.88) 55%,rgba(15,31,50,.92));
+  --reading-depth: inset 0 1px 0 #ffffff38,inset 0 -1px 0 #04152ab3,0 3px 5px #091a3529,0 10px 24px #091a352b;
+}
+html:not([data-theme=dark]) body.v4 {
+  --reading-face: linear-gradient(135deg,rgba(45,76,111,.94),rgba(24,51,84,.89) 55%,rgba(19,44,74,.91));
+}
+html body.v4 .app-main > .v4-pagehead,
+html body.v4 .v4-top .v4-date,
+html body.v4 .v4-payhead-nav,
+html body.v4 .v4-root > .v4-kicker:not(.in),
+html body.v4 .v4-dock button b,
+html body.v4 .app-main > .app-version {
+  background: var(--reading-face) !important;
+  border: 1px solid rgba(207,231,250,.36) !important;
+  box-shadow: var(--reading-depth) !important;
+  text-shadow: none !important;
+}
+html body.v4 .app-main > .v4-pagehead {
+  align-items: center;
+  border-radius: 22px !important;
+  padding: 16px clamp(14px,4vw,22px) !important;
+}
+body.v4 .v4-pagehead > div { min-width: 0; border-inline-start: 3px solid #97dccf; padding-inline-start: 12px }
+html body.v4 .v4-pagehead h1 { font-size: clamp(1.75rem,6vw,2.25rem) !important; line-height: 1.15 !important; text-shadow: none }
+html body.v4 .v4-pagehead p { margin-top: 4px !important; font-size: .9375rem !important; line-height: 1.5; overflow-wrap: anywhere; text-shadow: none }
+html body.v4 .v4-top .v4-date { width: fit-content; flex: 0 1 auto; min-height: 44px; padding: 5px 11px; border-radius: 14px }
+body.v4 .v4-top.has-back .v4-date :is(strong,span) { white-space: normal; line-height: 1.2 }
+body.v4 .v4-top.has-back .v4-date span { font-size: .75rem }
+body.v4 .v4-payhead-nav { padding: 7px; border-radius: 22px }
+body.v4 .v4-payhead-nav > div { min-width: 0; text-shadow: none }
+body.v4 .v4-payhead-nav p { font-size: .875rem; line-height: 1.4 }
+body.v4 .v4-payhead-jump .grow span { white-space: normal; line-height: 1.35 }
+body.v4 .v4-paynet .m { font-size: .875rem }
+body.v4 .v4-root > .v4-kicker:not(.in) { border-radius: 16px; padding: 3px 12px; margin-bottom: 8px; min-height: 40px }
+body.v4 .v4-kicker:not(.in) :is(h2,button) { text-shadow: none }
+body.v4 .v4-dock button b { border-radius: 10px; padding: 3px 8px; font-size: .8125rem }
+html body.v4 .app-main > .app-version { justify-self: center; width: fit-content; margin-inline: auto !important; border-radius: 12px !important; padding: 5px 10px !important }
+@media (max-width:350px) {
+  body.v4 .v4-top.has-back { padding-inline: 10px; gap: 5px }
+  body.v4 .v4-top.has-back .v4-top-actions { gap: 3px }
+}
