@@ -38,6 +38,8 @@ function v4env(lang='zh',setup=()=>{}){
     SHIFT_HR:{早:[8,9,10,11,12,13,14,15,16,17,18,19],晚:[20,21,22,23,0,1,2,3,4,5,6,7]},
     wxDetailShow:false,wxDetailDay:0,tideDetailShow:false,tideDetailDay:null,USER_PREFS:{},APP_CFG:{wxAlerts:{}},
   });
+  vm.runInContext(source.slice(source.indexOf("function _geoDistKm("),source.indexOf("\n}",source.indexOf("function _geoDistKm("))+2),c);
+  c._nNum=c.WeatherData.num;
   setup(c);
   // `wxData=` inside the presenters must hit the same binding the tests set.
   for(const name of V4)vm.runInContext(v4Source(name),c,{filename:'v4/'+name+'.js'});
@@ -211,4 +213,21 @@ test('live payroll shows the roster net with or without a separate statement',()
     assert.match(html,/v4-paynet-num[^>]*>\$27,700</);
     assert.doesNotMatch(html,/privatePayImport|11 月公司薪資單尚未載入/);
   }
+});
+
+test('changing coordinates selects the local landmark and cloud cover controls the solar disc',()=>{
+  const c=v4env('zh',c=>{
+    c.wxData=weather();
+    c.wxData.currentCloud=10;
+    c.NatureEffects={solarPosition:()=>({daylight:true,hourAngle:0,elevation:50})};
+  });
+  assert.match(c.screen('calendar'),/鹽水八角樓/);
+  Object.assign(c.wxData,{lat:24.08,lon:120.54,place:{town:'彰化市'}});
+  const clear=c.screen('pay');
+  assert.match(clear,/八卦山大佛/);
+  assert.doesNotMatch(clear,/鹽水八角樓/);
+  assert.match(clear,/class="sky-disc"/);
+  assert.equal((clear.match(/class="sky-vapour"/g)||[]).length,1);
+  c.wxData.currentCloud=100;
+  assert.doesNotMatch(c.screen('today'),/class="sky-disc"/);
 });

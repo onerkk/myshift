@@ -1494,3 +1494,23 @@ html body.v4 .app-main > .v4-month,
 html body.v4 .v4-pay > .v4-paynet {
   box-shadow:inset 0 1px 1px #e8f5ff63,inset 1px 0 0 #d4eaff24,inset 0 -2px 0 #06162a66,0 3px 0 #152a424a,0 14px 28px #06162742!important;
 }
+
+body.v4 .local-sky {height:clamp(152px,21svh,224px);border-radius:20px;background:linear-gradient(170deg,#3677b3,#88b8db 56%,#dfdec9);box-shadow:inset 0 1px 1px #ffffff73,0 6px 16px #10284040}
+body.v4 .scene-dusk {background:linear-gradient(165deg,#525a89,#c29498 65%,#edc997)}
+body.v4 .scene-night,body.v4 .scene-unknown {background:linear-gradient(165deg,#0c1930,#2a425c)}
+.local-sky::before {content:'';position:absolute;inset:0;background:linear-gradient(155deg,#536372,#adbac8);opacity:var(--overcast)}
+.scene-night::before {background:#182338}
+.sky-disc,.sky-vapour,.scene-site {position:absolute;pointer-events:none}
+.sky-disc {width:clamp(9px,2vw,15px);aspect-ratio:1;border-radius:50%;background:#fffdf2;box-shadow:0 0 5px 3px #fff5cccf,0 0 18px 9px #fff4c987,0 0 42px 24px #ffefc23b}
+.sky-vapour {left:var(--x);top:var(--y);width:var(--w);height:57%;background:var(--texture) center/contain no-repeat;animation:skyCloudDrift var(--duration) ease-in-out infinite alternate;animation-play-state:var(--motion)}
+@keyframes skyCloudDrift {from{transform:translateX(0)}to{transform:translateX(var(--drift))}}
+.scene-night .sky-vapour {filter:brightness(.25) saturate(.55)}
+.scene-dusk .sky-vapour {filter:sepia(.32) brightness(.85)}
+.scene-site {inset:0}
+.site-photo {position:absolute;right:0;bottom:0;width:57%;height:77%;object-fit:cover;object-position:center 43%;mask-image:linear-gradient(90deg,transparent,#000 24%)}
+.scene-night .site-photo {filter:brightness(.38) saturate(.6)}
+.scene-dusk .site-photo {filter:brightness(.8) sepia(.2)}
+.site-credit {position:absolute;right:5px;bottom:5px;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:4px 7px;color:#fff!important;background:#10263ce8;border-radius:6px;font-size:.74rem;pointer-events:auto}
+.local-sky .sky-caption {position:relative;max-width:51%;font-size:.92rem;pointer-events:none}
+.local-sky .sky-caption small {font-size:.72rem}
+@media(prefers-reduced-motion:reduce){.sky-vapour{animation:none}}
