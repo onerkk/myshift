@@ -227,7 +227,18 @@ test('changing coordinates selects the local landmark and cloud cover controls t
   assert.match(clear,/八卦山大佛/);
   assert.doesNotMatch(clear,/鹽水八角樓/);
   assert.match(clear,/class="sky-disc"/);
-  assert.equal((clear.match(/class="sky-vapour"/g)||[]).length,1);
+  assert.equal((clear.match(/<local-clouds/g)||[]).length,1);
   c.wxData.currentCloud=100;
   assert.doesNotMatch(c.screen('today'),/class="sky-disc"/);
+});
+
+test('a geotagged museum outside the bundled cities accepts the Wikimedia thumbnail host',async()=>{
+  const code=v4Source('weather');
+  const c=vm.createContext({AbortController,URLSearchParams,setTimeout,clearTimeout,_geoDistKm:()=>1.4,
+    fetch:async()=>({ok:true,json:async()=>({query:{pages:[{title:'黃金博物館',pageimage:'Museum.jpg',
+      coordinates:[{lat:25.1,lon:121.85}],thumbnail:{source:'https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Museum.jpg'}}]}})})});
+  vm.runInContext(code.slice(code.indexOf('const attraction='),code.indexOf('function landmarkHtml')),c);
+  const result=await c.wikiSite(25.1,121.84,'zh');
+  assert.equal(result.title,'黃金博物館');
+  assert.equal(result.distance,1.4);
 });
