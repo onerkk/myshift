@@ -1502,7 +1502,7 @@ body.v4 .scene-night,body.v4 .scene-unknown {background:linear-gradient(165deg,#
 .scene-night::before {background:#182338}
 .sky-disc,.sky-vapour,.scene-site {position:absolute;pointer-events:none}
 .sky-disc {width:clamp(9px,2vw,15px);aspect-ratio:1;border-radius:50%;background:#fffdf2;box-shadow:0 0 5px 3px #fff5cccf,0 0 18px 9px #fff4c987,0 0 42px 24px #ffefc23b}
-.sky-vapour {left:var(--x);top:var(--y);width:var(--w);height:57%;background:var(--texture) center/contain no-repeat;animation:skyCloudDrift var(--duration) ease-in-out infinite alternate;animation-play-state:var(--motion)}
+.sky-vapour {left:var(--x);top:var(--y);width:var(--w);height:57%;background-position:center;background-size:contain;background-repeat:no-repeat;animation:skyCloudDrift var(--duration) ease-in-out infinite alternate;animation-play-state:var(--motion)}
 @keyframes skyCloudDrift {from{transform:translateX(0)}to{transform:translateX(var(--drift))}}
 .scene-night .sky-vapour {filter:brightness(.25) saturate(.55)}
 .scene-dusk .sky-vapour {filter:sepia(.32) brightness(.85)}
@@ -1514,3 +1514,7 @@ body.v4 .scene-night,body.v4 .scene-unknown {background:linear-gradient(165deg,#
 .local-sky .sky-caption {position:relative;max-width:51%;font-size:.92rem;pointer-events:none}
 .local-sky .sky-caption small {font-size:.72rem}
 @media(prefers-reduced-motion:reduce){.sky-vapour{animation:none}}
+
+.sky-vapour[data-cloud="1"] {background-image:url("../images/fx/cloud/cloud-01.png")}
+.sky-vapour[data-cloud="2"] {background-image:url("../images/fx/cloud/cloud-02.png")}
+.sky-vapour[data-cloud="3"] {background-image:url("../images/fx/cloud/cloud-03.png")}
