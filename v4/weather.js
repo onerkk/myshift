@@ -118,6 +118,18 @@ window.tideHtml=function(){
 };
 
 /* 版面編排（v4）：與原 rCal 相同的模組，一個都不少；只調整順序 —— 警報與雨具提醒往前、目前天氣放天氣頁最上面。 */
+function localSkyHtml(){
+  const zh=lang==='zh',d=wxData,place=d?.place||{},town=place.town||place.display||'';
+  const local=/鹽水|塩水|yanshuei|yanshui/i.test(town)&&(!place.county||/台南|臺南|tainan/i.test(place.county));
+  const i=d?_wxCurrentView(d).hourIndex:-1,fresh=d&&!_wxStale();
+  const wind=fresh?num(d.hWind?.[i]):null,cloud=fresh?num(d.currentCloud??d.hCloud?.[i]):null;
+  const info=[cloud===null?'':(zh?'雲量 ':'Awan ')+Math.round(cloud)+'%',wind===null?'':(zh?'風速 ':'Angin ')+Math.round(wind)+' km/h'].filter(Boolean);
+  const title=local?(zh?'鹽水・八角樓':'Yanshui · Bajiaolou'):town||(zh?'所在地天空':'Langit setempat');
+  const stamp=d?.sourceTime||d?.updatedAt;
+  if(info.length&&stamp)info.push(_wxTimeLabel(stamp));
+  const detail=info.length?info.join(' · '):(zh?'等候所在地天氣資料':'Menunggu cuaca setempat');
+  return `<div class="local-sky${local?' yanshui':''}">${local?'<div class="landmark-plane" aria-hidden="true"></div>':''}<div class="sky-caption"><strong>${esc(title)}</strong><small>${esc(detail)}</small></div></div>`;
+}
 window.rCal=function(){
   const zh=lang==='zh',opt=f=>typeof f==='function'?f():'';let content='';
   if(UI_TAB==='calendar')content=uiCalendarPageHtml();
@@ -126,13 +138,13 @@ window.rCal=function(){
   }else if(UI_TAB==='weather'){
     content=`${uiScreenHeading(zh?'天氣':'Cuaca',zh?'預報、雨量與災防資訊':'Prakiraan, hujan dan peringatan',`<button class="icon-action" data-a="prefs" aria-label="${zh?'天氣與警報設定':'Pengaturan cuaca'}">${uiIcon('settings',20)}</button>`)}${opt(window.wxAlertHtml)}${rainWarnHtml()}${wxHtml()}${uiAtmosphereSceneHtml()}${opt(window.notifyCtaHtml)}`;
   }else if(UI_TAB==='more'){
-    content=`${uiScreenHeading(zh?'更多':'Lainnya',zh?'常用工具與個人設定':'Alat dan pengaturan pribadi')}${fbBarHtml()}${uiMoreHtml(S.yr,S.mo)}<p class="app-version">${t('app')} · v428</p>`;
+    content=`${uiScreenHeading(zh?'更多':'Lainnya',zh?'常用工具與個人設定':'Alat dan pengaturan pribadi')}${fbBarHtml()}${uiMoreHtml(S.yr,S.mo)}<p class="app-version">${t('app')} · v429</p>`;
   }else{
     content=`${uiTodayHeroHtml()}${opt(window.wxAlertHtml)}${rainWarnHtml()}${uiQuickToolsHtml()}${uiDayFocusHtml()}${uiWeekStripHtml()}${uiShiftWeatherHtml()}<div class="today-insights">${uiWeatherPreviewHtml()}${uiPayPreviewHtml(TY,TM)}</div>${uiUpcomingEventsHtml(TY,TM)}${uiAtmosphereSceneHtml()}${opt(window.notifyCtaHtml)}`;
   }
   const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent),showI=(!!DP||isIOS)&&!S.instH;
   const install=showI?`<div class="v4-root v4-slab v4-install"><img src="${IMG.icon}" alt=""><span><b>${t('instT')}</b><small>${DP?t('instS'):t('instSi')}</small></span>${DP?`<button class="v4-btn primary" data-a="inst">${t('instB')}</button>`:''}<button class="v4-notice-x" data-a="hideI" aria-label="${zh?'關閉安裝提示':'Tutup saran instalasi'}">✕</button></div>`:'';
-  return `<div class="app-shell" data-screen="${UI_TAB}">${typeof MyShiftNavigation!=='undefined'?MyShiftNavigation.pageBar():''}${uiHeaderHtml()}<main class="app-main screen-${UI_TAB}" id="main-content">${content}${install}</main>${uiBottomNavHtml()}</div>`;
+  return `<div class="app-shell" data-screen="${UI_TAB}">${typeof MyShiftNavigation!=='undefined'?MyShiftNavigation.pageBar():''}${uiHeaderHtml()}${localSkyHtml()}<main class="app-main screen-${UI_TAB}" id="main-content">${content}${install}</main>${uiBottomNavHtml()}</div>`;
 };
 if(typeof render==='function')render();
 })();
