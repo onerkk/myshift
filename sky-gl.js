@@ -47,7 +47,7 @@ precision highp float;
 precision mediump float;
 #endif
 uniform vec2 uRes;uniform float uTime;uniform vec3 uSun;uniform float uEl;
-uniform float uCover;uniform float uWind;uniform float uStorm;uniform float uWet;uniform float uFog;
+uniform vec2 uCloudOffset;uniform float uCover;uniform float uWind;uniform float uStorm;uniform float uWet;uniform float uFog;
 uniform float uMoonPhase;uniform vec3 uMoon;uniform vec3 uTint;uniform vec2 uTilt;uniform float uOct;uniform float uHeat;uniform float uCold;
 uniform float uRain;uniform float uSlant;uniform float uFlash;uniform float uBoltX;uniform float uSeed;
 float hash(vec2 p){p=fract(p*.3183099+vec2(.71,.113));p*=17.;return fract(p.x*p.y*(p.x+p.y));}
@@ -104,9 +104,9 @@ void main(){
  float cl=clamp(uCover,0.,1.);
  vec3 col=sky;
  if(rd.y>.005){
-  float t=uTime*(.012+uWind*.004);
-  vec2 lo=rd.xz/rd.y*1.1+vec2(t*1.6,t*.5)+uTilt*.08;
-  vec2 hi=rd.xz/rd.y*2.6+vec2(t*2.3,-t*.3);
+
+  vec2 lo=rd.xz/rd.y*1.1-uCloudOffset*1.6+uTilt*.08;
+  vec2 hi=rd.xz/rd.y*2.6-uCloudOffset*2.3;
   // domain warp gives billowing edges instead of streaks
   vec2 warp=vec2(fbm(lo*.6+vec2(1.,8.),uOct-2.),fbm(lo*.6+vec2(5.,2.),uOct-2.))-.5;
   lo+=warp*.9;
@@ -274,7 +274,7 @@ void main(){
     const opts={alpha:false,antialias:false,depth:false,stencil:false,premultipliedAlpha:false,powerPreference:'low-power',preserveDrawingBuffer:true};
     gl=canvas.getContext('webgl',{...opts,failIfMajorPerformanceCaveat:true})||canvas.getContext('webgl',opts);
     if(!gl)throw Error('no webgl');
-    const r=program(gl,FRAG,['uRes','uTime','uSun','uEl','uCover','uWind','uStorm','uWet','uFog','uMoonPhase','uMoon','uTint','uTilt','uOct','uHeat','uCold','uRain','uSlant','uFlash','uBoltX','uSeed']);prog=r.p;U=r.u;
+    const r=program(gl,FRAG,['uRes','uTime','uSun','uEl','uCover','uCloudOffset','uWind','uStorm','uWet','uFog','uMoonPhase','uMoon','uTint','uTilt','uOct','uHeat','uCold','uRain','uSlant','uFlash','uBoltX','uSeed']);prog=r.p;U=r.u;
   }
   function setupGlass(){
     if(gcanvas||gfailed)return;
@@ -326,6 +326,7 @@ void main(){
     gl.uniform1f(U.uTime,s.time||0);
     gl.uniform3f(U.uSun,sx,sy,sz);gl.uniform1f(U.uEl,el);
     gl.uniform1f(U.uCover,Math.max(0,Math.min(1,s.cover||0)));
+    gl.uniform2f(U.uCloudOffset,s.cloudX||0,s.cloudZ||0);
     gl.uniform1f(U.uWind,Math.max(0,Math.min(6,(s.wind||0)/20)));
     gl.uniform1f(U.uStorm,stormy);gl.uniform1f(U.uWet,wet);
     gl.uniform1f(U.uFog,m==='fog'?.75:Math.max(0,Math.min(.35,s.fog||0)));

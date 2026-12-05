@@ -20,3 +20,6 @@
 授權頁於 2026-10-20 查核。CC0：https://creativecommons.org/publicdomain/zero/1.0/ 。NOAA 為美國聯邦政府公務作品公有領域。保留原作者與來源。
 
 動態雨絲、雷擊、雪粒、熱擾動為 Canvas 模擬；既有結霜與玻璃撞擊材質為生成素材，並未改稱實拍。既有聲音錄音來源見 audio/nature/ATTRIBUTION.md，未新增冒充實錄的音效。
+
+### Yanshui Octagonal Building
+[yanshui.webp source photograph](https://commons.wikimedia.org/wiki/File:鹽水八角樓_Yanshui_Octagonal_Building_-_panoramio.jpg) by Foxy Who \(^∀^)/, 2014. Cropped, sky masked, resized and encoded as WebP. This adaptation is distributed under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).

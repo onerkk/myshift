@@ -95,7 +95,7 @@
     let code=null,temp=0,wind=0,mode='none',preview=null,previewUntil=0,quiet=[],glMask=null,glMaskCtx=null,layoutDirty=true,scrollDirty=true,maskTick=-1,maskScale=.25;
     let signatureMode='',signatureStart=0,theatre=true,sceneCaption=null,returnFocus=null,hud=null,previewStarted=0,hudTimer=0,sceneLighting='auto';
     let previewTimer=0,previewToken=0,seasonPreview=null,thunderTimer=0,lastIceStrike=-1;
-    let viewTick=-1,gust=0,cloudBlend=.3,lightning=0,boltIndex=0,boltX=.5,nextLightning=25,interactionWind=0,lastLightUpdate=-1,failures=0;
+    let cloudX=0,cloudZ=0,viewTick=-1,gust=0,cloudBlend=.3,lightning=0,boltIndex=0,boltX=.5,nextLightning=25,interactionWind=0,lastLightUpdate=-1,failures=0;
     const tilt={x:0,y:0,tx:0,ty:0};let pill=null,chromeTick=-10,realFrame={ema:33,slow:0};
     let plateKey='',plateFrom='',plateFade=1,gradeKey='',gradeCanvas=null,budget={ema:12,low:0,high:0},sessionLevel='';
     const previewModes=['clear','cloud','drizzle','rain','heavy','storm','typhoon','hail','snow','wind','fog','heat','cold','earthquake'];
@@ -202,7 +202,7 @@
 
     // ---- text protection mask (quarter resolution, rebuilt only when layout changes) ----
     const panelSelector='.v4-slab,.v4-hero,.v4-week-row,.v4-insight,.v4-slab-lite,.v4-hl-tile,.v4-anchor,.v4-feature-grid>button,.v4-round,.v4-pill,.v4-back,.v4-dock>button>span,.v4-setup-card,.v4-opt,.v4-rot';
-    const fullSelector='.pl-cost,.pl-records article header,.v4-pagehead,.v4-date,.v4-payhead-nav,.v4-kicker:not(.in),.v4-dock b,.v4-paynet-num,.v4-nav,.v4-dlg,.bottom-nav,.wk-row,.calendar-month-grid,.calendar-view-switch,.screen-heading,.page-returnbar,.modal-sheet,.wx-detail-sheet,.nature-preview-hud,input,select,textarea';
+    const fullSelector='.sky-caption,.pl-cost,.pl-records article header,.v4-pagehead,.v4-date,.v4-payhead-nav,.v4-kicker:not(.in),.v4-dock b,.v4-paynet-num,.v4-nav,.v4-dlg,.bottom-nav,.wk-row,.calendar-month-grid,.calendar-view-switch,.screen-heading,.page-returnbar,.modal-sheet,.wx-detail-sheet,.nature-preview-hud,input,select,textarea';
     const stickySelector='.v4-nav,.v4-dlg,.bottom-nav,.wk-row,.nature-preview-hud,.page-returnbar,.modal-sheet,.wx-detail-sheet';
     function scanLayout(){
       pageRects=[];const sy=scrollY||0,sx=scrollX||0;
@@ -330,11 +330,11 @@
     function drawClouds(m,phase,cover,dt){
       const l=effLevel(),count=l==='subtle'?3:l==='balanced'?5:7,wet=rainModes.includes(m)||m==='hail',stormy=['storm','typhoon','hail','heavy'].includes(m);
       const tint=phase==='night'?'#1a2436':stormy?'#2b3744':wet?'#6b7784':phase==='golden'||phase==='dusk'?'#f0b482':null,tintA=phase==='night'?.82:stormy?.72:wet?.5:.38;
-      const speed=8+gust*2.2;
+      const drift=cloudX*95;
       for(let i=0;i<count;i++){
         const kind=cover>.75?i%2:cover>.35?(i%3):2,cv=tinted('cloud-'+kind,tint,tintA);if(!cv)continue;
         const depth=.35+(i%4)*.22,size=Math.min(w*(.55+depth*.75),760),aspect=cv.height/cv.width;
-        const x=(((i*.37+.11)*w+time*speed*depth*(1+i%3*.3))%(w+size*1.2))-size*.6+tilt.x*22*depth,y=h*(.03+i*.085+(cover>.6?0:.02))+Math.sin(time*.05+i)*6+tilt.y*14*depth;
+        const x=((((i*.37+.11)*w+drift*depth*(1+i%3*.3))%(w+size*1.2)+(w+size*1.2))%(w+size*1.2))-size*.6+tilt.x*22*depth,y=h*(.03+i*.085+(cover>.6?0:.02))+Math.sin(time*.05+i)*6+tilt.y*14*depth;
         let a=(cover<.2?cover*2:clamp(.35+cover*.7,0,1))*(.45+depth*.55);if(m==='fog')a*=.5;if(cover<.12&&kind!==2)continue;
         bg.globalAlpha=clamp(a,0,1);if(i%2){bg.save();bg.translate(x+size,y);bg.scale(-1,1);bg.drawImage(cv,0,0,size,size*aspect);bg.restore()}else bg.drawImage(cv,x,y,size,size*aspect);
       }bg.globalAlpha=1;
@@ -631,6 +631,9 @@
       const phase=lightPhase(hour),cover=cloudCover(m),hum=sceneHumidity();
       const sceneWind=preview&&m==='typhoon'?110:preview&&m==='wind'?45:known(details.context?.wind)?Number(details.context.wind):wind;
       interactionWind*=Math.exp(-dt*.6);gust+=(Math.min(52,Math.max(0,sceneWind)/3.6)*(1+.2*Math.sin(time*.31)+.1*Math.sin(time*.93))+interactionWind-gust)*Math.min(1,dt*1.3);
+      const bearing=details.context?.windDirection,angle=known(bearing)&&!preview?(Number(bearing)+180)*Math.PI/180:1.25;
+      const travel=dt*(.002+Math.min(35,gust)*.003);
+      cloudX+=Math.sin(angle)*travel;cloudZ+=Math.cos(angle)*travel;
       cloudBlend+=(cover-cloudBlend)*Math.min(1,Math.max(.02,dt*.45));
       lightning=Math.max(0,lightning-dt*1.6);
       if(!reduced.matches&&allowed('weather')&&['storm','typhoon'].includes(m)&&time>nextLightning){lightning=1;boltIndex=(boltIndex+1)%4;boltX=rand(.2,.8);nextLightning=time+rand(7,16);clearTimeout(thunderTimer);thunderTimer=setTimeout(()=>{if(['storm','typhoon'].includes(activeMode())&&!document.hidden&&allowed('weather')&&root.WxSfx)root.WxSfx.triggerThunder()},600+Math.random()*900)}
@@ -644,7 +647,7 @@
       const weather=allowed('weather');
       // v342: procedural WebGL sky (sun, twilight, stars, moon, lit clouds, ridges) when available;
       // the v341 plate + sprite path stays as the fallback for devices without WebGL.
-      const glSky=root.SkyGL&&root.SkyGL.ok&&root.SkyGL.render({time,elevation:sceneElevation(phase,hour),azimuth:solar?solar.azimuth:fallbackAzimuth(hour),hourAngle:solar?solar.hourAngle:(hour-12)*Math.PI/12,moonPhase:moonPhase(Date.now()),cover:weather?cloudBlend:.15,wind:weather?gust*3.6:8,mode:weather?m:'clear',season:name,tilt,level:effLevel(),rain:weather&&rainModes.includes(m)?rainIntensity(m):0,slant:windDir()*clamp(gust/34+(m==='typhoon'?Math.sin(time*1.4)*.22:0),.03,m==='typhoon'?1.6:.9),flash:weather?lightning:0,boltX,boltSeed:boltIndex,glass:!reduced.matches&&allowed('weather'),heat:weather&&m==='heat'?1:0,fog:weather&&m!=='fog'&&known(hum)&&hum>=92&&!rainModes.includes(m)?.25:0});
+      const glSky=root.SkyGL&&root.SkyGL.ok&&root.SkyGL.render({time,cloudX,cloudZ,elevation:sceneElevation(phase,hour),azimuth:solar?solar.azimuth:fallbackAzimuth(hour),hourAngle:solar?solar.hourAngle:(hour-12)*Math.PI/12,moonPhase:moonPhase(Date.now()),cover:weather?cloudBlend:.15,wind:weather?gust*3.6:8,mode:weather?m:'clear',season:name,tilt,level:effLevel(),rain:weather&&rainModes.includes(m)?rainIntensity(m):0,slant:windDir()*clamp(gust/34+(m==='typhoon'?Math.sin(time*1.4)*.22:0),.03,m==='typhoon'?1.6:.9),flash:weather?lightning:0,boltX,boltSeed:boltIndex,glass:!reduced.matches&&allowed('weather'),heat:weather&&m==='heat'?1:0,fog:weather&&m!=='fog'&&known(hum)&&hum>=92&&!rainModes.includes(m)?.25:0});
       if(!glSky){drawPlates(weather?m:'none',phase,name,dt);drawGrade(weather?m:'none',phase,name)}
       if(weather){if(!glSky){drawCelestial(m,phase,hour,cloudBlend,dt);drawClouds(m,phase,cloudBlend,dt)}if(!glSky){drawFogBanks(m,phase,hum);drawLightning(m,phase)}}
       else if(!glSky)drawCelestial('clear',phase,hour,.15,dt);

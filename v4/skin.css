@@ -1480,3 +1480,17 @@ body.v4 .personal-leave {font-variant-numeric:tabular-nums}
 .v4-leave-form .leave-draft-impact strong {color:#ffe2ac}
 
 html body.v4 #mr .v4-leave-form label[hidden] { display:none !important }
+
+/* The open skyline sits between the controls and the working surface. */
+body.v4 .local-sky {position:relative;isolation:isolate;display:flex;align-items:end;overflow:hidden;min-height:clamp(85px,13svh,144px);margin:0 16px 8px;border-radius:0 0 19px 19px;background:linear-gradient(0deg,#081e3482,transparent 46%);box-shadow:0 1px 0 #dcefff59}
+.local-sky .landmark-plane {position:absolute;z-index:-1;inset:0 0 0 26%;background:url('../images/atmosphere/yanshui.webp') right 8px bottom -14px / auto 107% no-repeat;filter:drop-shadow(0 3px 6px #10223470)}
+body[data-light-phase=night] .landmark-plane {filter:brightness(.43) saturate(.65) drop-shadow(0 3px 6px #061020)}
+body[data-light-phase=golden] .landmark-plane {filter:sepia(.25) brightness(.88)}
+.local-sky .sky-caption {margin:0 0 8px 6px;padding:5px 11px;border-inline-start:2px solid #b3dfcf;border-radius:2px 10px 10px 2px;background:linear-gradient(105deg,#132c41ed,#193349ca);color:white;box-shadow:0 3px 10px #071c3026}
+.sky-caption strong,.sky-caption small {display:block;line-height:1.5}
+.sky-caption small {font-size:.8rem;color:#e0edf4}
+html body.v4 .app-main > .v4-hero::before,
+html body.v4 .app-main > .v4-month,
+html body.v4 .v4-pay > .v4-paynet {
+  box-shadow:inset 0 1px 1px #e8f5ff63,inset 1px 0 0 #d4eaff24,inset 0 -2px 0 #06162a66,0 3px 0 #152a424a,0 14px 28px #06162742!important;
+}

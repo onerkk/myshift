@@ -3848,6 +3848,9 @@ function _syncWeatherFx(){
         context={...context,mode:NatureEffects.classify(code,temp===null?20:temp,wind===null?0:wind),code,temp,wind,cloud,humidity,rain:precip,reason:context.reason==='measured-dry'?'measured-dry-model':'model-forecast',expiresAt:sourceTime+90*60000,observed:false,sourceTime};
       }
     }
+    const hour=_wxCurrentView(wxData).hourIndex;
+    context={...context,wind:context.wind??wxData.hWind?.[hour],windDirection:context.windDirection??wxData.hWindDir?.[hour],
+      cloud:context.cloud??wxData.currentCloud??wxData.hCloud?.[hour]};
     fx.update(context.code,context.temp,0,context.wind,{...context,context,cloud:context.cloud,rain:context.rain,lat:wxData.lat,lon:wxData.lon});
     try{if(window.MyShiftAppearance)MyShiftAppearance.apply()}catch(_){}
   }catch(e){console.log('sync weather fx err',e)}
