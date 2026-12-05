@@ -170,7 +170,7 @@ function localSkyHtml(){
   if(info.length&&stamp)info.push(_wxTimeLabel(stamp));
   const detail=info.length?info.join(' · '):(zh?'等候所在地天氣資料':'Menunggu cuaca setempat');
   const disc=sun?.daylight&&cover<96?`<i class="sky-disc" style="left:${Math.max(8,Math.min(92,50+sun.hourAngle*28))}%;top:${70-Math.min(90,sun.elevation)*.62}%;opacity:${1-cover*.008}"></i>`:'';
-  const clouds=Array.from({length:Math.ceil(cover/22)},(_,n)=>`<i class="sky-vapour" style="--x:${[12,62,34,80,-6][n]}%;--y:${[8,19,0,32,26][n]}%;--w:${29+cover*.4+n*2}%;--texture:url('../images/fx/cloud/cloud-0${1+n%3}.png');--duration:${Math.max(8,100/(1+(wind??0)*.15))+n*3}s"></i>`).join('');
+  const clouds=Array.from({length:Math.ceil(cover/22)},(_,n)=>`<i class="sky-vapour" data-cloud="${1+n%3}" style="--x:${[12,62,34,80,-6][n]}%;--y:${[8,19,0,32,26][n]}%;--w:${29+cover*.4+n*2}%;--duration:${Math.max(8,100/(1+(wind??0)*.15))+n*3}s"></i>`).join('');
   return `<div class="local-sky scene-${phase}" style="--overcast:${cover/130};--drift:${Math.round(drift*28)}px;--motion:${wind>0?'running':'paused'}">${disc}${clouds}<div class="scene-site" data-landmark="${key}">${site?landmarkHtml(site):(Number.isFinite(landmarkCache.get(key)?.until)?missingSite():'')}</div><div class="sky-caption"><strong>${esc(town||(zh?'所在地天空':'Langit setempat'))}</strong><small>${esc(detail)}</small></div></div>`;
 }
 window.rCal=function(){
