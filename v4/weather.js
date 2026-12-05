@@ -123,40 +123,95 @@ const localSites=[
   {lat:24.078,lon:120.549,radius:5,title:'八卦山大佛',image:'images/atmosphere/changhua.webp',file:'Great Buddha, Baguashan, Changhua (4).jpg'},
   {lat:23.320,lon:120.268,radius:5,title:'鹽水八角樓',image:'images/atmosphere/yanshui.webp',file:'鹽水八角樓 Yanshui Octagonal Building - panoramio.jpg'}
 ];
-function landmarkHtml(site){
-  const credit='https://commons.wikimedia.org/wiki/File:'+encodeURIComponent(site.file);
-  return '<img class="site-photo" src="'+esc(site.image)+'" alt=""><a class="site-credit" href="'+esc(credit)+'" target="_blank" rel="noopener noreferrer">'+esc(site.title)+' ↗</a>';
-}
-async function findLandmark(key,lat,lon){
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),9000);
-  let site=null;
+const attraction=/古蹟|歷史建築|文化資產|老街|古道|風景|景點|國家公園|森林遊樂|自然保護|瀑布|海灘|溫泉|山峰|步道|橋樑|文物館|博物館|美術館|公園|城門|遺址|教會|神社|水庫|大佛|寺|廟|教堂|祠|古厝|紀念館|城堡|鐘樓|燈塔|palace|shrine|temple|church|cathedral|castle|lighthouse|monument|tower|memorial|museum|historic|heritage|landmark|waterfall|beach|national park|mountain|botanical|tourist attraction|archaeolog/i;
+async function nearbyJson(url){
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),6500);
   try{
-    const language=(lat>20&&lat<27&&lon>118&&lon<123)?'zh':'en';
-    const params=new URLSearchParams({action:'query',generator:'geosearch',ggscoord:lat+'|'+lon,ggsradius:'8000',ggslimit:'50',prop:'pageimages',piprop:'thumbnail|name',pilicense:'free',pithumbsize:'480',format:'json',formatversion:'2',origin:'*'});
-    const res=await fetch('https://'+language+'.wikipedia.org/w/api.php?'+params,{signal:controller.signal,credentials:'omit',referrerPolicy:'no-referrer'});
-    if(!res.ok)throw Error();
-    const data=await res.json(),pages=(data.query?.pages||[]).sort((a,b)=>a.index-b.index);
-    const page=pages.find(p=>/大佛|寺|廟|宮|教堂|祠|古厝|紀念館|城堡|鐘樓|燈塔|車站|temple|church|cathedral|castle|lighthouse|palace|monument|tower|memorial/i.test(p.title)&&p.pageimage&&/^https:\/\/upload\.wikimedia\.org\//.test(p.thumbnail?.source));
-    if(page)site={title:page.title,image:page.thumbnail.source,file:page.pageimage};
-  }catch{}finally{clearTimeout(timer)}
+    const response=await fetch(url,{signal:controller.signal,credentials:'omit'});
+    if(!response.ok)throw Error('Nearby search unavailable');
+    return await response.json();
+  }finally{clearTimeout(timer)}
+}
+async function wikiSite(lat,lon,language){
+  const query=new URLSearchParams({action:'query',generator:'geosearch',ggscoord:lat+'|'+lon,ggsradius:'10000',ggslimit:'50',prop:'pageimages|coordinates|categories',cllimit:'12',clshow:'!hidden',piprop:'thumbnail|name',pilicense:'free',pithumbsize:'640',format:'json',formatversion:'2',origin:'*'});
+  const result=await nearbyJson('https://'+language+'.wikipedia.org/w/api.php?'+query);
+  const candidates=[];
+  for(const p of result.query?.pages||[]){
+    const coords=p.coordinates?.[0];
+    if(!coords||!p.pageimage||!/^https:\/\/(?:upload|thumb)\.wikimedia\.org\//.test(p.thumbnail?.source))continue;
+    if(/(?:旗幟|徽章|標誌|位置圖|地圖|locator|logo|flag|coat of arms|map of)/i.test(p.pageimage))continue;
+    const named=attraction.test(p.title)||/宮$/.test(p.title);
+    if(!named&&!p.categories?.some(c=>attraction.test(c.title)))continue;
+    const distance=_geoDistKm(lat,lon,coords.lat,coords.lon);
+    if(distance===null||distance>10)continue;
+    candidates.push({lat:coords.lat,lon:coords.lon,title:p.title,image:p.thumbnail.source,file:p.pageimage,distance,score:distance+(named?0:1.5)});
+  }
+  return candidates.sort((a,b)=>a.score-b.score)[0];
+}
+async function osmSite(lat,lon){
+  // Search actual mapped features, including rural areas without a Wikipedia article.
+  const around='(around:12000,'+lat+','+lon+')';
+  const query='[out:json][timeout:5];(nwr[tourism~"^(viewpoint|attraction|museum|gallery)$"][name]'+around+';nwr[historic][name]'+around+';nwr[natural~"^(peak|waterfall|beach|spring)$"][name]'+around+';);out center;';
+  const result=await nearbyJson('https://overpass-api.de/api/interpreter?'+new URLSearchParams({data:query}));
+  const candidates=[];
+  for(const e of result.elements||[]){
+    const point=e.center||e,t=e.tags;
+    if(!t?.name||!Number.isFinite(point.lat)||!Number.isFinite(point.lon))continue;
+    const distance=_geoDistKm(lat,lon,point.lat,point.lon);
+    if(distance>12)continue;
+    const file=t.wikimedia_commons?.match(/^File:(.+\.(?:jpe?g|png|webp))$/i)?.[1];
+    candidates.push({lat:point.lat,lon:point.lon,title:t['name:zh']||t.name,distance,file,image:file?'https://commons.wikimedia.org/wiki/Special:FilePath/'+encodeURIComponent(file)+'?width=640':null,
+      map:'https://www.openstreetmap.org/'+e.type+'/'+e.id,score:distance+(file?0:1)});
+  }
+  return candidates.sort((a,b)=>a.score-b.score)[0];
+}
+function sceneMap(lat,lon){
+  if(!Number.isFinite(lat)||!Number.isFinite(lon))return '';
+  const z=14,n=2**z,phi=Math.max(-85,Math.min(85,lat))*Math.PI/180;
+  const x=(lon+180)/360*n,y=(1-Math.asinh(Math.tan(phi))/Math.PI)*n/2;
+  const tile='https://tile.openstreetmap.org/'+z+'/'+(Math.floor(x)%n)+'/'+Math.floor(y)+'.png';
+  const link='https://www.openstreetmap.org/?mlat='+lat+'&mlon='+lon+'#map=14/'+lat+'/'+lon;
+  return `<a class="scene-map" href="${link}" target="_blank" rel="noopener noreferrer"><img src="${tile}" alt=""><i style="left:${(x%1)*100}%;top:${(y%1)*100}%"></i><span>© OpenStreetMap</span></a>`;
+}
+function landmarkHtml(site){
+  const credit=site.file?'https://commons.wikimedia.org/wiki/File:'+encodeURIComponent(site.file):site.map;
+  const distance=Number.isFinite(site.distance)?' · '+site.distance.toFixed(1)+' km':'';
+  return (site.image?'<img class="site-photo" src="'+esc(site.image)+'" data-lat="'+site.lat+'" data-lon="'+site.lon+'" alt="">':sceneMap(site.lat,site.lon))+'<a class="site-credit" href="'+esc(credit)+'" target="_blank" rel="noopener noreferrer">'+esc(site.title+distance)+' ↗</a>';
+}
+async function findLandmark(key,lat,lon,fallback){
+  const localLanguage=(lat>20&&lat<27&&lon>118&&lon<123)?'zh':'en';
+  let site;
+  try{site=await wikiSite(lat,lon,localLanguage)}catch{}
+  if(!site){
+    const [map,other]=await Promise.allSettled([osmSite(lat,lon),wikiSite(lat,lon,localLanguage==='zh'?'en':'zh')]);
+    site=other.value||map.value;
+  }
+  if(fallback&&(!site||_geoDistKm(lat,lon,fallback.lat,fallback.lon)<site.distance+.3))site=fallback;
   landmarkCache.set(key,{site,until:Date.now()+(site?86400000:300000)});
   for(const slot of document.querySelectorAll('[data-landmark]')){
-    if(slot.dataset.landmark===key)slot.innerHTML=site?landmarkHtml(site):missingSite();
+    if(slot.dataset.landmark===key)slot.innerHTML=site?landmarkHtml(site):missingSite(key);
   }
 }
-function missingSite(){return '<small class="site-credit">'+(lang==='zh'?'附近暫無地標照片':'Foto tengara belum tersedia')+'</small>'}
+function missingSite(key){const [lat,lon]=key.split(',').map(Number);return sceneMap(lat,lon)+'<small class="site-credit">'+(lang==='zh'?'所在地地圖':'Peta lokasi')+'</small>'}
+document.addEventListener('error',event=>{
+  const img=event.target;
+  if(img?.classList?.contains('site-photo')&&img.isConnected){
+    img.insertAdjacentHTML('afterend',sceneMap(Number(img.dataset.lat),Number(img.dataset.lon)));
+    img.remove();
+  }
+},true);
 function localSkyHtml(){
   const zh=lang==='zh',d=wxData,place=d?.place||{},town=place.town||place.display||'';
   const lat=num(d?.lat),lon=num(d?.lon),located=lat!==null&&lon!==null&&Math.abs(lat)<=90&&Math.abs(lon)<=180;
   const key=located?lat.toFixed(2)+','+lon.toFixed(2):'';
   let site=located&&localSites.find(s=>_geoDistKm(lat,lon,s.lat,s.lon)<=s.radius);
-  if(located&&!site){
+  if(located){
     const cached=landmarkCache.get(key);
-    site=cached?.site;
+    site=cached?.site||site;
     if(!cached||cached.until<Date.now()){
       landmarkCache.set(key,{site,until:Infinity});
       const [areaLat,areaLon]=key.split(',').map(Number);
-      findLandmark(key,areaLat,areaLon);
+      findLandmark(key,areaLat,areaLon,site);
     }
   }
   const i=d?_wxCurrentView(d).hourIndex:-1,fresh=d&&!_wxStale();
@@ -164,14 +219,14 @@ function localSkyHtml(){
   const sun=located?window.NatureEffects?.solarPosition(Date.now(),lat,lon):null;
   const phase=!sun?'unknown':sun.elevation< -6?'night':sun.elevation<10?'dusk':'day';
   const cover=Math.max(0,Math.min(100,cloud??0));
-  const bearing=num(d?.hWindDir?.[i]),drift=bearing!==null?-Math.sin(bearing*Math.PI/180):1;
+  const bearing=num(d?.hWindDir?.[i]);
   const info=[cloud===null?'':(zh?'雲量 ':'Awan ')+Math.round(cloud)+'%',wind===null?'':(zh?'風速 ':'Angin ')+Math.round(wind)+' km/h'].filter(Boolean);
   const stamp=d?.sourceTime||d?.updatedAt;
   if(info.length&&stamp)info.push(_wxTimeLabel(stamp));
   const detail=info.length?info.join(' · '):(zh?'等候所在地天氣資料':'Menunggu cuaca setempat');
   const disc=sun?.daylight&&cover<96?`<i class="sky-disc" style="left:${Math.max(8,Math.min(92,50+sun.hourAngle*28))}%;top:${70-Math.min(90,sun.elevation)*.62}%;opacity:${1-cover*.008}"></i>`:'';
-  const clouds=Array.from({length:Math.ceil(cover/22)},(_,n)=>`<i class="sky-vapour" data-cloud="${1+n%3}" style="--x:${[12,62,34,80,-6][n]}%;--y:${[8,19,0,32,26][n]}%;--w:${29+cover*.4+n*2}%;--duration:${Math.max(8,100/(1+(wind??0)*.15))+n*3}s"></i>`).join('');
-  return `<div class="local-sky scene-${phase}" style="--overcast:${cover/130};--drift:${Math.round(drift*28)}px;--motion:${wind>0?'running':'paused'}">${disc}${clouds}<div class="scene-site" data-landmark="${key}">${site?landmarkHtml(site):(Number.isFinite(landmarkCache.get(key)?.until)?missingSite():'')}</div><div class="sky-caption"><strong>${esc(town||(zh?'所在地天空':'Langit setempat'))}</strong><small>${esc(detail)}</small></div></div>`;
+  const clouds=cover>0?`<local-clouds aria-hidden="true" data-cover="${cover}" data-bearing="${bearing??0}" data-wind="${wind??0}" data-sun="${sun?.azimuth??180}" data-elevation="${sun?.elevation??0}" data-seed="${Math.round((lat??0)*3+(lon??0)*2)}"></local-clouds>`:'';
+  return `<div class="local-sky scene-${phase}" style="--overcast:${cover/130}">${disc}${clouds}<div class="scene-site" data-landmark="${key}">${site?landmarkHtml(site):(Number.isFinite(landmarkCache.get(key)?.until)?missingSite(key):'')}</div><div class="sky-caption"><strong>${esc(town||(zh?'所在地天空':'Langit setempat'))}</strong><small>${esc(detail)}</small></div></div>`;
 }
 window.rCal=function(){
   const zh=lang==='zh',opt=f=>typeof f==='function'?f():'';let content='';
@@ -181,7 +236,7 @@ window.rCal=function(){
   }else if(UI_TAB==='weather'){
     content=`${uiScreenHeading(zh?'天氣':'Cuaca',zh?'預報、雨量與災防資訊':'Prakiraan, hujan dan peringatan',`<button class="icon-action" data-a="prefs" aria-label="${zh?'天氣與警報設定':'Pengaturan cuaca'}">${uiIcon('settings',20)}</button>`)}${opt(window.wxAlertHtml)}${rainWarnHtml()}${wxHtml()}${uiAtmosphereSceneHtml()}${opt(window.notifyCtaHtml)}`;
   }else if(UI_TAB==='more'){
-    content=`${uiScreenHeading(zh?'更多':'Lainnya',zh?'常用工具與個人設定':'Alat dan pengaturan pribadi')}${fbBarHtml()}${uiMoreHtml(S.yr,S.mo)}<p class="app-version">${t('app')} · v430</p>`;
+    content=`${uiScreenHeading(zh?'更多':'Lainnya',zh?'常用工具與個人設定':'Alat dan pengaturan pribadi')}${fbBarHtml()}${uiMoreHtml(S.yr,S.mo)}<p class="app-version">${t('app')} · v431</p>`;
   }else{
     content=`${uiTodayHeroHtml()}${opt(window.wxAlertHtml)}${rainWarnHtml()}${uiQuickToolsHtml()}${uiDayFocusHtml()}${uiWeekStripHtml()}${uiShiftWeatherHtml()}<div class="today-insights">${uiWeatherPreviewHtml()}${uiPayPreviewHtml(TY,TM)}</div>${uiUpcomingEventsHtml(TY,TM)}${uiAtmosphereSceneHtml()}${opt(window.notifyCtaHtml)}`;
   }
