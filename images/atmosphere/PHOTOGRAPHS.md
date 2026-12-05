@@ -23,3 +23,6 @@
 
 ### Yanshui Octagonal Building
 [yanshui.webp source photograph](https://commons.wikimedia.org/wiki/File:鹽水八角樓_Yanshui_Octagonal_Building_-_panoramio.jpg) by Foxy Who \(^∀^)/, 2014. Cropped, sky masked, resized and encoded as WebP. This adaptation is distributed under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
+
+### Changhua Great Buddha
+[Great Buddha, Baguashan, Changhua (4)](https://commons.wikimedia.org/wiki/File:Great_Buddha,_Baguashan,_Changhua_(4).jpg) by Ralff Nestor Nacor. Cropped, sky masked and resized. Adaptation licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).

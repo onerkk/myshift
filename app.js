@@ -3883,6 +3883,7 @@ function loadWx(arg){
           if(revision!==_wxRevision)return false;
           if(WeatherData.validPosition(g)){
             pos={...g,ts:Date.now()};locSource='gps';
+            if(typeof followWeatherLocation==='function')followWeatherLocation();
             try{localStorage.setItem('_wxPos',JSON.stringify(pos))}catch(e){}
           }else if(WeatherData.validPosition(cached)){pos=cached;locSource='last-known'}
           else throw Object.assign(new Error('Location unavailable'),{code:'location'});
@@ -5326,6 +5327,30 @@ try{
     localStorage.setItem('_myshiftWxVer',_ver);
   }
 }catch(e){}
+let skyLocationWatch=null;
+function stopSkyLocationWatch(){
+  if(skyLocationWatch!==null)navigator.geolocation.clearWatch(skyLocationWatch);
+  skyLocationWatch=null;
+}
+function followWeatherLocation(){
+  if(document.hidden||_readWxManual()||skyLocationWatch!==null||!navigator.geolocation?.watchPosition)return;
+  skyLocationWatch=navigator.geolocation.watchPosition(pos=>{
+    if(document.hidden||_readWxManual())return;
+    const {latitude:lat,longitude:lon,accuracy}=pos.coords;
+    if(accuracy>1500)return;
+    const prev=_readWxJson('_wxPos')||wxData;
+    if(!prev||_geoDistKm(lat,lon,prev.lat,prev.lon)<2)return;
+    try{localStorage.setItem('_wxPos',JSON.stringify({lat,lon,accuracy,ts:Date.now()}))}catch{return}
+    _changeWxLocation();
+    loadWx({force:true});
+  },()=>{}, {enableHighAccuracy:false,maximumAge:30000,timeout:60000});
+}
+async function resumeWeatherTracking(){
+  if(document.hidden||_readWxManual())return;
+  try{if((await navigator.permissions.query({name:'geolocation'})).state==='granted')followWeatherLocation()}catch{}
+}
+document.addEventListener('visibilitychange',()=>document.hidden?stopSkyLocationWatch():resumeWeatherTracking());
+resumeWeatherTracking();
 loadWx();
 // 等 loadAppConfig 載入完才知道有沒有 typhoon worker URL
 setTimeout(()=>{try{loadTyphoon()}catch(e){}},3000);
@@ -5734,7 +5759,7 @@ function chooseWxLocation(index){
   const p={lat,lon,ts,place:{lat,lon,ts,county,town,display:[county,town||r.name].filter(Boolean).join(' '),source:'manual-geonames'}};
   try{localStorage.setItem('_wxManual',JSON.stringify(p))}catch(e){return}
   try{navigator.serviceWorker?.controller?.postMessage({type:'WX_CLEAR_POS'})}catch(e){}
-  closeWxLocation();_changeWxLocation();loadWx({force:true});
+  stopSkyLocationWatch();closeWxLocation();_changeWxLocation();loadWx({force:true});
 }
 function _changeWxLocation(){
   _wxRevision++;_wxLastAttemptAt=0;_wxRetryAt=0;_wxTideAt=0;wxData=null;wxPlace=null;tideData=null;typhoonData=null;earthquakeData=null;

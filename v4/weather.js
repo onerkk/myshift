@@ -101,7 +101,7 @@ window.wxHtml=function(){
   const fc=d.days.map((f,i)=>{const dt=new Date(f.date+'T12:00:00'),dw=dt.getDay(),today=f.date===todayKey,lo=num(f.lo),hi=num(f.hi),ok=lo!==null&&hi!==null;
     return `<button class="v4-fday${today?' today':''}${dw===0||dw===6?' we':''}" aria-label="${f.date} ${esc(desc[f.code]||'')} ${f.lo}–${f.hi}°C" onclick="wxDetailShow=true;wxDetailDay=${i};render();event.stopPropagation()"><span class="d"><b>${today?(zh?'今天':'Hari ini'):(zh?'週':'')+wk[dw]}</b><small>${dt.getMonth()+1}/${dt.getDate()}</small></span><i>${studioWeatherIcon(f.code,22)}</i><em class="t">${esc(desc[f.code]||'')}</em><small class="lo">${f.lo}°</small><span class="bar"><u style="left:${ok?((lo-mn)/span*100).toFixed(1):0}%;width:${ok?Math.max(6,(hi-lo)/span*100).toFixed(1):0}%"></u></span><strong class="hi">${f.hi}°</strong></button>`}).join('');
   const sourceLink=d.provider==='met-no'?'https://www.met.no/en':'https://open-meteo.com/';
-  return `<div class="v4-root v4-slab v4-wxnow" aria-busy="${_wxLoading}"><button class="v4-wxnow-main" onclick="showWxDetail()"><span class="v4-wxnow-copy"><small>${_wxStale()?(zh?'上次天氣資料':'Cuaca tersimpan'):(now.stationFresh?(zh?'附近雨量實測＋雲況推估':'Rain observation + cloud estimate'):(zh?'目前模式預報':'Current model forecast'))}</small><strong>${d.temp}<span>°C</span></strong><em>${esc(desc[now.code]||(zh?'天氣狀態待確認':'Condition unconfirmed'))}</em></span><span class="v4-wxnow-ic">${studioWeatherSculpture(now.code)}</span></button>${now.note?`<p class="v4-wxnow-note">${esc(now.note)}</p>`:''}${metrics.length?`<div class="v4-wxmetrics">${metrics.map(([l,v,u])=>`<div><span>${l}</span><b>${Math.round(v)}<small>${u}</small></b></div>`).join('')}</div>`:''}<p class="v4-wxsrc"><b>${esc(now.sourceLabel)}</b><span>${zh?'溫度資料時間':'Temperature data'} ${updated}</span></p>${_wxStatusHtml()}</div>`
+  return `<div class="v4-root v4-slab v4-wxnow" aria-busy="${_wxLoading}"><button class="v4-wxnow-main" onclick="showWxDetail()"><span class="v4-wxnow-copy"><small>${_wxStale()?(zh?'上次天氣資料':'Cuaca tersimpan'):(now.stationFresh?(zh?'附近雨量實測＋雲況推估':'Rain observation + cloud estimate'):(zh?'目前模式預報':'Current model forecast'))}</small><strong>${d.temp}<span>°C</span></strong><em>${esc(desc[now.code]||(zh?'天氣狀態待確認':'Condition unconfirmed'))}</em></span></button>${now.note?`<p class="v4-wxnow-note">${esc(now.note)}</p>`:''}${metrics.length?`<div class="v4-wxmetrics">${metrics.map(([l,v,u])=>`<div><span>${l}</span><b>${Math.round(v)}<small>${u}</small></b></div>`).join('')}</div>`:''}<p class="v4-wxsrc"><b>${esc(now.sourceLabel)}</b><span>${zh?'溫度資料時間':'Temperature data'} ${updated}</span></p>${_wxStatusHtml()}</div>`
    +hourlyStripHtml(d)+uiShiftWeatherHtml()+uiPrecipChartHtml(d)+rainObsHtml()
    +`<div class="v4-root v4-slab v4-forecast"><div class="v4-sec-head tight"><div><h2>${zh?d.days.length+' 日預報':'Prakiraan '+d.days.length+' hari'}</h2><p>${zh?'點選查看逐時':'Ketuk untuk per jam'}</p></div></div><div class="v4-fdays">${fc}</div>${d.dayRangeEstimated?`<p class="v4-note">${zh?'備援高低溫取自可用預報時段；較遠日期未提供的逐時欄位保持空白。':'Suhu min/maks dari jam prakiraan tersedia; jam tanpa data tetap kosong.'}</p>`:''}<p class="v4-note v4-credit"><a href="${sourceLink}" target="_blank" rel="noopener noreferrer">${esc(d.source||'Open-Meteo')}</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a> · ${zh?'模式預報；降雨機率與實況分開顯示':'Model forecast; rain probability and observations are separate'}</p></div>`
    +`<a class="v4-root v4-slab v4-radar" href="radar2.html"><span class="v4-radar-scope" aria-hidden="true"><i></i></span><span class="v4-radar-copy"><b>${zh?'即時雷達與降雨':'Radar & hujan langsung'}</b><small>${zh?'回波動畫 · 未來 4 小時雲流':'Animasi radar · arah awan 4 jam'}</small></span>${uiIcon('chevron',18)}</a>`
@@ -118,17 +118,60 @@ window.tideHtml=function(){
 };
 
 /* 版面編排（v4）：與原 rCal 相同的模組，一個都不少；只調整順序 —— 警報與雨具提醒往前、目前天氣放天氣頁最上面。 */
+const landmarkCache=new Map();
+const localSites=[
+  {lat:24.078,lon:120.549,radius:5,title:'八卦山大佛',image:'images/atmosphere/changhua.webp',file:'Great Buddha, Baguashan, Changhua (4).jpg'},
+  {lat:23.320,lon:120.268,radius:5,title:'鹽水八角樓',image:'images/atmosphere/yanshui.webp',file:'鹽水八角樓 Yanshui Octagonal Building - panoramio.jpg'}
+];
+function landmarkHtml(site){
+  const credit='https://commons.wikimedia.org/wiki/File:'+encodeURIComponent(site.file);
+  return '<img class="site-photo" src="'+esc(site.image)+'" alt=""><a class="site-credit" href="'+esc(credit)+'" target="_blank" rel="noopener noreferrer">'+esc(site.title)+' ↗</a>';
+}
+async function findLandmark(key,lat,lon){
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),9000);
+  let site=null;
+  try{
+    const language=(lat>20&&lat<27&&lon>118&&lon<123)?'zh':'en';
+    const params=new URLSearchParams({action:'query',generator:'geosearch',ggscoord:lat+'|'+lon,ggsradius:'8000',ggslimit:'50',prop:'pageimages',piprop:'thumbnail|name',pilicense:'free',pithumbsize:'480',format:'json',formatversion:'2',origin:'*'});
+    const res=await fetch('https://'+language+'.wikipedia.org/w/api.php?'+params,{signal:controller.signal,credentials:'omit',referrerPolicy:'no-referrer'});
+    if(!res.ok)throw Error();
+    const data=await res.json(),pages=(data.query?.pages||[]).sort((a,b)=>a.index-b.index);
+    const page=pages.find(p=>/大佛|寺|廟|宮|教堂|祠|古厝|紀念館|城堡|鐘樓|燈塔|車站|temple|church|cathedral|castle|lighthouse|palace|monument|tower|memorial/i.test(p.title)&&p.pageimage&&/^https:\/\/upload\.wikimedia\.org\//.test(p.thumbnail?.source));
+    if(page)site={title:page.title,image:page.thumbnail.source,file:page.pageimage};
+  }catch{}finally{clearTimeout(timer)}
+  landmarkCache.set(key,{site,until:Date.now()+(site?86400000:300000)});
+  for(const slot of document.querySelectorAll('[data-landmark]')){
+    if(slot.dataset.landmark===key)slot.innerHTML=site?landmarkHtml(site):missingSite();
+  }
+}
+function missingSite(){return '<small class="site-credit">'+(lang==='zh'?'附近暫無地標照片':'Foto tengara belum tersedia')+'</small>'}
 function localSkyHtml(){
   const zh=lang==='zh',d=wxData,place=d?.place||{},town=place.town||place.display||'';
-  const local=/鹽水|塩水|yanshuei|yanshui/i.test(town)&&(!place.county||/台南|臺南|tainan/i.test(place.county));
+  const lat=num(d?.lat),lon=num(d?.lon),located=lat!==null&&lon!==null&&Math.abs(lat)<=90&&Math.abs(lon)<=180;
+  const key=located?lat.toFixed(2)+','+lon.toFixed(2):'';
+  let site=located&&localSites.find(s=>_geoDistKm(lat,lon,s.lat,s.lon)<=s.radius);
+  if(located&&!site){
+    const cached=landmarkCache.get(key);
+    site=cached?.site;
+    if(!cached||cached.until<Date.now()){
+      landmarkCache.set(key,{site,until:Infinity});
+      const [areaLat,areaLon]=key.split(',').map(Number);
+      findLandmark(key,areaLat,areaLon);
+    }
+  }
   const i=d?_wxCurrentView(d).hourIndex:-1,fresh=d&&!_wxStale();
   const wind=fresh?num(d.hWind?.[i]):null,cloud=fresh?num(d.currentCloud??d.hCloud?.[i]):null;
+  const sun=located?window.NatureEffects?.solarPosition(Date.now(),lat,lon):null;
+  const phase=!sun?'unknown':sun.elevation< -6?'night':sun.elevation<10?'dusk':'day';
+  const cover=Math.max(0,Math.min(100,cloud??0));
+  const bearing=num(d?.hWindDir?.[i]),drift=bearing!==null?-Math.sin(bearing*Math.PI/180):1;
   const info=[cloud===null?'':(zh?'雲量 ':'Awan ')+Math.round(cloud)+'%',wind===null?'':(zh?'風速 ':'Angin ')+Math.round(wind)+' km/h'].filter(Boolean);
-  const title=local?(zh?'鹽水・八角樓':'Yanshui · Bajiaolou'):town||(zh?'所在地天空':'Langit setempat');
   const stamp=d?.sourceTime||d?.updatedAt;
   if(info.length&&stamp)info.push(_wxTimeLabel(stamp));
   const detail=info.length?info.join(' · '):(zh?'等候所在地天氣資料':'Menunggu cuaca setempat');
-  return `<div class="local-sky${local?' yanshui':''}">${local?'<div class="landmark-plane" aria-hidden="true"></div>':''}<div class="sky-caption"><strong>${esc(title)}</strong><small>${esc(detail)}</small></div></div>`;
+  const disc=sun?.daylight&&cover<96?`<i class="sky-disc" style="left:${Math.max(8,Math.min(92,50+sun.hourAngle*28))}%;top:${70-Math.min(90,sun.elevation)*.62}%;opacity:${1-cover*.008}"></i>`:'';
+  const clouds=Array.from({length:Math.ceil(cover/22)},(_,n)=>`<i class="sky-vapour" style="--x:${[12,62,34,80,-6][n]}%;--y:${[8,19,0,32,26][n]}%;--w:${29+cover*.4+n*2}%;--texture:url('../images/fx/cloud/cloud-0${1+n%3}.png');--duration:${Math.max(8,100/(1+(wind??0)*.15))+n*3}s"></i>`).join('');
+  return `<div class="local-sky scene-${phase}" style="--overcast:${cover/130};--drift:${Math.round(drift*28)}px;--motion:${wind>0?'running':'paused'}">${disc}${clouds}<div class="scene-site" data-landmark="${key}">${site?landmarkHtml(site):(Number.isFinite(landmarkCache.get(key)?.until)?missingSite():'')}</div><div class="sky-caption"><strong>${esc(town||(zh?'所在地天空':'Langit setempat'))}</strong><small>${esc(detail)}</small></div></div>`;
 }
 window.rCal=function(){
   const zh=lang==='zh',opt=f=>typeof f==='function'?f():'';let content='';
@@ -138,7 +181,7 @@ window.rCal=function(){
   }else if(UI_TAB==='weather'){
     content=`${uiScreenHeading(zh?'天氣':'Cuaca',zh?'預報、雨量與災防資訊':'Prakiraan, hujan dan peringatan',`<button class="icon-action" data-a="prefs" aria-label="${zh?'天氣與警報設定':'Pengaturan cuaca'}">${uiIcon('settings',20)}</button>`)}${opt(window.wxAlertHtml)}${rainWarnHtml()}${wxHtml()}${uiAtmosphereSceneHtml()}${opt(window.notifyCtaHtml)}`;
   }else if(UI_TAB==='more'){
-    content=`${uiScreenHeading(zh?'更多':'Lainnya',zh?'常用工具與個人設定':'Alat dan pengaturan pribadi')}${fbBarHtml()}${uiMoreHtml(S.yr,S.mo)}<p class="app-version">${t('app')} · v429</p>`;
+    content=`${uiScreenHeading(zh?'更多':'Lainnya',zh?'常用工具與個人設定':'Alat dan pengaturan pribadi')}${fbBarHtml()}${uiMoreHtml(S.yr,S.mo)}<p class="app-version">${t('app')} · v430</p>`;
   }else{
     content=`${uiTodayHeroHtml()}${opt(window.wxAlertHtml)}${rainWarnHtml()}${uiQuickToolsHtml()}${uiDayFocusHtml()}${uiWeekStripHtml()}${uiShiftWeatherHtml()}<div class="today-insights">${uiWeatherPreviewHtml()}${uiPayPreviewHtml(TY,TM)}</div>${uiUpcomingEventsHtml(TY,TM)}${uiAtmosphereSceneHtml()}${opt(window.notifyCtaHtml)}`;
   }

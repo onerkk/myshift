@@ -8,7 +8,8 @@ const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const paths=['index.html',
   ...[...html.matchAll(/<link rel="stylesheet" href="\.\/([^"]+)"/g)].map(m=>m[1]),
   ...[...html.matchAll(/<script defer src="\.\/([^"]+)"/g)].map(m=>m[1]),
-  'images/atmosphere/yanshui.webp','manifest.json','icons/icon-192x192.png','icons/icon-512x512.png','icons/icon-apple.png'];
+  'images/atmosphere/yanshui.webp','images/atmosphere/changhua.webp',
+  ...[1,2,3].map(n=>'images/fx/cloud/cloud-0'+n+'.png'),'manifest.json','icons/icon-192x192.png','icons/icon-512x512.png','icons/icon-apple.png'];
 const entries=paths.map(asset=>({path:asset,sha256:crypto.createHash('sha256').update(fs.readFileSync(path.join(root,asset.split('?')[0]))).digest('hex')}));
 const sw=path.join(root,'sw.js'),source=fs.readFileSync(sw,'utf8');
 const ledger=/const CORE_SHELL = \[[\s\S]*?\];/;
