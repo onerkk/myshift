@@ -403,7 +403,7 @@ test('all effect and dependency scripts download in parallel with their original
     'firebase-app-compat.js','firebase-auth-compat.js','firebase-firestore-compat.js','weather-data.js','payroll.js',
     'nature-context.js','nature-taiwan.js','sky-gl.js','nature-effects.js','nature-audio.js','config-sync.js','schedule-experience.js','share-calendar.js','navigation-ui.js','app.js','ui-effects.js',
     // v4 view layer: must load after app.js (it overrides the view functions) and weather.js last (it owns rCal).
-    'orrery.js','view.js','calendar.js','sheet.js','pay.js','more.js','setup.js','tour.js','dialog.js','wxsheets.js','local-clouds.js','weather.js'
+    'orrery.js','view.js','calendar.js','sheet.js','pay.js','more.js','setup.js','tour.js','dialog.js','wxsheets.js','landmark-stage.js','weather.js'
   ]);
   scripts.forEach(s=>assert.ok(html.indexOf(s[0])<html.indexOf('</head>')));
   assert.equal([...html.matchAll(/<link rel="stylesheet"/g)].length,12);

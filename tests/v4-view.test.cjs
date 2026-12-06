@@ -215,7 +215,7 @@ test('live payroll shows the roster net with or without a separate statement',()
   }
 });
 
-test('changing coordinates selects the local landmark and cloud cover controls the solar disc',()=>{
+test('changing coordinates selects the local landmark and feeds the live sky stage',()=>{
   const c=v4env('zh',c=>{
     c.wxData=weather();
     c.wxData.currentCloud=10;
@@ -226,10 +226,12 @@ test('changing coordinates selects the local landmark and cloud cover controls t
   const clear=c.screen('pay');
   assert.match(clear,/八卦山大佛/);
   assert.doesNotMatch(clear,/鹽水八角樓/);
-  assert.match(clear,/class="sky-disc"/);
-  assert.equal((clear.match(/<local-clouds/g)||[]).length,1);
+  assert.equal((clear.match(/<landmark-stage /g)||[]).length,1);
+  assert.match(clear,/data-img="images\/atmosphere\/changhua\.webp" data-cut="alpha"/);
+  assert.match(clear,/data-cover="10"/);
+  assert.match(clear,/class="sky-caption"/);
   c.wxData.currentCloud=100;
-  assert.doesNotMatch(c.screen('today'),/class="sky-disc"/);
+  assert.match(c.screen('today'),/data-cover="100"/);
 });
 
 test('a geotagged museum outside the bundled cities accepts the Wikimedia thumbnail host',async()=>{
