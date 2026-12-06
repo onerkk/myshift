@@ -1481,38 +1481,52 @@ body.v4 .personal-leave {font-variant-numeric:tabular-nums}
 
 html body.v4 #mr .v4-leave-form label[hidden] { display:none !important }
 
-/* The open skyline sits between the controls and the working surface. */
-body.v4 .local-sky {position:relative;isolation:isolate;display:flex;align-items:end;overflow:hidden;min-height:clamp(85px,13svh,144px);margin:0 16px 8px;border-radius:0 0 19px 19px;background:linear-gradient(0deg,#081e3482,transparent 46%);box-shadow:0 1px 0 #dcefff59}
-.local-sky .landmark-plane {position:absolute;z-index:-1;inset:0 0 0 26%;background:url('../images/atmosphere/yanshui.webp') right 8px bottom -14px / auto 107% no-repeat;filter:drop-shadow(0 3px 6px #10223470)}
-body[data-light-phase=night] .landmark-plane {filter:brightness(.43) saturate(.65) drop-shadow(0 3px 6px #061020)}
-body[data-light-phase=golden] .landmark-plane {filter:sepia(.25) brightness(.88)}
-.local-sky .sky-caption {margin:0 0 8px 6px;padding:5px 11px;border-inline-start:2px solid #b3dfcf;border-radius:2px 10px 10px 2px;background:linear-gradient(105deg,#132c41ed,#193349ca);color:white;box-shadow:0 3px 10px #071c3026}
-.sky-caption strong,.sky-caption small {display:block;line-height:1.5}
-.sky-caption small {font-size:.8rem;color:#e0edf4}
+
+
+
+
+
 html body.v4 .app-main > .v4-hero::before,
 html body.v4 .app-main > .v4-month,
 html body.v4 .v4-pay > .v4-paynet {
   box-shadow:inset 0 1px 1px #e8f5ff63,inset 1px 0 0 #d4eaff24,inset 0 -2px 0 #06162a66,0 3px 0 #152a424a,0 14px 28px #06162742!important;
 }
-
-body.v4 .local-sky {height:clamp(152px,21svh,224px);border-radius:20px;background:linear-gradient(170deg,#3677b3,#88b8db 56%,#dfdec9);box-shadow:inset 0 1px 1px #ffffff73,0 6px 16px #10284040}
 body.v4 .scene-dusk {background:linear-gradient(165deg,#525a89,#c29498 65%,#edc997)}
 body.v4 .scene-night,body.v4 .scene-unknown {background:linear-gradient(165deg,#0c1930,#2a425c)}
-.local-sky::before {content:'';position:absolute;inset:0;background:linear-gradient(155deg,#536372,#adbac8);opacity:var(--overcast)}
 .scene-night::before {background:#182338}
-.sky-disc,.scene-site {position:absolute;pointer-events:none}
-.sky-disc {width:clamp(9px,2vw,15px);aspect-ratio:1;border-radius:50%;background:#fffdf2;box-shadow:0 0 5px 3px #fff5cccf,0 0 18px 9px #fff4c987,0 0 42px 24px #ffefc23b}
-.scene-site {inset:0}
-.site-photo {position:absolute;right:0;bottom:0;width:57%;height:77%;object-fit:cover;object-position:center 43%;mask-image:linear-gradient(90deg,transparent,#000 24%)}
-.scene-night .site-photo {filter:brightness(.38) saturate(.6)}
-.scene-dusk .site-photo {filter:brightness(.8) sepia(.2)}
-.site-credit {position:absolute;right:5px;bottom:5px;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:4px 7px;color:#fff!important;background:#10263ce8;border-radius:6px;font-size:.74rem;pointer-events:auto}
-.local-sky .sky-caption {position:relative;max-width:51%;font-size:.92rem;pointer-events:none}
-.local-sky .sky-caption small {font-size:.72rem}
 
 
-.local-sky local-clouds,.local-sky local-clouds canvas {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.scene-map {position:absolute;right:5px;top:4px;height:76%;aspect-ratio:1;overflow:hidden;border:1px solid #dce9f0aa;border-radius:10px;box-shadow:0 3px 12px #081c3359;pointer-events:auto}
-.scene-map img {width:100%;height:100%;display:block}
-.scene-map i {position:absolute;width:9px;height:9px;background:#ca431e;border:2px solid white;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 1px 4px #0008}
-.scene-map span {position:absolute;bottom:0;right:0;padding:1px 3px;background:#fffffff2;color:#243746;font:10px/1.3 sans-serif}
+
+
+
+
+
+
+
+
+
+
+
+
+/* ── 所在地地標舞台（v432）：滿版、無框，地標站在即時天空裡，底部融進頁面 ── */
+body.v4 .local-sky{position:relative;display:block;isolation:isolate;height:calc(env(safe-area-inset-top,0px) + clamp(262px,37svh,350px));margin:calc(-1*(env(safe-area-inset-top,0px) + 80px)) 0 -24px;overflow:hidden;pointer-events:none;contain:layout paint}
+.local-sky .ls-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.local-sky .ls-fallback{position:absolute;inset:0;display:none;background:linear-gradient(180deg,transparent,#0b1a2c 70%,transparent),radial-gradient(120% 80% at 70% 70%,#3d5a7a55,transparent)}
+.local-sky.ls-nogl .ls-fallback{display:block}
+.local-sky .sky-caption{position:absolute;left:20px;top:calc(env(safe-area-inset-top,0px) + 96px);max-width:54%;display:flex;flex-direction:column;gap:2px;color:#fff;text-shadow:0 1px 2px #000a,0 0 18px #0006;pointer-events:none}
+.local-sky .sky-caption::before{content:'';position:absolute;z-index:-1;inset:-30px -60px -26px -40px;background:radial-gradient(closest-side,#04101d8c,#04101d40 60%,transparent);pointer-events:none}
+.local-sky .ls-place{display:flex;align-items:center;gap:6px;font-size:1.06rem;letter-spacing:.04em}
+.local-sky .ls-place svg{color:#8ef0c4;flex:none;filter:drop-shadow(0 0 4px #4fe3a580)}
+.local-sky .ls-place strong{font-weight:700}
+.local-sky .ls-now{display:flex;align-items:baseline;gap:8px;margin-top:2px}
+.local-sky .ls-now b{font:400 clamp(2.5rem,12vw,3.2rem)/1 -apple-system,"SF Pro Display","Segoe UI","Noto Sans TC",sans-serif;letter-spacing:-.04em;color:#fff;text-shadow:0 1px 1px #0009,0 2px 14px #0008}
+.local-sky .ls-now em{font-style:normal;font-size:.95rem;font-weight:600;color:#eef6ff}
+.local-sky .sky-caption small{font-size:.74rem;line-height:1.45;color:#d8e6f2;opacity:.92;font-variant-numeric:tabular-nums}
+.local-sky .scene-site{position:absolute;right:14px;bottom:38px;pointer-events:none}
+.local-sky .site-credit{pointer-events:auto;display:inline-flex;align-items:center;gap:6px;max-width:52vw;padding:5px 10px 5px 11px;border-radius:999px;color:#fff!important;text-decoration:none!important;font-size:.74rem;line-height:1.2;background:linear-gradient(180deg,#ffffff24,#ffffff0d);border:1px solid #ffffff38;box-shadow:inset 0 1px 0 #ffffff40,0 4px 14px #0006;-webkit-backdrop-filter:blur(10px) saturate(1.3);backdrop-filter:blur(10px) saturate(1.3);opacity:0;transform:translateY(4px);transition:opacity .6s .3s,transform .6s .3s}
+.local-sky.ls-ready .site-credit,.local-sky .site-credit.map,.local-sky.ls-nogl .site-credit,.local-sky.ls-noimg .site-credit{opacity:1;transform:none}
+.local-sky .site-credit b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.local-sky .site-credit small{color:#cfe2f2;font-size:.68rem}
+.local-sky .site-credit i{font-style:normal;opacity:.8}
+.local-sky[data-mode=storm] .ls-place svg,.local-sky[data-mode=typhoon] .ls-place svg{color:#ffd37a;filter:drop-shadow(0 0 5px #ffbf4a99)}
+@media (prefers-reduced-motion:reduce){.local-sky .ls-canvas,.local-sky .site-credit{transition:none}}
