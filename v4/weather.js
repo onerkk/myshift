@@ -238,12 +238,12 @@ function localSkyHtml(){
   const hum=fresh?num(d.hHum?.[i]):null;
   const info=[cloud===null?'':(zh?'雲量 ':'Awan ')+Math.round(cloud)+'%',wind===null?'':(compass(bearing,zh)?compass(bearing,zh)+' ':'')+Math.round(wind)+' km/h'].filter(Boolean);
   const stamp=d?.sourceTime||d?.updatedAt;
-  if(info.length&&stamp)info.push(_wxTimeLabel(stamp));
+  const updated=info.length&&stamp?_wxTimeLabel(stamp):'';
   const detail=info.length?info.join(' · '):(zh?'等候所在地天氣資料':'Menunggu cuaca setempat');
   const image=site?.image?` data-img="${esc(site.image)}" data-cut="${site.cut||(/^images\//.test(site.image)?'alpha':'auto')}"`:'';
   const q=window.WxFx?.getQuality?.()==='low'?' data-q="low"':'';
   const pin='<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M12 21s-6.5-6.1-6.5-11.2a6.5 6.5 0 0 1 13 0C18.5 14.9 12 21 12 21z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="9.8" r="2.3" fill="currentColor"/></svg>';
-  return `<landmark-stage class="local-sky scene-${phase}" data-key="${key}" data-lat="${lat??''}" data-lon="${lon??''}" data-cover="${cover}" data-wind="${wind??0}" data-bearing="${bearing??0}" data-hum="${hum??''}" data-code="${code??''}" data-seed="${Math.round(Math.abs((lat??0)*31+(lon??0)*17))}"${image}${q}><div class="ls-fallback" aria-hidden="true"></div><div class="sky-caption"><span class="ls-place">${pin}<strong>${esc(town||(zh?'所在地天空':'Langit setempat'))}</strong></span>${temp!==null?`<span class="ls-now"><b>${Math.round(temp)}°</b><em>${esc(desc)}</em></span>`:''}<small>${esc(detail)}</small></div><div class="scene-site" data-landmark="${key}">${site?landmarkHtml(site):(Number.isFinite(landmarkCache.get(key)?.until)?missingSite(key):'')}</div></landmark-stage>`;
+  return `<landmark-stage class="local-sky scene-${phase}" data-key="${key}" data-lat="${lat??''}" data-lon="${lon??''}" data-cover="${cover}" data-wind="${wind??0}" data-bearing="${bearing??0}" data-hum="${hum??''}" data-code="${code??''}" data-seed="${Math.round(Math.abs((lat??0)*31+(lon??0)*17))}"${image}${q}><div class="ls-fallback" aria-hidden="true"></div><div class="sky-caption"><span class="ls-place">${pin}<strong>${esc(town||(zh?'所在地天空':'Langit setempat'))}</strong></span>${temp!==null?`<span class="ls-now"><b>${Math.round(temp)}°</b><em>${esc(desc)}</em></span>`:''}<small>${esc(detail)}${updated?`<span class="sky-time">${esc(updated)}</span>`:""}</small></div><div class="scene-site" data-landmark="${key}">${site?landmarkHtml(site):(Number.isFinite(landmarkCache.get(key)?.until)?missingSite(key):'')}</div></landmark-stage>`;
 }
 window.rCal=function(){
   const zh=lang==='zh',opt=f=>typeof f==='function'?f():'';let content='';

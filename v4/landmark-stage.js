@@ -24,8 +24,8 @@ void main(){
   float oc=smoothstep(.5,1.,uCover),storm=max(uRain,oc*.55);
   vec2 tilt=uTilt*.012;
   /* 天空：天頂與地平線兩色依太陽高度與暮光混合 */
-  vec3 zen=mix(vec3(.010,.022,.055),vec3(.13,.34,.68),day);
-  vec3 hor=mix(vec3(.045,.08,.15),vec3(.60,.75,.89),day);
+  vec3 zen=mix(vec3(.025,.065,.155),vec3(.13,.34,.68),day);
+  vec3 hor=mix(vec3(.15,.31,.46),vec3(.60,.75,.89),day);
   hor=mix(hor,vec3(.98,.58,.32),gold*.85);zen=mix(zen,vec3(.20,.21,.42),gold*.55);
   vec3 sky=mix(hor,zen,pow(smoothstep(.12,1.,v.y),.75));
   vec2 sd2=(v-uSun)*vec2(asp,1.);float sd=length(sd2);
@@ -39,6 +39,9 @@ void main(){
   vec2 so=fract(sp)-.5-(vec2(h1(sc+3.1),h1(sc+7.7))-.5)*.7;
   float star=step(.975,sr)*smoothstep(.09,0.,length(so))*(.55+.45*sin(T*(1.2+sr*3.)+sr*50.));
   sky+=vec3(.9,.95,1.)*star*night*(1.-oc)*smoothstep(.3,.6,v.y)*1.4;
+  // Scattered horizon light and a second, distant ridge behind the town.
+  float glow=exp(-abs(v.y-.26)*7.)*(1.-oc);
+  sky+=night*glow*vec3(.20,.09,.028);
   /* 雲：兩層透視雲，沿風向漂移、朝太陽一側自陰影 */
   float persp=1./(max(v.y,.16)*1.15+.32);
   vec2 q=vec2((v.x-.5)*asp*persp,persp*1.7)+tilt;
@@ -52,7 +55,7 @@ void main(){
   vec3 lit=mix(vec3(.50,.55,.63),vec3(1.,.985,.96),light);
   lit=mix(lit,lit*vec3(1.25,.72,.50),gold*(.4+.6*light));
   lit*=mix(1.,.42,storm*smoothstep(.2,1.,c1));
-  vec3 nightCloud=vec3(.06,.07,.10)+vec3(.16,.09,.04)*(1.-smoothstep(.1,.75,v.y))*(.5+.5*oc);
+  vec3 nightCloud=vec3(.124,.186,.29)+vec3(.16,.09,.04)*(1.-smoothstep(.1,.75,v.y))*(.5+.5*oc);
   lit=mix(nightCloud*(.55+.75*light),lit*mix(.32,1.,day),max(day,gold*.7));
   float rim=c1*(1.-smoothstep(.15,.6,c1))*exp(-sd*3.5)*sunVis;
   lit+=vec3(1.,.9,.72)*rim*1.3;
@@ -76,6 +79,8 @@ void main(){
   vec2 wp=vec2((v.x+tilt.x*.4)*46.*4.,v.y*170.);
   float win=step(.93,h1(floor(wp)+uSeed))*step(.2,fract(wp.x))*step(.25,fract(wp.y))*step(v.y,bh-.006)*step(tree+.004,v.y);
   farC+=vec3(1.,.72,.38)*win*night*.75*(1.-uFog*.6);
+  float ridge=.25+.13*fbm3(vec2(v.x*asp*3.+tilt.x*.2,uSeed+6.));
+  sky=mix(sky,mix(hor,farC,.48),(1.-smoothstep(ridge-.003,ridge+.003,v.y))*.74);
   vec3 col=mix(sky,farC,sil);
   /* 地面：近處暗、遠處融入地平線 */
   float g=1.-smoothstep(H-.003,H+.002,v.y);
@@ -89,7 +94,7 @@ void main(){
   vec4 tx=tex(tp);
   float soft=smoothstep(0.,.16,tp.x)*smoothstep(-.01,.13,tp.y);
   tx*=soft;
-  vec3 lc=mix(vec3(.20,.24,.34),vec3(1.02,1.,.97),day);
+  vec3 lc=mix(vec3(.43,.5,.65),vec3(1.02,1.,.97),day);
   lc=mix(lc,vec3(1.12,.82,.62),gold*.75);
   lc=mix(lc,lc*vec3(.80,.85,.92),oc*.85);
   float lum=dot(tx.rgb,vec3(.299,.587,.114));
@@ -97,7 +102,7 @@ void main(){
   b=mix(vec3(.5),b,1.-.12*oc);
   vec3 bc=b*lc;
   float up=pow(clamp(1.-tp.y,0.,1.),2.)*night;
-  bc+=tx.rgb*vec3(1.,.64,.34)*(up*.62+night*.03);
+  bc+=tx.rgb*vec3(1.,.64,.34)*(up*.89+night*.075);
   bc*=1.-night*.18*smoothstep(.45,1.,tp.y);
   float above=tex(tp+vec2(0.,.016)).a;
   float edge=clamp(tx.a-above,0.,1.);
@@ -305,7 +310,7 @@ void main(){
     const m = MODE[mode] || {};
     let cover = Math.max(0, Math.min(1, (Number(d.cover) || 0) / 100));
     if (m.cover > 0) cover = Math.max(cover, m.cover); else if (m.cover < 0) cover = Math.min(cover, -m.cover);
-    const lat = Number(d.lat), lon = Number(d.lon);
+    const lat = parseFloat(d.lat), lon = parseFloat(d.lon);
     let sun = null;
     try { if (Number.isFinite(lat) && Number.isFinite(lon) && window.NatureEffects) sun = NatureEffects.solarPosition(now, lat, lon); } catch {}
     if (!sun) { const h = new Date().getHours() + new Date().getMinutes()/60; sun = { elevation: 60*Math.sin((h-6)/12*Math.PI), hourAngle:(h-12)/6 }; }
@@ -317,15 +322,15 @@ void main(){
   }
 
   function place(entry, W, H) {
-    if (!entry || !entry.ready) return [0,0,0,0];
+    if (!entry || !entry.ready) return [0,0,1,1];
     const box = entry.box, A = (entry.w*box.w) / (entry.h*box.h), S = W / H;
     if (entry.mode === 'window') {
       const w = Math.min(.8, .9*A/S), h = w*S/A;
       return [1-w, .12, w, Math.min(.98, h)];
     }
     let h = .6, w = h*A/S;
-    if (w > .58) { w = .58; h = w*S/A; }
-    return [1 - w + .03, .11, w, h];
+    if (w > .62) { w = .62; h = w*S/A; }
+    return [1 - w + .015, .125, w, h];
   }
 
   function frame(t) {
