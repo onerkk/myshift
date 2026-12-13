@@ -34,9 +34,9 @@ var FS=[
 '  vec3 dayc=mix(sea,gr,land);dayc=mix(dayc,vec3(.96),cl*.85);',
 '  float spec=pow(max(dot(reflect(-L,n),-rd),0.),40.)*(1.-land)*(1.-cl);',
 '  dayc=dayc*(.25+1.05*max(df,0.))+spec*vec3(1.,.9,.7)*.7;',
-'  float city=land*step(.82,vn(q*38.))*(1.-cl);vec3 night=vec3(.012,.022,.05)+city*vec3(1.,.72,.36)*.9;',
-'  vec3 col=mix(night,dayc,day);float fr=pow(1.-max(dot(n,-rd),0.),2.6);',
-'  col+=fr*mix(vec3(.3,.6,1.),uCol,.45)*(.18+.9*day);c[0]=vec4(col,s0.y);}',
+'  float city=land*step(.82,vn(q*38.))*(1.-cl);vec3 night=mix(vec3(.025,.093,.19),vec3(.045,.18,.24),land)+city*vec3(1.,.72,.36)*.9;',
+'  night+=vec3(.16,.26,.38)*cl;vec3 col=mix(night,dayc,day);float fr=pow(1.-max(dot(n,-rd),0.),2.6);',
+'  col+=fr*mix(vec3(.3,.6,1.),uCol,.45)*(.55+.55*day);c[0]=vec4(col,s0.y);}',
 // sun
 ' vec2 s1=sph(ro,rd,sunP,.135);t[1]=s1.x;c[1]=vec4(0.);',
 ' if(t[1]>0.){vec3 n=normalize(ro+rd*t[1]-sunP);float mu=max(dot(n,-rd),0.);float g=fbm(n*6.+uT*.15);',
@@ -73,6 +73,9 @@ var FS=[
 ' float g=(exp(-ds*4.2)*.5+exp(-ds*13.)*.75)*occ;acc+=vec3(1.,.78,.42)*g;A=min(1.,A+g*.7);',
 ' float tm=dot(moonP-ro,rd);float dm=length(ro+rd*tm-moonP);float gm=exp(-dm*11.)*.22*(tp>0.&&tp<tm?.1:1.);acc+=vec3(.7,.8,1.)*gm;A=min(1.,A+gm*.6);',
 ' float t0=dot(-ro,rd);float d0=length(ro+rd*t0);if(d0>.6){float ha=exp(-(d0-.6)*8.)*.34;acc+=mix(vec3(.3,.6,1.),uCol,.5)*ha*(1.-A);A=min(1.,A+ha*.55*(1.-A));}',
+' vec2 st=gl_FragCoord.xy/15.;float seed=hash(vec3(floor(st),6.));',
+' float star=step(.83,seed)*(1.-smoothstep(.012,.092,length(fract(st)-(.2+.6*fract(seed*vec2(63.,145.))))));',
+' star*=.63*(1.-A)*(1.-smoothstep(.32,.55,length(uv)));acc+=star*vec3(.72,.89,1.);A+=star;',
 ' gl_FragColor=vec4(acc,A);}'
 ].join('\n');
 

@@ -1590,3 +1590,152 @@ body.v4 .v4-gauges .v4-gauge-l{font-size:.66rem;font-weight:700;color:var(--v4-i
 .v4-gustbar i.on.hi{background:linear-gradient(180deg,#ffd27a,#ff9a4a);box-shadow:0 0 4px #ffb04a88}
 @media (prefers-reduced-motion:reduce){.v4-w3d *{animation:none!important}}
 body.v4 .v4-wxmetrics.v4-gauges{grid-template-columns:repeat(auto-fit,minmax(0,1fr))}
+/* Horizon • local light above the fold, calm surfaces below it. */
+body.v4 {
+  --v4-glass: #0a1a2cdb;
+  --v4-line: #c2eaff29;
+  --v4-early: #74edc9;
+  --v4-night: #c4baff;
+  --v4-off: #a7d8ff;
+  --edge: inset 0 1px 0 #e8f8ff33,inset 0 -1px 0 #020c2080,0 12px 28px -14px #010918cc;
+  --panel: linear-gradient(150deg,#1c3950e8,#0d2238e8 48%,#09182be8);
+  --reading-face: var(--panel);
+  --reading-depth: var(--edge);
+  font-variant-numeric:tabular-nums;
+}
+body.v4 #wxfx {
+  /* Keep airborne leaves in the open sky, away from controls and calendar cells. */
+  mask-image:linear-gradient(transparent 5%,#0008 14%,transparent 30%),linear-gradient(90deg,#0008,transparent 5% 95%,#0008);
+}
+html body.v4 .v4-top .v4-date {
+  background:transparent!important;border:0!important;box-shadow:none!important;
+  text-shadow:0 1px 5px #031223,0 2px 12px #001126!important;
+  padding:4px 0!important;
+}
+body.v4 .v4-top {min-height:calc(76px + env(safe-area-inset-top));gap:8px}
+body.v4 .v4-round,body.v4 .v4-back {
+  background:linear-gradient(150deg,#344d67b8,#061629ba);
+  box-shadow:var(--edge);border-color:#e1f4ff38;
+}
+body.v4 .local-sky {
+  height:calc(env(safe-area-inset-top) + clamp(265px,31svh,315px));
+  margin-bottom:-31px;
+  background:linear-gradient(#0a1e39,#295270 75%,#0a1828);
+  mask-image:linear-gradient(black 81%,transparent);
+}
+body.v4 .local-sky::after {
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(#041326b3,transparent 42%),linear-gradient(90deg,#03142c9c,transparent 71%);
+}
+body.v4 .local-sky .sky-caption {top:calc(86px + env(safe-area-inset-top));z-index:1;gap:3px}
+body.v4 .local-sky .scene-site {z-index:1;bottom:46px;right:12px}
+body.v4 .local-sky .site-credit {background:#091a2dbd;min-height:31px;max-width:44vw}
+body.v4 .ls-now b {font-weight:500}
+body.v4 .ls-now em {line-height:1.2}
+body.v4 .sky-caption small {font-size:.79rem;color:white}
+body.v4 .ls-place strong {line-height:1.25}
+html body.v4 .app-main > .v4-slab,html body.v4 .v4-pay > .v4-slab,
+html body.v4 .v4-setup-card,html body.v4 .v4-sheet {
+  background:var(--panel)!important;
+  box-shadow:var(--edge)!important;border:1px solid var(--v4-line)!important;
+  border-radius:24px!important;
+}
+html body.v4 .app-main>.v4-hero::before {
+  background:radial-gradient(105% 58% at 90% -10%,color-mix(in srgb,var(--s) 24%,transparent),transparent),
+    radial-gradient(ellipse at 48% 52%,#19375680,transparent 55%),linear-gradient(152deg,#142d45eb,#061326ed 48%,#0b2034ed)!important;
+  box-shadow:var(--edge)!important;border-color:#c4e6ff38!important;
+}
+body.v4 .v4-hero .v4-orbit-tags {position:relative;inset:auto;padding:17px 18px 0}
+body.v4 .v4-hero .v4-tag {flex:none;padding:6px 11px;box-shadow:inset 0 1px 1px #fff9,0 3px 15px #0003}
+body.v4 .v4-hero .v4-phase {font-size:.85rem;line-height:1.35}
+body.v4 .v4-hero .v4-hero-copy {text-align:left;padding:13px 18px 11px;display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px}
+body.v4 .v4-hero .v4-lead {width:100%;letter-spacing:.04em;color:var(--s)}
+body.v4 .v4-hero .v4-count {margin:0;font-size:clamp(2rem,9.5vw,3rem);line-height:1.18}
+body.v4 .v4-hero .v4-ctx {margin-left:auto;font-size:.81rem}
+body.v4 .shift-next {
+  display:flex;align-items:center;gap:6px;margin:0 14px;width:calc(100% - 28px);
+  min-height:46px;padding:9px 10px;border-radius:14px;border:1px solid #cbefff24;
+  color:#e2efff;background:linear-gradient(105deg,#b7dbff0d,color-mix(in srgb,var(--s) 14%,transparent));
+  font-size:.85rem;line-height:1.35;text-align:left;
+}
+body.v4 .shift-next b {margin-left:auto;text-align:right;color:var(--s);font-size:.96rem}
+body.v4 .shift-next svg {flex:none}
+body.v4 .v4-hero .v4-orbit {height:clamp(224px,63vw,302px);margin:0 8px 12px}
+body.v4 .v4-hero .v4-orbit-hint {bottom:-8px;font-size:.77rem}
+body.v4 .v4-orbit-core {text-shadow:0 1px 4px #000,0 0 12px #000}
+body.v4 .v4-hero .v4-line {padding-top:15px}
+html body.v4 .app-main>.v4-dock {gap:6px}
+body.v4 .v4-dock button {background:var(--panel);box-shadow:var(--edge);border-radius:18px;padding:14px 1px 10px;gap:7px}
+body.v4 .v4-dock button span {width:auto;height:auto;background:none;border:0;box-shadow:none;color:#86e9d2}
+body.v4 .v4-dock button:nth-child(2) span {color:#ffd498}
+body.v4 .v4-dock button:nth-child(3) span {color:#99d3ff}
+body.v4 .v4-dock button:nth-child(4) span {color:#c7baff}
+html body.v4 .v4-dock button b {background:none!important;border:0!important;box-shadow:none!important;padding:0;font-size:.83rem}
+html body.v4 .app-main>.v4-pagehead {
+  padding:10px 5px!important;margin-bottom:0!important;background:none!important;
+  border:0!important;box-shadow:none!important;
+}
+body.v4 .v4-pagehead>div {border:0;padding:0}
+html body.v4 .v4-pagehead h1,html body.v4 .v4-pagehead p {text-shadow:0 1px 6px #021225,0 0 13px #03142a}
+body.v4 .app-main:is(.screen-more,.screen-weather,.screen-pay) {gap:16px!important}
+html body.v4 .app-main>.v4-month {background:linear-gradient(160deg,#19384fe8,#09192cf5 51%,#102639ef)!important}
+body.v4 .v4-month .cal-duty {padding-block:10px}
+body.v4 .v4-month .v4-calhead {padding-block:8px}
+body.v4 .v4-month .v4-switch button[aria-pressed=true] {background:linear-gradient(145deg,#87eddc,#7dbfdf);color:#062539!important;box-shadow:inset 0 1px 1px #fff9,0 2px 6px #020b1d99}
+body.v4 .v4-month .v4-cal-week {border:0;margin-top:4px}
+body.v4 .v4-month .v4-cell {
+  background:linear-gradient(180deg,#ffffff04,color-mix(in srgb,var(--s) 11%,transparent));
+  border-radius:11px;box-shadow:inset 0 1px 0 #fff1;
+  margin-inline:1px;min-width:0;width:auto;
+}
+body.v4 .v4-month .v4-cell .c-shift {font-size:clamp(.86rem,3.85vw,1rem);font-weight:650}
+body.v4 .v4-month .v4-cell.today {
+  background:linear-gradient(165deg,#8df6dd44,#549cb827);
+  box-shadow:inset 0 0 0 1.5px #96f5de,0 0 14px #5af0cd22;
+}
+body.v4 .v4-month .v4-cell.today .c-num {box-shadow:0 1px 7px #8fffe54d}
+body.v4 .v4-month .has-notes .c-num::after {width:5px;height:5px;box-shadow:0 0 0 1px #06192d}
+html body.v4 .v4-pay>.v4-paynet {
+  background:radial-gradient(ellipse at 94% 0%,#e9c57830,transparent 46%),linear-gradient(140deg,#183950f5,#0a192df5 70%)!important;
+}
+body.v4 .v4-paynet .v4-paynet-num {font-size:clamp(2.2rem,12vw,4rem);overflow-wrap:anywhere}
+body.v4 .v4-paymetrics>*,body.v4 .v4-tile {box-shadow:inset 0 1px 0 #ffffff1f,0 5px 12px #020b1e30}
+html body.v4 .app-main>.v4-wxnow {background:radial-gradient(circle at 85% 15%,#5284b258,transparent 35%),linear-gradient(145deg,#183a56ef,#091a30f2 70%)!important}
+html body.v4 .app-main>.v4-account {background:linear-gradient(125deg,#16403fe8,#0e283bee 57%,#0d1b30ee)!important}
+body.v4 .v4-avatar {box-shadow:0 0 0 3px #8af2cd3b,0 4px 16px #00152499}
+body.v4 .v4-nav {
+  bottom:calc(8px + env(safe-area-inset-bottom));padding:5px;
+  background:linear-gradient(175deg,#1a3349ed,#081628f5);box-shadow:inset 0 1px 0 #ffffff26,0 8px 24px #0007;
+  border-radius:26px;border-color:#caecff3d;
+}
+body.v4 .v4-nav .v4-nav-item {border-radius:21px;min-height:56px;padding:6px 0;gap:1px}
+body.v4 .v4-nav .v4-nav-item.on {background:linear-gradient(145deg,#a0f0dc,#7dc5ec);color:#062437!important;box-shadow:inset 0 1px 1px #fff9,0 3px 12px #01142999}
+body.v4 .v4-nav .v4-nav-item.on .v4-nav-ic {color:inherit;filter:none}
+body.v4 .v4-nav .v4-nav-item.on::after {display:none}
+body.v4 .v4-nav .v4-nav-tx {font-size:.81rem}
+body.v4 :is(.v4-root,.v4-nav,.v4-top) button:focus-visible {outline:3px solid #ffd986;outline-offset:-3px}
+@media(max-width:360px){
+  body.v4 .local-sky .sky-caption {left:14px;max-width:51%}
+  body.v4 .local-sky .ls-now b {font-size:2.1rem}
+  body.v4 .local-sky .ls-now em {font-size:.82rem}
+  body.v4 .shift-next b {font-size:.85rem}
+  body.v4 .v4-nav {left:6px;right:6px}
+}
+@media(prefers-reduced-motion:no-preference){
+  body.v4 .shift-next,body.v4 .v4-month .v4-cell {transition:transform .16s ease,background-color .16s}
+  body.v4 .shift-next:active,body.v4 .v4-month .v4-cell:active {transform:scale(.96);background-color:#ffffff20}
+}
+body.v4 .sky-time {display:block;margin-top:2px;color:#d1e4f6;font-size:.76rem}
+html:lang(id) body.v4 .v4-month .v4-cell .c-shift {font-size:clamp(.68rem,3.23vw,.92rem);letter-spacing:-.025em}
+html:lang(id) body.v4 .v4-orbit-hint {letter-spacing:0;font-size:.72rem;gap:5px}
+body.v4 .v4-month .v4-cell {padding-block:4px 6px;min-height:61px}
+body.v4 .v4-month .v4-cell .c-tags {font-size:.72rem}
+body.v4 .v4-month .v4-cell .c-num {line-height:1.2}
+body.v4 .v4-hero .v4-count small {font-size:.43em}
+@media(max-width:375px) {
+  body.v4 .v4-top.has-back {padding-inline:10px;gap:5px}
+  body.v4 .v4-top.has-back .v4-top-actions {gap:3px}
+  body.v4 .v4-top.has-back .v4-date strong {font-size:1.08rem}
+  body.v4 .v4-top.has-back .v4-back {padding-inline:5px 8px}
+  body.v4 .local-sky .sky-caption {top:calc(80px + env(safe-area-inset-top))}
+}

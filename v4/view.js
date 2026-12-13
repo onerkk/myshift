@@ -89,19 +89,25 @@ window.uiTodayHeroHtml=function(){
   var regMin=rule.regularMinutes!=null?rule.regularMinutes:Math.min(8,rule.shiftHours)*60,otMin=rule.overtimeMinutes!=null?rule.overtimeMinutes:Math.max(0,rule.shiftHours-8)*60,regular=regMin/60,ot=otMin/60;
   var core=rule.isWork?Math.round(progress)+'<small>%</small>':s==='休'?'OFF':'—';
   var tag=s==='休'?(zh?'輪班休假':'Libur shift'):studioShiftLabel(s);
+  var following='',next=timeline.next;
+  if(next){
+    var ny=next.y,nm=next.m,nd=next.d,nr=next.rule,ns=next.shift;
+    following='<button class="shift-next v4-s-'+sk(ns)+'" data-a="openDate" data-y="'+ny+'" data-m="'+nm+'" data-d="'+nd+'"><span>'+(zh?'下一個排定班次':'Shift berikut')+'</span><b>'+(zh?nm+'/'+nd:nd+'/'+nm)+' · '+esc(studioShiftLabel(ns))+' '+esc(studioShiftTime(nr).start)+'</b>'+uiIcon('chevron',16)+'</button>';
+  }
   return '<div class="v4-root v4-hero v4-s-'+sk(s)+'" aria-label="'+(zh?'今日班次':'Shift hari ini')+'">'
-   +'<div class="v4-orbit" id="v4OrbitSlot" data-shift="'+esc(s||'')+'" data-work="'+(rule.isWork?1:0)+'" data-start="'+(rule.startMinute||0)+'" data-reg="'+regMin+'" data-ot="'+otMin+'">'
      +'<div class="v4-orbit-tags"><span class="v4-tag"><i></i>'+tag+'</span><span class="v4-phase">'+phase+'</span></div>'
+   +'<div class="v4-hero-copy"><p class="v4-lead">'+lead+'</p><h1 class="v4-count'+(/\d/.test(value)?'':' text')+'">'+count+'</h1><p class="v4-ctx">'+(zh?m+'/'+d:d+'/'+m)+' '+(zh?'班表歸屬日':'Tanggal jadwal')+'</p></div>'
+   +following
+   +'<div class="v4-orbit" id="v4OrbitSlot" data-shift="'+esc(s||'')+'" data-work="'+(rule.isWork?1:0)+'" data-start="'+(rule.startMinute||0)+'" data-reg="'+regMin+'" data-ot="'+otMin+'">'
      +'<div class="v4-orbit-core" aria-hidden="true"><b>'+core+'</b><span>'+(rule.isWork?(zh?'排定進度':'Progres'):(zh?'今日狀態':'Hari ini'))+'</span></div>'
      +'<div class="v4-orbit-hours" aria-hidden="true"><i class="h6">06</i><i class="h12">12</i><i class="h18">18</i><i class="h0">00</i></div>'
      +'<div class="v4-orbit-readout" role="status"></div>'
      +'<p class="v4-orbit-hint"><i>‹</i>'+(zh?'拖曳太陽，預看每個小時':'Geser matahari untuk melihat tiap jam')+'<i>›</i></p>'
    +'</div>'
-   +'<div class="v4-hero-copy"><p class="v4-lead">'+lead+'</p><h1 class="v4-count'+(/\d/.test(value)?'':' text')+'">'+count+'</h1><p class="v4-ctx">'+m+'/'+d+' '+(zh?'班表歸屬日':'Tanggal jadwal')+'</p></div>'
    +(rule.isWork?'<div class="v4-line"><div class="v4-line-labels"><span>'+time.start+'</span><span>'+(zh?'班次進度':'Progres')+' '+Math.round(progress)+'%</span><span>'+time.end+'</span></div>'
      +'<div class="v4-track" style="--reg:'+(regular/rule.shiftHours*100)+'%;--p:'+progress.toFixed(1)+'%" role="progressbar" aria-label="'+(zh?'排定班次進度':'Progres jadwal')+'" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+Math.round(progress)+'"><span></span><i></i></div>'
      +'<div class="v4-segs"><span><i class="reg"></i>'+(zh?'正常班制':'Jam normal')+' '+regular+'h</span>'+(ot?'<span><i class="ot"></i>'+(zh?'排定加班':'Lembur terjadwal')+' '+ot+'h</span>':'')+'</div></div>'
-    :'<p class="v4-restnote">'+(zh?'點選日期，可查看行程與請假紀錄。':'Pilih tanggal untuk melihat agenda dan cuti.')+'</p>')
+    :'')
    +'<div class="v4-hero-legacy">'+uiDayLeaveCountHtml(day)+'</div>'
    +(own.length?'<div class="v4-own">'+own.map(function(e){return '<span>'+esc(e.label)+'</span>'}).join('')+'</div>':'')
    +'<div class="v4-hero-foot"><span>'+studioIcon('vacation',16)+nextOff+'</span><button data-a="openDate" data-y="'+y+'" data-m="'+m+'" data-d="'+d+'">'+studioIcon('event',16)+taskText+uiIcon('chevron',14)+'</button></div>'
