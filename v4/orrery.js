@@ -121,8 +121,12 @@ function readout(now){
   var active=Math.abs(scrub)>.05;el.classList.toggle('on',active);if(!active)return;
   var api=window.MyShiftV4;if(api&&api.scrubText){var txt=api.scrubText(new Date(Date.now()+scrub*36e5));if(el.textContent!==txt)el.textContent=txt}
 }
+var visible=true;
+var observer=window.IntersectionObserver?new IntersectionObserver(function(entries){
+  entries.forEach(function(e){if(e.target===slot){visible=e.isIntersecting;if(visible)kick()}});
+}):null;
 function loop(ts){
-  raf=0;if(!slot||!slot.isConnected||document.hidden)return;
+  raf=0;if(!slot||!slot.isConnected||document.hidden||!visible||document.querySelector('.ls-viewer[open]'))return;
   var moving=dragging||scrub!==scrubTarget;
   if(ts-last>=(moving?15:reduce?1000:33)){last=ts;draw(ts)}
   raf=requestAnimationFrame(loop);
@@ -130,6 +134,7 @@ function loop(ts){
 function kick(){if(!raf&&slot&&slot.isConnected&&!document.hidden)raf=requestAnimationFrame(loop)}
 function attach(){
   var s=document.getElementById('v4OrbitSlot');
+  if(s!==slot&&observer){observer.disconnect();visible=true;if(s)observer.observe(s)}
   if(!s){slot=null;return}
   if(!init()){s.classList.add('no-gl');return}
   if(canvas.parentNode!==s)s.insertBefore(canvas,s.firstChild);
@@ -140,6 +145,7 @@ canvas.addEventListener('pointermove',function(e){if(!dragging)return;var w=canv
 function release(){if(!dragging)return;dragging=false;clearTimeout(relTimer);relTimer=setTimeout(function(){scrubTarget=0;kick()},2600)}
 canvas.addEventListener('pointerup',release);canvas.addEventListener('pointercancel',release);
 document.addEventListener('visibilitychange',kick);
+document.addEventListener('myshift:panorama-end',kick);
 var app=document.getElementById('app');
 if(app&&window.MutationObserver)new MutationObserver(attach).observe(app,{childList:true,subtree:true});
 window.addEventListener('resize',kick);

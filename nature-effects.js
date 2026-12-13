@@ -184,6 +184,7 @@
       resize();addEventListener('resize',resize,{passive:true});addEventListener('scroll',()=>{scrollDirty=true},{passive:true,capture:true});
       document.addEventListener('transitionend',dirty,{passive:true});document.addEventListener('animationend',dirty,{passive:true});
       if(document.fonts)document.fonts.addEventListener('loadingdone',dirty);
+      document.addEventListener('myshift:panorama-end',resume);
       document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(thunderTimer);lightning=0}resume()});reduced.addEventListener('change',resume);
       document.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'){tilt.tx=clamp(e.clientX/w*2-1,-1,1);tilt.ty=clamp(e.clientY/h*2-1,-1,1);if(e.target.closest&&e.target.closest('.atmosphere-view'))interactionWind=3}},{passive:true});
       addEventListener('deviceorientation',e=>{if(e.gamma==null)return;tilt.tx=clamp(e.gamma/30,-1,1);tilt.ty=clamp((e.beta-45)/30,-1,1)},{passive:true});
@@ -687,7 +688,7 @@
       else{budget.high=Math.max(0,budget.high-1)}
     }
     function tick(now){
-      raf=0;if(document.hidden||reduced.matches||!['weather','animals','seasonal'].some(allowed))return;
+      raf=0;if(document.hidden||document.querySelector(".ls-viewer[open]")||reduced.matches||!['weather','animals','seasonal'].some(allowed))return;
       // Compositor cost (backdrop blur, GPU) is invisible to script timing; watch the real frame interval too.
       if(last){const gap=now-last;if(gap<250){realFrame.ema+=(gap-realFrame.ema)*.05;if(realFrame.ema>48){if(++realFrame.slow>90){realFrame.slow=0;realFrame.ema=33;const order=['subtle','balanced','rich'],idx=order.indexOf(effLevel());if(idx>0){sessionLevel=order[idx-1];resize()}}}else realFrame.slow=Math.max(0,realFrame.slow-2)}}
       const elapsed=last?Math.min((now-last)/1000,.08):0;last=now;accum+=elapsed;

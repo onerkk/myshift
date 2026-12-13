@@ -64,7 +64,7 @@ void main(){
  vec3 rd=normalize(vec3((uv.x-.5)*asp*1.05+uTilt.x*.03,(uv.y-.28)*1.25-uTilt.y*.03,1.));
  float el=uEl;                       // sun elevation, degrees
  float day=smoothstep(-8.,12.,el);   // 0 night -> 1 full day
- float dusk=exp(-pow((el-1.)/7.,2.)); // twilight band around the horizon
+ float dusk=exp(-pow(abs(el-1.)/7.,2.)); // twilight band around the horizon
  float night=1.-smoothstep(-12.,-3.,el);
  float sunDot=max(dot(rd,uSun),0.);
  float horizon=1.-clamp(rd.y,0.,1.);
@@ -95,7 +95,8 @@ void main(){
   // phase: lit side faces the sun direction
   vec3 side=normalize(cross(uMoon,vec3(0.,1.,0.)));float ph=uMoonPhase;
   float u=dot(rd-uMoon*moonDot,side)/.028,k=cos(ph*6.2832);
-  float lit=ph<.5?smoothstep(k-.18,k+.18,u):smoothstep(-k+.18,-k-.18,u);
+  float z=sqrt(max(0.,1.-2.*(1.-moonDot)/.0009));
+  float lit=smoothstep(-.06,.06,u*sin(ph*6.2832)-z*k);
   vec3 moonCol=vec3(.93,.95,.98)*(.1+.9*lit);
   sky=mix(sky,moonCol,disc*night*(1.-smoothstep(.5,.95,uCover)));
   sky+=vec3(.6,.7,.9)*pow(max(moonDot,0.),300.)*.5*night*(1.-uCover*.6);
@@ -146,6 +147,25 @@ void main(){
   col=mix(sky,ridgeFar,g);
   col=mix(col,ridgeNear,smoothstep(.0,-.004,rd.y-r2));
   col=mix(col,hor*mix(.3,1.,day),smoothstep(-.2,.0,rd.y)*.35);
+  // Reflect the local sky beneath the low hills in a wind-roughened lagoon.
+  float waterline=.16+.009*noise(vec2(x*32.,6.));
+  float depth=waterline-uv.y;
+  if(depth>-.018){
+    float speed=.18+.23*uWind;
+    vec2 plane=vec2(x*56.,uv.y*260.);
+    float ripple=noise(plane+vec2(uTime*speed,uTime*.62));
+    float wave=noise(plane*2.1-vec2(uTime*.7,uTime*speed));
+    float bend=(wave+ripple-1.)*(.04+.35*max(depth,0.));
+    float lightX=x+bend;
+    float glint=exp(-abs(lightX-uSun.x*.77)*23.)*dusk;
+    float silver=exp(-abs(lightX-uMoon.x*.77)*34.)*night*max(0.,uMoon.y)*(1.-uCover);
+    vec3 water=mix(hor*.54,zenith*.44,smoothstep(.0,.18,depth))*(.6+.61*ripple);
+    water+=vec3(1.,.59,.25)*glint*(wave+.22)+vec3(.7,.85,1.)*silver*wave;
+    float windows=pow(noise(vec2(lightX*144.,4.)),8.)*night;
+    water+=vec3(1.,.65,.34)*windows*(.25+.65*wave)*exp(-abs(depth)*16.);
+    col=mix(col,water,smoothstep(-.002,.003,depth));
+    col+=vec3(1.,.73,.44)*windows*exp(-abs(depth)*300.);
+  }
  }
  // distant rain only dims and greys the scene here; the streaks, bands and bolt are on the front plane
  if(uRain>0.)col=mix(col,mix(vec3(.08,.1,.12),vec3(.62,.67,.72),day),uRain*.22*(.3+.7*horizon));
@@ -318,7 +338,7 @@ void main(){
     const rad=Math.PI/180,el=s.elevation,az=(s.azimuth==null?180:s.azimuth)*rad;
     // The view is a narrow window facing south; azimuth is compressed so the sun stays in frame like the v341 plates.
     const ce=Math.cos(el*rad);let sx=-Math.sin(az)*ce*.32,sy=Math.sin(el*rad*.85),sz=Math.max(.3,-Math.cos(az)*ce);const sl=Math.hypot(sx,sy,sz)||1;sx/=sl;sy/=sl;sz/=sl;
-    const ph=s.moonPhase||0,ha=(s.hourAngle||0)+ph*Math.PI*2,mEl=Math.cos(ha)*.78,mx=-Math.sin(ha)*Math.sqrt(Math.max(0,1-mEl*mEl))*.35,mz=.6;
+    const ph=s.moonPhase||0,ha=(s.hourAngle||0)-ph*Math.PI*2,mEl=Math.cos(ha)*.78,mx=Math.sin(ha)*Math.sqrt(Math.max(0,1-mEl*mEl))*.35,mz=.6;
     const my=mEl*.5,ml=Math.hypot(mx,my,mz)||1;   // moon elevation compressed into the window like the sun
     const m=s.mode||'clear',stormy=['storm','typhoon','hail','heavy'].includes(m)?1:0,wet=['drizzle','rain','heavy','storm','typhoon','hail'].includes(m)?1:0;
     const tint=TINT[s.season]||TINT.spring,oct=s.level==='subtle'?3:s.level==='balanced'?4:5;

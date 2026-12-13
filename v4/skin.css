@@ -1739,3 +1739,51 @@ body.v4 .v4-hero .v4-count small {font-size:.43em}
   body.v4 .v4-top.has-back .v4-back {padding-inline:5px 8px}
   body.v4 .local-sky .sky-caption {top:calc(80px + env(safe-area-inset-top))}
 }
+
+/* Local panorama. Use the browser's modal focus and Android back handling. */
+body.v4 .local-sky {height:calc(env(safe-area-inset-top) + clamp(304px,35svh,366px));mask-image:linear-gradient(black 87%,transparent)}
+body.v4 .local-sky .ls-expand:not([hidden]) {
+  position:absolute;left:16px;bottom:42px;z-index:2;pointer-events:auto;
+  display:flex;align-items:center;gap:7px;min-height:42px;padding:0 14px;
+  border:1px solid #dbf4ff5c;border-radius:22px;background:#071b32bc;
+  color:white;box-shadow:inset 0 1px #ffffff30,0 4px 14px #04102340;
+  font-size:.85rem;font-weight:650;backdrop-filter:blur(9px);
+}
+body.v4 .local-sky .scene-site {bottom:47px}
+body.v4 .local-sky .sky-caption {max-width:49%}
+body.v4 .ls-viewer[open] {
+  display:block;position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;
+  padding:0;margin:0;border:0;border-radius:0;background:#0d2237;color:#fff;
+  overflow:hidden;overscroll-behavior:contain;touch-action:manipulation;
+}
+html:has(.ls-viewer[open]) {overflow:hidden}
+body.v4 .ls-wide,body.v4 .ls-wide .ls-canvas {position:absolute;inset:0;width:100%;height:100%;display:block}
+body.v4 .ls-viewer :is(header,footer) {position:absolute;left:0;right:0;display:flex;align-items:center;padding:18px;color:white}
+body.v4 .ls-viewer header {top:0;justify-content:space-between;padding-top:calc(env(safe-area-inset-top) + 14px);background:linear-gradient(#041225aa,transparent)}
+body.v4 .ls-viewer strong {font-size:1.15rem;text-shadow:0 1px 5px #001323}
+body.v4 .ls-viewer footer {bottom:0;flex-direction:column;gap:10px;padding:26px 10px calc(16px + env(safe-area-inset-bottom));background:linear-gradient(transparent,#020d1dde)}
+body.v4 .ls-viewer footer p {color:white;text-shadow:0 1px 6px #000;font-size:.85rem;margin:0}
+body.v4 .ls-viewer footer div {display:grid;grid-template-columns:repeat(5,1fr);max-width:460px;width:100%;padding:4px}
+body.v4 .ls-viewer :is(header button,footer div) {background:#051729a8;backdrop-filter:blur(12px);border:1px solid #d6f0ff52;border-radius:32px}
+body.v4 .ls-viewer button {min-height:44px;color:white;font-weight:600;line-height:1.1}
+body.v4 .ls-viewer header button {width:44px;font-size:1.6rem}
+body.v4 .ls-viewer footer button {font-size:.86rem;border:0;padding:0;background:transparent;border-radius:26px}
+body.v4 .ls-viewer footer button[aria-pressed=true] {background:#c1ecf8;color:#0b2539}
+body.v4 .ls-viewer button:focus-visible {outline:2px solid #ffdb8d;outline-offset:-3px}
+@media(max-height:500px){
+  body.v4 .ls-viewer footer {padding:4px;gap:3px}
+  body.v4 .ls-viewer header {padding:6px 16px}
+}
+@media(max-width:360px){
+  body.v4 .local-sky .sky-caption small {font-size:.74rem}
+}
+body.v4 .ls-wide {touch-action:none;cursor:grab}
+body.v4 .ls-wide:active {cursor:grabbing}
+body.v4 .ls-fallback img {position:absolute;bottom:12%;right:0;max-width:62%;max-height:56%;object-fit:contain;mask-image:linear-gradient(black 88%,transparent)}
+body.v4 .scene-night .ls-fallback img {filter:brightness(.66) saturate(.86)}
+@media(max-width:345px) {
+  body.v4 .shift-next {display:grid;grid-template-columns:1fr auto;gap:3px 7px;padding:7px 12px}
+  body.v4 .shift-next b {grid-area:2/1;margin:0;text-align:left;font-size:.96rem}
+  body.v4 .shift-next svg {grid-area:1/2/3/3}
+  body.v4 .local-sky .ls-now {gap:3px}
+}
