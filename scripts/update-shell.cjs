@@ -8,6 +8,7 @@ const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const paths=['index.html',
   ...[...html.matchAll(/<link rel="stylesheet" href="\.\/([^"]+)"/g)].map(m=>m[1]),
   ...[...html.matchAll(/<script defer src="\.\/([^"]+)"/g)].map(m=>m[1]),
+  ...['day','night','overcast','storm','winter'].map(key=>'images/atmosphere/lagoon-'+key+'.webp'),
   'images/atmosphere/land.png','images/atmosphere/yanshui.webp','images/atmosphere/changhua.webp',
   ...[1,2,3].map(n=>'images/fx/cloud/cloud-0'+n+'.png'),'manifest.json','icons/icon-192x192.png','icons/icon-512x512.png','icons/icon-apple.png'];
 const entries=paths.map(asset=>({path:asset,sha256:crypto.createHash('sha256').update(fs.readFileSync(path.join(root,asset.split('?')[0]))).digest('hex')}));

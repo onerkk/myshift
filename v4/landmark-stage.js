@@ -78,7 +78,10 @@ void main(){
   float glow=exp(-abs(v.y-.26)*7.)*(1.-oc);
   sky+=night*glow*vec3(.20,.09,.028);
   // Sun and approximate lunar disc sit BEHIND the cloud volume.
-  float disc=1.-smoothstep(.024,.029,sd);
+  float disc=1.-smoothstep(.026,.031,sd);
+  float aureole=exp(-sd*23.)*.55+exp(-sd*7.)*.24;
+  sky+=sunVis*vec3(1.,.78,.4)*aureole;
+  sky+=vec3(1.,.72,.38)*exp(-abs(sd2.y)*180.-abs(sd2.x)*8.)*.20*sunVis;
   sky+=sunVis*vec3(1.,.87,.64)*(disc*1.9+.47*exp(-sd*17.));
   vec2 md=(v-uMoon.xy)*vec2(asp,1.);
   float mr=length(md),phase=uMoon.z*6.283185;
@@ -166,7 +169,9 @@ void main(){
   vec2 tp=(v-uRect.xy-tilt*.55)/uRect.zw;
   tp.x+=sin(tp.y*70.+T*9.)*.0018*uHeat*(1.-tp.y);
   vec4 tx=tex(tp);
-  float soft=smoothstep(0.,.09,tp.x)*(1.-smoothstep(.95,1.,tp.x))*smoothstep(-.02,.035,tp.y);
+  float left=smoothstep(0.,.17,tp.x);
+  float footing=smoothstep(-.015,.105,tp.y+.022*(gravel-.5));
+  float soft=left*(1.-smoothstep(.94,1.,tp.x))*footing;
   tx*=soft;
   vec3 lc=mix(vec3(.43,.5,.65),vec3(1.02,1.,.97),day);
   lc=mix(lc,vec3(1.12,.82,.62),gold*.75);
@@ -183,7 +188,7 @@ void main(){
   bc+=tx.rgb*vec3(1.,.58,.18)*beam*night*1.6;
   float above=tex(tp+vec2(0.,.016)).a;
   float edge=clamp(tx.a-above,0.,1.);
-  bc+=(hor*.55+vec3(.8,.85,1.)*uFlash)*edge*(.5+day*.3);
+  bc+=(hor*.17+vec3(.8,.85,1.)*uFlash)*edge*(.5+day*.3);
   bc+=vec3(.55,.6,.78)*uFlash*.22*tx.rgb;
   bc=mix(bc,farC*.9+hor*.1,clamp(.05+uFog*.5+uRain*.18,0.,.8));
   /* 接地陰影 */
@@ -328,7 +333,7 @@ void main(){
   /* 去天空：從上緣向下做洪水填充，顏色接近上緣、且與鄰點連續的像素視為天空。
      找不到天空或吃掉太多時，改用柔邊遮罩（照片當窗景）。 */
   function cutout(img, alphaReady) {
-    const scale = Math.min(1, 720 / Math.max(img.naturalWidth, img.naturalHeight));
+    const scale = Math.min(1, 1024 / Math.max(img.naturalWidth, img.naturalHeight));
     const w = Math.max(2, Math.round(img.naturalWidth * scale)), h = Math.max(2, Math.round(img.naturalHeight * scale));
     const c = document.createElement('canvas'); c.width = w; c.height = h;
     const x = c.getContext('2d', { willReadFrequently:true }); x.drawImage(img, 0, 0, w, h);
@@ -470,15 +475,20 @@ void main(){
       return [1-w, .12, w, Math.min(.98, h)];
     }
     let h = .55, w = h*A/S;
-    const limit=st.host.dataset.demo ? .94 : .62;
+    const limit=st.host.dataset.demo ? .94 : .65;
     if (w > limit) { w = limit; h = w*S/A; }
-    return [1 - w + .015, .125, w, h];
+    return [1 - w + .045, .125, w, h];
   }
 
   // Integrate wind velocity. Changing the hourly wind must not teleport clouds.
   const drift={x:0,y:0,time:0};
   function sampleSky(el,t,reduce){
     const target=params(el);
+    // Frame low light in the gap between the text and the architecture.
+    if(!el.dataset.demo && el.dataset.img){
+      target.sunX=.36+Math.sin(target.angle)*.055;
+      target.sunY=.39+Math.max(0,target.elev)/90*.37;
+    }
     if(el.dataset.demo==='gold'){target.sunX=.16;target.sunY=.43}
     const dt=Math.min(.12,Math.max(0,(t-drift.time)/1000));
     drift.time=t;
@@ -527,7 +537,7 @@ void main(){
 
     const phase=el.dataset.demo==='night' ? .43 : (window.NatureEffects?.moonPhase(Date.now())??.5);
     const angle=p.angle-phase*2*Math.PI;
-    gl.uniform3f(u.uMoon,.5+.33*Math.sin(angle),.24+.48*Math.cos(angle),phase);
+    gl.uniform3f(u.uMoon,el.dataset.demo ? .5+.33*Math.sin(angle):.39+.06*Math.sin(angle),.24+.48*Math.cos(angle),phase);
     gl.uniform1f(u.uSteps,low?5:10);
     gl.uniform2f(u.R, W, H); gl.uniform1f(u.T, time);
     gl.uniform1f(u.uElev, p.elev); gl.uniform1f(u.uCover, p.cover); gl.uniform1f(u.uRain, p.rain); gl.uniform1f(u.uFog, p.fog);
@@ -618,10 +628,17 @@ void main(){
   document.addEventListener('click',event=>{
     const trigger=event.target.closest?.('.ls-expand');
     if(trigger)openPanorama(trigger.closest('landmark-stage'));
+    if(event.target.closest?.('.open-landscape'))openPanorama(document.querySelector('landmark-stage.local-sky'));
   });
 
   if(window.ResizeObserver)st.resizer=new ResizeObserver(schedule);
   else addEventListener('resize',schedule);
+  if(window.ResizeObserver)st.captionObserver=new ResizeObserver(entries=>{
+    for(const {target} of entries){
+      const host=target.closest('landmark-stage');
+      if(host && host.isConnected)host.style.setProperty('--caption-size',target.offsetHeight+'px');
+    }
+  });
   let io = null;
   function attach(el) {
     if(panorama && !panorama.contains(el)){
@@ -636,6 +653,7 @@ void main(){
     st.visible=true;
     st.host = el;
     if (!initGL()) {
+      document.documentElement.classList.remove('has-landscape');
       el.classList.add('ls-nogl');
       const fallback=el.querySelector('.ls-fallback');
       if(fallback && el.dataset.img && el.dataset.cut==='alpha'){
@@ -645,7 +663,13 @@ void main(){
       return;
     }
     el.prepend(st.canvas);
+    const caption=el.querySelector('.sky-caption');
+    if(caption && st.captionObserver){
+      st.captionObserver.disconnect();
+      st.captionObserver.observe(caption);
+    }
     const trigger=el.querySelector('.ls-expand');if(trigger)trigger.hidden=!window.HTMLDialogElement?.prototype.showModal;
+    document.documentElement.classList.toggle('has-landscape',!!window.HTMLDialogElement?.prototype.showModal);
     if (el.dataset.img) { const e = loadImage(el.dataset.img, el.dataset.cut === 'alpha'); if (e.ready) el.classList.add('ls-ready'); if (e.failed) el.classList.add('ls-noimg'); }
     if (!io) io = new IntersectionObserver(es => { for (const e of es) if (e.target === st.host) { st.visible = e.isIntersecting; schedule(); } });
     io.disconnect(); io.observe(el);

@@ -1920,3 +1920,57 @@ html body.v4 .app-main>.v4-hero .shift-next {background:linear-gradient(100deg,#
   body.v4 .v4-nav-item.on .v4-nav-ic {transition:transform .2s}
   body.v4 .v4-nav-item.on:active .v4-nav-ic {transform:translateY(-2px)}
 }
+
+/* Caption and action share flow, including at Android's larger text sizes. */
+html body.v4 .app-shell .local-sky {
+  --cap-top:calc(env(safe-area-inset-top) + 84px);
+  min-height:calc(var(--cap-top) + var(--caption-size,142px) + 32px);
+}
+html body.v4 .app-shell .local-sky .sky-caption {top:var(--cap-top);left:16px;max-width:53%;gap:3px}
+body.v4 .local-sky .sky-bottom {display:flex;align-items:center;gap:9px;margin-top:5px}
+html body.v4 .app-shell .local-sky .ls-expand:not([hidden]) {position:static;flex:none;padding-inline:11px;min-height:40px}
+body.v4 .sky-bottom .sky-time {margin:0;line-height:1.35;font-size:.75rem;max-width:6.5em;color:#fff;text-shadow:0 1px 4px #000}
+body.v4 .sky-caption .ls-now b {font-size:clamp(2.25rem,10vw,3rem)}
+body.v4 .sky-caption .ls-now {align-items:center}
+body.v4 .sky-caption .ls-place strong {overflow-wrap:anywhere}
+body.v4 .sky-caption .ls-now em {overflow-wrap:anywhere;font-size:.87rem}
+body.v4 .sky-caption small {font-weight:550;line-height:1.4}
+html body.v4 .app-shell .local-sky .scene-site {bottom:37px;right:10px}
+body.v4 .local-sky .site-credit {max-width:39vw}
+body.v4 .shift-tools {margin-top:7px}
+html body.v4 .app-main>.atmosphere-view .scene-canvas {display:block!important;z-index:0!important;filter:none!important;opacity:1!important}
+html body.v4 .app-main>.atmosphere-view :is(.scene-caption,.scene-heading) {z-index:2!important;position:relative!important}
+html body.v4 .app-main>.atmosphere-view .scene-caption {background:linear-gradient(transparent,#031320cf)!important}
+html:not(.has-landscape) .open-landscape {display:none!important}
+body.v4 .app-main {scroll-padding-bottom:110px}
+body.v4 .app-main :is(button,a,input) {scroll-margin-bottom:110px}
+@media(max-height:830px) and (max-width:600px) {
+  html body.v4 .app-shell[data-screen=today] .local-sky {height:calc(251px + env(safe-area-inset-top))}
+  body.v4 .v4-hero .v4-hero-copy {padding-block:6px}
+  body.v4 .v4-hero .v4-count {font-size:clamp(1.8rem,8.2vw,2.15rem)}
+  body.v4 .v4-hero .v4-orbit {height:clamp(162px,calc(100svh - 601px),215px)}
+  body.v4 .v4-hero .v4-orbit-core b {font-size:1.25rem}
+  body.v4 .v4-hero .v4-orbit-core span {letter-spacing:0}
+  body.v4 .v4-hero .v4-orbit-tags {padding-top:11px}
+  body.v4 .v4-hero .v4-lead {font-size:.82rem}
+  body.v4 .v4-hero.v4-s-off .v4-lead {display:none}
+  body.v4 .v4-hero .v4-hero-copy {align-items:center}
+  body.v4 .v4-hero .v4-orbit {margin-inline:0}
+  body.v4 .v4-hero .v4-ctx {font-size:.76rem}
+}
+@media(max-height:760px) and (max-width:600px) {
+  body.v4 .v4-hero .v4-orbit-tags {padding-top:9px}
+  body.v4 .v4-hero .v4-hero-copy {padding-block:4px}
+  body.v4 .v4-hero .v4-orbit {height:162px}
+  body.v4 .v4-hero .v4-orbit-hours {opacity:.92}
+}
+html body.v4 .app-main>.atmosphere-view::before {display:none!important}
+html body.v4 .app-main>.atmosphere-view .scene-caption {background:linear-gradient(transparent,#02132594 50%,#021325d9)!important}
+html body.v4 .app-main>.atmosphere-view :is(.scene-heading,.scene-caption) button {min-height:44px}
+body.v4 .app-shell .sky-bottom .sky-time {max-width:4.5em;text-shadow:0 1px 5px black,0 1px 8px black}
+body.v4 .local-sky .sky-caption::before {background:radial-gradient(closest-side,#04101dac,#04101d60 60%,transparent)}
+@media(max-width:355px){
+  body.v4 .local-sky .sky-bottom {gap:5px}
+  html body.v4 .app-shell .local-sky .ls-expand:not([hidden]) {padding-inline:8px}
+  body.v4 .sky-bottom .sky-time {font-size:.72rem}
+}

@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
   integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 <link rel="stylesheet" href="./radar-ui.css?v=352-nowcast">
-<link rel="stylesheet" href="./v4/radar.css?v=404">
+<link rel="stylesheet" href="./v4/radar.css?v=436">
 </head>
 <body>
 <div id="map"></div>
@@ -29,7 +29,26 @@
   </section>
 </div>
 <button class="fab-max" id="mapMax" type="button" aria-pressed="true" aria-label="切換大地圖／完整控制" title="切換大地圖／完整控制"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
-<script>(function(){var k="_radarMapMax",on=true;try{on=localStorage.getItem(k)!=="0"}catch(e){}function apply(){document.body.classList.toggle("map-max",on);var b=document.getElementById("mapMax");if(b)b.setAttribute("aria-pressed",on);setTimeout(function(){window.dispatchEvent(new Event("resize"))},60)}document.getElementById("mapMax").addEventListener("click",function(){on=!on;try{localStorage.setItem(k,on?"1":"0")}catch(e){}apply()});apply()})();</script>
+<script>
+(function(){
+  const key='_radarMapMax436',button=document.getElementById('mapMax');
+  let compact=true;
+  try{compact=localStorage.getItem(key)!=='0'}catch{}
+  function apply(){
+    document.body.classList.toggle('map-max',compact);
+    button.setAttribute('aria-pressed',String(compact));
+    button.textContent=compact?'詳情':'大地圖';
+    button.setAttribute('aria-label',compact?'展開衛星與降雨詳情':'收合詳情並放大地圖');
+    requestAnimationFrame(()=>window.dispatchEvent(new Event('resize')));
+  }
+  button.addEventListener('click',()=>{
+    compact=!compact;
+    try{localStorage.setItem(key,compact?'1':'0')}catch{}
+    apply();
+  });
+  apply();
+})();
+</script>
 <button class="fab" id="recenter" aria-label="回到我的位置" title="回到我的位置"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></svg></button>
 
 <div class="ctrl">
@@ -587,6 +606,9 @@ function returnToSchedule(){
     document.querySelector(".topcard").classList.toggle("is-expanded",cardOpen);
     $("cloudSummary").setAttribute("aria-expanded",String(cardOpen));
     $("cardToggle").setAttribute("aria-expanded",String(cardOpen));
+    const panel=document.querySelector(".topcard");
+    if(cardOpen)panel.scrollTop=Math.max(0,$("cardBody").offsetTop-58);
+    else panel.scrollTop=0;
   }
   // 把「你的位置」往畫面下方移，避開上方資訊卡，讓雲圖露出來
   function offsetMapForCard(zoom){
@@ -638,8 +660,20 @@ function returnToSchedule(){
   $("cloudReload").onclick=function(){loadSatelliteCloud(true)};
   $("cardToggle").onclick=toggleCard;
   $("cloudSummary").onclick=toggleCard;
-  function syncControls(){document.documentElement.style.setProperty("--ctrl-height",Math.ceil(document.querySelector(".ctrl").getBoundingClientRect().height)+"px")}
-  if(window.ResizeObserver)new ResizeObserver(syncControls).observe(document.querySelector(".ctrl"));
+  let lastCenter;
+  function syncControls(){
+    const ctrl=document.querySelector('.ctrl').getBoundingClientRect();
+    document.documentElement.style.setProperty('--ctrl-height',Math.ceil(ctrl.height)+'px');
+    const middle=(ctrl.top+document.querySelector('.top').getBoundingClientRect().bottom)/2;
+    if(map && me && lastCenter!=null && Math.abs(middle-lastCenter)>1){
+      map.panBy([0,Math.round(lastCenter-middle)],{animate:false});
+    }
+    lastCenter=middle;
+  }
+  if(window.ResizeObserver){
+    const bounds=new ResizeObserver(syncControls);
+    for(const panel of document.querySelectorAll('.ctrl,.top'))bounds.observe(panel);
+  }
   syncControls();
   window.addEventListener("resize",function(){syncControls();if(map)map.invalidateSize()});
   // Stop background playback and resume only when requested by the user.
