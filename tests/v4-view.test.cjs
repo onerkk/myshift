@@ -10,7 +10,7 @@ const vm=require('node:vm');
 const path=require('node:path');
 const {env,source,fixed}=require('./helpers/ui-env.cjs');
 
-const V4=['view','calendar','sheet','pay','more','setup','dialog','wxsheets','weather']; // orrery.js is WebGL only
+const V4=['view','calendar','sheet','pay','more','setup','dialog','wxsheets','finder','weather']; // orrery.js is WebGL only
 const v4Source=name=>fs.readFileSync(path.join(__dirname,'../v4',name+'.js'),'utf8');
 const dispatcher=source.slice(source.indexOf('function handle('),source.indexOf('let wxData=null',source.indexOf('function handle(')));
 const ACTIONS=new Set([...dispatcher.matchAll(/case\s*["']([A-Za-z]+)["']\s*:/g)].map(m=>m[1]));
@@ -21,7 +21,7 @@ function v4env(lang='zh',setup=()=>{}){
   Object.assign(c,{
     getSalaryPeriodRange:()=>({start:"2026-08-26",end:"2026-09-25"}),
     window:c,addEventListener(){},requestAnimationFrame(){},matchMedia:()=>({matches:false}),
-    document:{addEventListener:(type,fn)=>listeners.push({type,fn}),getElementById:()=>null,querySelector:()=>null,querySelectorAll:()=>[],body:{classList:{contains:()=>true},appendChild(){}},activeElement:null,createElement:()=>({addEventListener(){},querySelector:()=>null,remove(){}})},
+    document:{documentElement:{hasAttribute:()=>false,toggleAttribute(){}},addEventListener:(type,fn)=>listeners.push({type,fn}),getElementById:()=>null,querySelector:()=>null,querySelectorAll:()=>[],body:{classList:{contains:()=>true},appendChild(){}},activeElement:null,createElement:()=>({addEventListener(){},querySelector:()=>null,remove(){}})},
     MyShiftNavigation:{pageBar:()=>'',beforeChange(){},back(){}},MyShiftAppearance:{get:()=>'auto',cycle(){},set(){}},
     experienceShiftTimeline:c.experienceShiftTimeline,
     R:{'4on2off':{c:['早','早','早','早','休','休'],h:12},'2on2off':{c:['晚','晚','休','休'],h:12}},

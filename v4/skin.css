@@ -1787,3 +1787,136 @@ body.v4 .scene-night .ls-fallback img {filter:brightness(.66) saturate(.86)}
   body.v4 .shift-next svg {grid-area:1/2/3/3}
   body.v4 .local-sky .ls-now {gap:3px}
 }
+
+/* Schedule controls and local finder */
+body.v4 .shift-tools {
+  position:relative;display:flex;align-items:center;justify-content:space-between;
+  margin:10px 15px 8px;padding:3px 5px;border-radius:19px;
+  background:linear-gradient(108deg,#142d43db,#0b1d32e0);
+  border:1px solid #c8eaff35;box-shadow:var(--edge);
+}
+body.v4 .shift-tools button,body.v4 .shift-finder button {
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  border:0;background:none;min-height:44px;color:#e7f3ff;font-weight:650;
+  font-size:.94rem;padding:4px 10px;cursor:pointer;
+}
+body.v4 .shift-tools [data-find] svg {color:#92f4d8}
+body.v4 .shift-tools [data-density] {font-size:.85rem;color:#d1e1ee}
+body.v4 [data-density] i {width:32px;padding:3px;background:#ffffff27;border-radius:20px}
+body.v4 [data-density] i::before {content:'';display:block;border-radius:50%;width:14px;height:14px;background:white;box-shadow:0 1px 3px #011322}
+body.v4 [data-density][aria-pressed=true] i {background:#6fe6c5}
+body.v4 [data-density][aria-pressed=true] i::before {transform:translateX(12px);background:#08263a}
+html[data-compact] body.v4 .local-sky,
+html[data-compact] body.v4 .v4-hero .v4-orbit,
+html[data-compact] body.v4 .v4-hero .v4-lead {display:none}
+html[data-compact] body.v4 .shift-tools {margin-block:0 8px}
+html[data-compact] body.v4 .app-main {gap:12px!important;padding-top:0!important}
+html[data-compact] body.v4 .v4-hero .v4-count {font-size:1.9rem}
+html[data-compact] body.v4 .v4-hero .v4-orbit-tags {padding-top:12px}
+html[data-compact] body.v4 .v4-hero .v4-hero-copy {padding-block:7px 10px}
+html[data-compact] body.v4 .v4-month .cal-duty {padding-block:5px}
+html[data-compact] body.v4 .v4-month .v4-calhead {padding-block:4px}
+html[data-compact] body.v4 .v4-month .v4-cell {min-height:54px;padding-block:2px 4px}
+html[data-compact] body.v4 .v4-month .c-num {height:1.25em}
+html[data-compact] body.v4 .v4-month .v4-cal-week {margin-top:2px}
+html:has(.shift-finder[open]) {overflow:hidden}
+body.v4 dialog.shift-finder[open] {
+  position:fixed;inset:auto 0 0;margin:0 auto;display:flex;flex-direction:column;
+  background:radial-gradient(ellipse at top left,#1b4157,transparent 48%),#091929;
+  border:1px solid #c7ebff42;color:#f7fbff;border-radius:28px 28px 0 0;
+  box-shadow:0 -22px 80px #01111d88,inset 0 1px #ffffff20;
+  width:min(100%,580px);max-width:100%;height:89vh;height:89dvh;max-height:calc(100dvh - env(safe-area-inset-top) - 10px);
+  padding:17px 15px calc(10px + env(safe-area-inset-bottom));overflow:hidden;
+}
+body.v4 dialog.shift-finder::backdrop {background:#000d1caa;backdrop-filter:blur(8px)}
+body.v4 .shift-finder header,body.v4 .find-status {display:flex;align-items:center;justify-content:space-between;gap:8px}
+body.v4 .shift-finder h2 {margin:2px 0 0;color:white;font-size:1.55rem;line-height:1.3}
+body.v4 .shift-finder header small {font-size:.83rem;color:#8cf2d0;letter-spacing:.05em}
+body.v4 .shift-finder [data-close] {font-size:1.65rem;background:#ffffff10;width:44px;border-radius:50%}
+body.v4 .find-fields {display:grid;grid-template-columns:minmax(0,1fr) minmax(130px,42%);gap:7px;margin:15px 0 10px}
+body.v4 .find-fields input {
+  width:100%;min-width:0;height:46px;padding:0 9px;color:white;background:#030f20a8;
+  border:1px solid #b9dfff45;border-radius:13px;font:inherit;font-size:1rem;color-scheme:dark;
+}
+body.v4 .find-fields [type=date] {font-size:.88rem;padding:0 5px}
+body.v4 .find-fields input::placeholder {color:#aac3d5;font-size:.85rem}
+body.v4 .find-modes {display:flex;gap:5px;flex-wrap:wrap}
+body.v4 .find-modes button {flex:1 0 auto;background:#d2eaff0e;border-radius:12px;font-size:.87rem;padding:4px 6px}
+body.v4 .find-modes [aria-pressed=true] {background:linear-gradient(140deg,#96efd8,#88cdf5);color:#06293c;box-shadow:inset 0 1px #fff8}
+body.v4 .find-status {font-size:.87rem;color:#c1d9ec}
+body.v4 .find-status button {color:#90e8d8;font-size:.89rem}
+body.v4 .find-list {overflow:auto;min-height:0;overscroll-behavior:contain;scroll-padding:6px}
+body.v4 .find-list p {margin:6px 3px 14px;color:#c9daec;font-size:.88rem}
+body.v4 .find-list .find-row {
+  display:grid;width:100%;grid-template-columns:55px minmax(0,1fr) 16px;
+  text-align:left;gap:11px;margin-bottom:6px;min-height:69px;font-size:.93rem;
+  background:linear-gradient(96deg,color-mix(in srgb,var(--s) 11%,transparent),#c2deff08);
+  border-radius:15px;box-shadow:inset 0 1px 0 #ffffff12;font-weight:500;
+}
+body.v4 .find-row span:first-child {text-align:center}
+body.v4 .find-row span:nth-child(2) {border-inline-start:2px solid var(--s);padding:4px 0 4px 11px;overflow-wrap:anywhere}
+body.v4 .find-row span:nth-child(2) b {color:var(--s);margin-right:4px}
+body.v4 .find-row small {display:block;font-size:.84rem;line-height:1.5;color:#c5d8e8}
+body.v4 :is(.shift-finder,.shift-tools) :focus-visible {outline:2px solid #ffe394;outline-offset:-2px}
+body.v4 .v4-hero .v4-orbit-readout {width:max-content;white-space:normal;text-align:center;line-height:1.45;border-radius:14px}
+@media(prefers-reduced-motion:no-preference) {
+  body.v4 [data-density] i::before {transition:transform .22s}
+  body.v4 dialog.shift-finder[open] {animation:sheet-in .29s cubic-bezier(.16,.8,.22,1)}
+  body.v4 :is(.shift-tools,.shift-finder,.v4-dock,.v4-nav) button {transition:transform .16s,filter .16s}
+  body.v4 :is(.shift-tools,.shift-finder,.v4-dock,.v4-nav) button:active {transform:scale(.965);filter:brightness(1.28)}
+  @keyframes sheet-in {from{opacity:0;transform:translateY(36px)}}
+}
+@media(max-height:520px) {
+  body.v4 dialog.shift-finder[open] {height:100dvh;padding-top:4px}
+  body.v4 .shift-finder header small {display:none}
+  body.v4 .find-fields {margin:3px 0}
+}
+html body.v4 dialog.shift-finder .find-fields input:is([type=date],[type=search]) {
+  background:#061728!important;color:#eef7ff!important;-webkit-text-fill-color:#eef7ff!important;
+  border:1px solid #b9dfff48!important;box-shadow:inset 0 2px 7px #01121f99!important;color-scheme:dark;
+}
+html body.v4 dialog.shift-finder .find-fields input::placeholder {-webkit-text-fill-color:#b8c9de!important;opacity:1}
+body.v4 .v4-hero .v4-orbit {margin-bottom:46px}
+body.v4 .orbit-clock {
+  display:grid;grid-template-columns:54px 1fr 54px;align-items:center;
+  position:absolute;bottom:-42px;left:8px;right:8px;gap:4px;
+  background:#02132866;border-radius:18px;border:1px solid #b9dfff1c;
+}
+body.v4 .orbit-clock button {
+  background:none;border:0;border-radius:15px;color:var(--s);font-weight:700;
+  font-size:.9rem;min-height:44px;padding:0;line-height:1.25;
+}
+body.v4 .orbit-clock [data-step="0"] {font-size:.8rem;color:#d5e5f6}
+body.v4 .orbit-clock button:active {background:#ffffff24}
+body.v4 .v4-hero .v4-orbit-readout {bottom:0;z-index:4;background:#031328f2;border-color:#ffffff47;font-size:.86rem}
+body.v4 .shift-tools + .app-main {padding-top:0!important}
+body.v4 .v4-hero .v4-phase {text-align:right}
+html body.v4 .app-main>.v4-hero .shift-next {background:linear-gradient(100deg,#0213276b,#0d253e8c);color:white}
+@media(prefers-reduced-motion:no-preference){
+  body.v4 .v4-hero .v4-track span {transition:width .6s ease-out}
+  body.v4 .v4-hero .v4-track span::after {animation:shift-pulse 3.5s ease-in-out infinite}
+  @keyframes shift-pulse {50% {box-shadow:0 0 0 5px #c9fff22e,0 0 14px var(--s)}}
+}
+/* Keep time controls inside the initial phone viewport at standard text size. */
+@media(max-width:600px){
+  body.v4 .app-shell[data-screen=today] .local-sky {height:calc(env(safe-area-inset-top) + clamp(265px,30svh,320px))}
+  body.v4 .app-shell[data-screen=today] .ls-expand {bottom:36px}
+  body.v4 .app-shell[data-screen=today] .scene-site {bottom:41px}
+  body.v4 .v4-hero .v4-orbit {height:clamp(198px,calc(65svh - 355px),280px)}
+  body.v4 .v4-hero .v4-orbit-tags {padding-top:13px}
+  body.v4 .v4-hero .v4-hero-copy {padding-block:8px}
+  body.v4 .v4-hero .v4-orbit-hours .h12 {top:21%}
+  body.v4 .v4-hero .v4-orbit-hours .h0 {top:85%}
+  body.v4 .v4-day-t {font-size:.71rem}
+  body.v4 .v4-day-w {font-size:.78rem}
+  body.v4 .v4-day-s {font-size:.8rem}
+  html:lang(id) body.v4 .v4-day-s {padding-inline:2px;font-size:clamp(.6rem,2.75vw,.8rem)}
+}
+@media(max-width:360px){
+  body.v4 .app-shell[data-screen=today] .local-sky {height:calc(env(safe-area-inset-top) + 282px)}
+  body.v4 .v4-week-row {gap:2px;padding-inline:3px}
+}
+@media(prefers-reduced-motion:no-preference){
+  body.v4 .v4-nav-item.on .v4-nav-ic {transition:transform .2s}
+  body.v4 .v4-nav-item.on:active .v4-nav-ic {transform:translateY(-2px)}
+}
