@@ -102,7 +102,7 @@ window.uiTodayHeroHtml=function(){
      +'<div class="v4-orbit-core" aria-hidden="true"><b>'+core+'</b><span>'+(rule.isWork?(zh?'排定進度':'Progres'):(zh?'今日狀態':'Hari ini'))+'</span></div>'
      +'<div class="v4-orbit-hours" aria-hidden="true"><i class="h6">06</i><i class="h12">12</i><i class="h18">18</i><i class="h0">00</i></div>'
      +'<div class="v4-orbit-readout" role="status"></div>'
-     +'<p class="v4-orbit-hint"><i>‹</i>'+(zh?'拖曳太陽，預看每個小時':'Geser matahari untuk melihat tiap jam')+'<i>›</i></p>'
+     +'<div class="orbit-clock"><button type="button" data-step="-1" aria-label="'+(zh?'往前一小時':'Mundur satu jam')+'">−1 h</button><button type="button" data-step="0">'+(zh?'拖曳預看 · 點此回現在':'Geser · kembali ke kini')+'</button><button type="button" data-step="1" aria-label="'+(zh?'往後一小時':'Maju satu jam')+'">+1 h</button></div>'
    +'</div>'
    +(rule.isWork?'<div class="v4-line"><div class="v4-line-labels"><span>'+time.start+'</span><span>'+(zh?'班次進度':'Progres')+' '+Math.round(progress)+'%</span><span>'+time.end+'</span></div>'
      +'<div class="v4-track" style="--reg:'+(regular/rule.shiftHours*100)+'%;--p:'+progress.toFixed(1)+'%" role="progressbar" aria-label="'+(zh?'排定班次進度':'Progres jadwal')+'" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+Math.round(progress)+'"><span></span><i></i></div>'
@@ -177,15 +177,15 @@ window.notifyCtaHtml=function(){
 
 /* 拖曳天球儀時的讀數：該時刻 + 是否在班 + 逐時預報（有資料才顯示） */
 window.MyShiftV4={scrubText:function(dt){
-  var zh=lang==='zh',out=[(dt.getMonth()+1)+'/'+dt.getDate()+' '+two(dt.getHours())+':'+two(dt.getMinutes())];
+  var zh=lang==='zh',out=[(zh?(dt.getMonth()+1)+'/'+dt.getDate():dt.getDate()+'/'+(dt.getMonth()+1))+' '+two(dt.getHours())+':'+two(dt.getMinutes())];
   try{
     var on=false;for(var k=-1;k<=0;k++){var b=new Date(dt.getFullYear(),dt.getMonth(),dt.getDate()+k),r=getShiftWorkRule(b.getFullYear(),b.getMonth()+1,b.getDate());
       if(r.isWork){var st=b.getTime()+r.startMinute*6e4;if(dt>=st&&dt<st+r.shiftHours*36e5)on=true}}
     out.push(on?(zh?'上班中':'Bekerja'):(zh?'非上班時段':'Di luar shift'));
-    if(typeof wxData!=='undefined'&&wxData&&wxData.hTime&&typeof _wxHourIndex==='function'){
-      var best=-1,bd=1e15;for(var i=0;i<wxData.hTime.length;i++){var df=Math.abs(new Date(wxData.hTime[i])-dt);if(df<bd){bd=df;best=i}}
-      if(best>=0&&bd<=36e5){if(wxData.hTemp&&wxData.hTemp[best]!=null)out.push(Math.round(wxData.hTemp[best])+'°');
-        if(wxData.hPrec&&wxData.hPrec[best]!=null)out.push((zh?'降雨機率 ':'Hujan ')+Math.round(wxData.hPrec[best])+'%')}
+    if(typeof wxData!=='undefined'&&wxData&&!_wxStale()){
+      var point=experienceWeatherAt(dt,wxData);
+      if(point&&point.temp!==null)out.push(Math.round(point.temp)+'°');
+      if(point&&point.pop!==null)out.push((zh?'降雨機率 ':'Hujan ')+Math.round(point.pop)+'%');
     }
   }catch(e){}
   return out.join(' · ');

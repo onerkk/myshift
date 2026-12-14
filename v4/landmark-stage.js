@@ -11,7 +11,7 @@
   const FS = `precision highp float;
 varying vec2 screenUV;
 uniform vec2 R;uniform float T,uElev,uCover,uRain,uFog,uFlash,uSnow,uHeat,uWet,uHas,uSeed,uDust;
-uniform vec2 uSun,uWind,uTilt;uniform vec4 uRect,uCrop;uniform sampler2D uTex,uNoise;
+uniform vec2 uSun,uWind,uTilt,uDrift;uniform vec4 uRect,uCrop;uniform sampler2D uTex,uNoise;
 uniform vec3 uMoon;
 uniform float uSteps;
 // Wrap 3D lattice slices into RG pairs. Hardware filtering interpolates XY.
@@ -89,7 +89,7 @@ void main(){
   sky=mix(sky,vec3(.085,.13,.21)+lunar*vec3(.94,.91,.84)*(.75+.35*fbm3(md*120.)),moonVis*(1.-smoothstep(.031,.034,mr)));
   // High ice filaments move independently of the lower cloud deck.
   vec2 uv=vec2((v.x-.5)*asp,v.y-.24);
-  vec2 wind=uWind*T;
+  vec2 wind=uDrift;
   vec2 veil=uv*vec2(2.5,7.)-wind*.47+uSeed;
   float wisps=smoothstep(.48,.79,fbm(veil+fbm3(veil*.6)*1.8));
   sky=mix(sky,mix(vec3(.27,.38,.56),vec3(1.),day),wisps*(.09+.45*uCover)*(1.-oc));
@@ -297,7 +297,7 @@ void main(){
       const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,1,-1,-1,1,1,1]), gl.STATIC_DRAW);
       const loc = gl.getAttribLocation(p, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-      for (const n of ['R','T','uElev','uCover','uRain','uFog','uFlash','uSnow','uHeat','uWet','uHas','uSeed','uDust','uSun','uWind','uTilt','uRect','uCrop','uTex','uNoise','uMoon','uSteps']) st.u[n] = gl.getUniformLocation(p, n);
+      for (const n of ['R','T','uElev','uCover','uRain','uFog','uFlash','uSnow','uHeat','uWet','uHas','uSeed','uDust','uSun','uWind','uTilt','uDrift','uRect','uCrop','uTex','uNoise','uMoon','uSteps']) st.u[n] = gl.getUniformLocation(p, n);
       const pixels=new Uint8Array(256*256*4);
       let seed=7331;
       for(let i=0;i<65536;i++){
@@ -475,19 +475,42 @@ void main(){
     return [1 - w + .015, .125, w, h];
   }
 
+  // Integrate wind velocity. Changing the hourly wind must not teleport clouds.
+  const drift={x:0,y:0,time:0};
+  function sampleSky(el,t,reduce){
+    const target=params(el);
+    if(el.dataset.demo==='gold'){target.sunX=.16;target.sunY=.43}
+    const dt=Math.min(.12,Math.max(0,(t-drift.time)/1000));
+    drift.time=t;
+    if(!reduce){
+      drift.x+=target.windX*dt;
+      drift.y+=target.windY*dt;
+    }
+    if(!el.light || reduce || el.lightKey!==el.dataset.key){
+      el.light={...target};el.lightKey=el.dataset.key;
+    }else{
+      const mix=1-Math.exp(-dt*4.7);
+      for(const k of ['elev','sunX','sunY','cover','rain','fog','snow','heat','dust']){
+        el.light[k]+=(target[k]-el.light[k])*mix;
+        if(Math.abs(el.light[k]-target[k])<.001)el.light[k]=target[k];
+        target[k]=el.light[k];
+      }
+    }
+    return target;
+  }
   function frame(t) {
     st.raf = 0;
     const el = st.host, gl = st.gl;
-    if (!el || !gl || !st.visible || document.hidden) return;
+    if (!el || !gl || !st.visible || document.hidden || document.querySelector('.shift-finder[open]')) return;
     const cw = st.canvas.clientWidth, ch = st.canvas.clientHeight;
-    if (!cw || !ch) { schedule(); return; }
+    if (!cw || !ch) return;
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const low=st.slow>40||el.dataset.q==='low'||document.body.dataset.fxQuality==='subtle';
     const dpr=Math.min(devicePixelRatio||1,low?1:1.65,Math.sqrt((low?215000:480000)/(cw*ch)));
     const W = Math.round(cw*dpr), H = Math.round(ch*dpr);
     if (st.canvas.width !== W || st.canvas.height !== H) { st.canvas.width = W; st.canvas.height = H; }
     gl.viewport(0, 0, W, H);
-    const p = params(el), time = reduce ? 30 : (t - st.start) / 1000;
+    const p = sampleSky(el,t,reduce), time = reduce ? 30 : (t - st.start) / 1000;
     const entry = el.dataset.img ? st.images.get(el.dataset.img) : null;
     if (entry && entry.ready && st.current !== entry) upload(entry);
     const has = entry && entry.ready && st.current === entry;
@@ -501,7 +524,7 @@ void main(){
     st.tilt.x += (st.tilt.tx - st.tilt.x) * .06; st.tilt.y += (st.tilt.ty - st.tilt.y) * .06;
     const u = st.u, r = place(entry, W, H), b = entry && entry.box ? entry.box : {x:0,y:0,w:1,h:1};
     if(el.dataset.demo && has){r[0]=.5-r[2]*.5;r[1]=.172;}
-    if(el.dataset.demo==='gold'){p.sunX=.16;p.sunY=.43;}
+
     const phase=el.dataset.demo==='night' ? .43 : (window.NatureEffects?.moonPhase(Date.now())??.5);
     const angle=p.angle-phase*2*Math.PI;
     gl.uniform3f(u.uMoon,.5+.33*Math.sin(angle),.24+.48*Math.cos(angle),phase);
@@ -512,6 +535,7 @@ void main(){
     gl.uniform1f(u.uHas, has ? 1 : 0); gl.uniform1f(u.uSeed, p.seed); gl.uniform1f(u.uDust, p.dust);
     st.tilt.panX+=(st.tilt.dx-st.tilt.panX)*.14;
     st.tilt.panY+=(st.tilt.dy-st.tilt.panY)*.14;
+    gl.uniform2f(u.uDrift,drift.x,drift.y);
     gl.uniform2f(u.uSun, p.sunX, p.sunY); gl.uniform2f(u.uWind, p.windX, p.windY); gl.uniform2f(u.uTilt, reduce?0:st.tilt.x+st.tilt.panX*2.6, reduce?0:st.tilt.y+st.tilt.panY*1.8);
     gl.uniform4f(u.uRect, r[0], r[1], r[2], r[3]);
     gl.uniform4f(u.uCrop, b.x, 1 - b.y - b.h, b.w, b.h);
@@ -596,6 +620,8 @@ void main(){
     if(trigger)openPanorama(trigger.closest('landmark-stage'));
   });
 
+  if(window.ResizeObserver)st.resizer=new ResizeObserver(schedule);
+  else addEventListener('resize',schedule);
   let io = null;
   function attach(el) {
     if(panorama && !panorama.contains(el)){
@@ -623,13 +649,15 @@ void main(){
     if (el.dataset.img) { const e = loadImage(el.dataset.img, el.dataset.cut === 'alpha'); if (e.ready) el.classList.add('ls-ready'); if (e.failed) el.classList.add('ls-noimg'); }
     if (!io) io = new IntersectionObserver(es => { for (const e of es) if (e.target === st.host) { st.visible = e.isIntersecting; schedule(); } });
     io.disconnect(); io.observe(el);
+    st.resizer?.disconnect();st.resizer?.observe(el);
     schedule();
   }
   function detach(el) {
     if (st.host !== el) return;
-    io?.disconnect(); st.host = null; clearTimeout(st.wake);
+    io?.disconnect();st.resizer?.disconnect(); st.host = null; clearTimeout(st.wake);
     cancelAnimationFrame(st.raf); st.raf = 0;
   }
+  document.addEventListener('myshift:panorama-end',schedule);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) schedule(); });
 
   // 視差：手機傾斜時，遠景、雲、地標以不同深度微移
