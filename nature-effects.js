@@ -125,7 +125,7 @@
     function plate(key){
       if(!PLATES[key])return null;let e=plates.get(key);if(e)return e.ready?e.im:null;
       e={ready:false,im:null};plates.set(key,e);const im=new Image();im.decoding='async';
-      im.onload=()=>{e.im=im;e.ready=true};im.onerror=()=>plates.delete(key);im.src='./'+PLATES[key];return null;
+      im.onload=()=>{e.im=im;e.ready=true;if(reduced.matches)resume()};im.onerror=()=>plates.delete(key);im.src='./'+PLATES[key];return null;
     }
     // Pre-tinted copies of a sprite (night / storm / dusk) instead of per-frame compositing.
     function tinted(key,tint,alpha){
@@ -648,7 +648,8 @@
       const weather=allowed('weather');
       // v342: procedural WebGL sky (sun, twilight, stars, moon, lit clouds, ridges) when available;
       // the v341 plate + sprite path stays as the fallback for devices without WebGL.
-      const glSky=root.SkyGL&&root.SkyGL.ok&&root.SkyGL.render({time,cloudX,cloudZ,elevation:sceneElevation(phase,hour),azimuth:solar?solar.azimuth:fallbackAzimuth(hour),hourAngle:solar?solar.hourAngle:(hour-12)*Math.PI/12,moonPhase:moonPhase(Date.now()),cover:weather?cloudBlend:.15,wind:weather?gust*3.6:8,mode:weather?m:'clear',season:name,tilt,level:effLevel(),rain:weather&&rainModes.includes(m)?rainIntensity(m):0,slant:windDir()*clamp(gust/34+(m==='typhoon'?Math.sin(time*1.4)*.22:0),.03,m==='typhoon'?1.6:.9),flash:weather?lightning:0,boltX,boltSeed:boltIndex,glass:!reduced.matches&&allowed('weather'),heat:weather&&m==='heat'?1:0,fog:weather&&m!=='fog'&&known(hum)&&hum>=92&&!rainModes.includes(m)?.25:0});
+      const photoKey=plateFor(weather?m:"none",phase,name);
+      const glSky=root.SkyGL&&root.SkyGL.ok&&root.SkyGL.render({time,photoKey,photo:plate(photoKey),still:reduced.matches,cloudX,cloudZ,elevation:sceneElevation(phase,hour),azimuth:solar?solar.azimuth:fallbackAzimuth(hour),hourAngle:solar?solar.hourAngle:(hour-12)*Math.PI/12,moonPhase:moonPhase(Date.now()),cover:weather?cloudBlend:.15,wind:weather?gust*3.6:8,mode:weather?m:'clear',season:name,tilt,level:effLevel(),rain:weather&&rainModes.includes(m)?rainIntensity(m):0,slant:windDir()*clamp(gust/34+(m==='typhoon'?Math.sin(time*1.4)*.22:0),.03,m==='typhoon'?1.6:.9),flash:weather?lightning:0,boltX,boltSeed:boltIndex,glass:!reduced.matches&&allowed('weather'),heat:weather&&m==='heat'?1:0,fog:weather&&m!=='fog'&&known(hum)&&hum>=92&&!rainModes.includes(m)?.25:0});
       if(!glSky){drawPlates(weather?m:'none',phase,name,dt);drawGrade(weather?m:'none',phase,name)}
       if(weather){if(!glSky){drawCelestial(m,phase,hour,cloudBlend,dt);drawClouds(m,phase,cloudBlend,dt)}if(!glSky){drawFogBanks(m,phase,hum);drawLightning(m,phase)}}
       else if(!glSky)drawCelestial('clear',phase,hour,.15,dt);
@@ -663,7 +664,7 @@
       updateHud();
       if(layoutDirty&&(time-maskTick>.3||maskTick<0)){scanLayout();buildMask()}else if(scrollDirty&&time-maskTick>.12)buildMask();
       if(!document.body.classList.contains('scene-theatre')){ctx.globalCompositeOperation='destination-out';ctx.drawImage(mask,0,0,w,h);ctx.globalCompositeOperation='source-over'}
-      if(time-viewTick>.25||viewTick<0){viewTick=time;for(const v of views){v.rect=v.cv.getBoundingClientRect();paintScene(v,m,phase)}}for(const v of views)labelScene(v,m,name);
+      if(time-viewTick>.125||viewTick<0||reduced.matches){viewTick=time;for(const v of views){v.rect=v.cv.getBoundingClientRect();paintScene(v,m,phase)}}for(const v of views)labelScene(v,m,name);
     }
     // Sliding glass pill under the active dock item.
     function syncDock(){
@@ -717,13 +718,12 @@
     // Optional in-card scene canvases (hidden by current CSS); kept lightweight.
     function readViews(){
       views=[];
-      // v343: the card's .scene-canvas is shown again (immersive-v341.css) and painted with a crop of the live
-      // scene at its screen position a few times a second; without it the card only showed the blurred panel behind it.
+      // Frame the entire shoreline independently of the card's scroll position.
       document.querySelectorAll('.scene-canvas').forEach(cv=>{
         const r=cv.getBoundingClientRect();if(r.width<1||r.height<1)return;
-        const cw=Math.round(r.width),ch=Math.round(r.height);
+        const ratio=Math.min(devicePixelRatio||1,1.5),cw=Math.round(r.width*ratio),ch=Math.round(r.height*ratio);
         if(cv.width!==cw||cv.height!==ch){cv.width=cw;cv.height=ch}
-        views.push({cv,c:cv.getContext('2d'),w:r.width,h:r.height,dpr:1,rect:r});
+        views.push({cv,c:cv.getContext('2d'),w:cw,h:ch,dpr:ratio,rect:r});
       });
     }
     function labelScene(v,m,season){
@@ -736,8 +736,19 @@
     function paintScene(v,m,phase){
       if(v.rect.bottom<0||v.rect.top>h)return;const c=v.c,W=v.w,H=v.h;c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,W,H);
       const g=root.SkyGL&&root.SkyGL.ok&&root.SkyGL.canvas();
-      if(g){try{const r=v.rect,kx=g.width/w,ky=g.height/h;c.drawImage(g,r.left*kx,r.top*ky,r.width*kx,r.height*ky,0,0,W,H);c.drawImage(sky,r.left*dprSky,r.top*dprSky,r.width*dprSky,r.height*dprSky,0,0,W,H);return}catch(e){}}
-      const im=plate(plateKey);if(im){c.drawImage(im,...coverRect(im,W,H))}else{c.fillStyle=phase==='night'?'#0f2238':'#7aa3bf';c.fillRect(0,0,W,H)}
+      if(g){
+        try{
+          const crop=Math.min(g.height,g.width*H/W);
+          const sourceY=Math.max(0,Math.min(g.height-crop,g.height*.716-crop*.55));
+          c.drawImage(g,0,sourceY,g.width,crop,0,0,W,H);
+          return;
+        }catch{}
+      }
+      const im=plate(plateKey);
+      if(im){
+        const crop=Math.min(im.naturalHeight,im.naturalWidth*H/W);
+        c.drawImage(im,0,Math.min(im.naturalHeight-crop,im.naturalHeight*.716-crop*.55),im.naturalWidth,crop,0,0,W,H);
+      }else{c.fillStyle=phase==='night'?'#0f2238':'#7aa3bf';c.fillRect(0,0,W,H)}
     }
 
     return{update,stopPreview,previewModes:()=>previewModes.slice(),previewSeason,getSeason:seasonName,getMode:activeMode,refresh:resume,setQuality,getQuality:()=>level,preview:previewMode,_forceSilence(){if(root.WxSfx)root.WxSfx._forceSilence()},

@@ -193,7 +193,7 @@ function sceneMap(lat,lon){
 function landmarkHtml(site){
   const credit=site.file?'https://commons.wikimedia.org/wiki/File:'+encodeURIComponent(site.file):site.map;
   const distance=Number.isFinite(site.distance)&&site.distance>=.3?'<small>'+site.distance.toFixed(1)+' km</small>':'';
-  return '<a class="site-credit" href="'+esc(credit)+'" target="_blank" rel="noopener noreferrer"><b>'+esc(site.title)+'</b>'+distance+'<i aria-hidden="true">↗</i></a>';
+  return '<a class="site-credit" href="'+esc(credit)+'" target="_blank" rel="noopener noreferrer"><b>'+esc(site.title)+'</b>'+distance+'<i aria-hidden="true"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 13L13 3M4 3H13V12"/></svg></i></a>';
 }
 async function findLandmark(key,lat,lon,fallback){
   const localLanguage=(lat>20&&lat<27&&lon>118&&lon<123)?'zh':'en';
@@ -211,7 +211,7 @@ async function findLandmark(key,lat,lon,fallback){
     slot.closest('landmark-stage')?.setSite?.(site);
   }
 }
-function missingSite(key){const [lat,lon]=key.split(',').map(Number);return '<a class="site-credit map" href="https://www.openstreetmap.org/?mlat='+lat+'&mlon='+lon+'#map=14/'+lat+'/'+lon+'" target="_blank" rel="noopener noreferrer"><b>'+(lang==='zh'?'所在地地圖':'Peta lokasi')+'</b><i aria-hidden="true">↗</i></a>'}
+function missingSite(key){const [lat,lon]=key.split(',').map(Number);return '<a class="site-credit map" href="https://www.openstreetmap.org/?mlat='+lat+'&mlon='+lon+'#map=14/'+lat+'/'+lon+'" target="_blank" rel="noopener noreferrer"><b>'+(lang==='zh'?'所在地地圖':'Peta lokasi')+'</b><i aria-hidden="true"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 13L13 3M4 3H13V12"/></svg></i></a>'}
 const compass=(deg,zh)=>{if(deg===null)return'';const i=Math.round(((deg%360)+360)%360/45)%8;return zh?['北','東北','東','東南','南','西南','西','西北'][i]+'風':['U','TL','T','Tg','S','BD','B','BL'][i]};
 function localSkyHtml(){
   const zh=lang==='zh',d=wxData,place=d?.place||{},town=place.town||place.display||'';
@@ -243,7 +243,7 @@ function localSkyHtml(){
   const image=site?.image?` data-img="${esc(site.image)}" data-cut="${site.cut||(/^images\//.test(site.image)?'alpha':'auto')}"`:'';
   const q=window.WxFx?.getQuality?.()==='low'?' data-q="low"':'';
   const pin='<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M12 21s-6.5-6.1-6.5-11.2a6.5 6.5 0 0 1 13 0C18.5 14.9 12 21 12 21z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="9.8" r="2.3" fill="currentColor"/></svg>';
-  return `<landmark-stage class="local-sky scene-${phase}" data-key="${key}" data-lat="${lat??''}" data-lon="${lon??''}" data-cover="${cover}"${cloud!==null?' data-observed="1"':''} data-wind="${wind??0}" data-bearing="${bearing??0}" data-hum="${hum??''}" data-code="${code??''}" data-seed="${Math.round(Math.abs((lat??0)*31+(lon??0)*17))}"${image}${q}><div class="ls-fallback" aria-hidden="true"></div><div class="sky-caption"><span class="ls-place">${pin}<strong>${esc(town||(zh?'所在地天空':'Langit setempat'))}</strong></span>${temp!==null?`<span class="ls-now"><b>${Math.round(temp)}°</b><em>${esc(desc)}</em></span>`:''}<small>${esc(detail)}${updated?`<span class="sky-time">${esc(updated)}</span>`:""}</small></div><button type="button" class="ls-expand" hidden aria-haspopup="dialog"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5"/><circle cx="12" cy="12" r="3.5"/></svg>${zh?'全景':'Panorama'}</button><div class="scene-site" data-landmark="${key}">${site?landmarkHtml(site):(Number.isFinite(landmarkCache.get(key)?.until)?missingSite(key):'')}</div></landmark-stage>`;
+  return `<landmark-stage class="local-sky scene-${phase}" data-key="${key}" data-lat="${lat??''}" data-lon="${lon??''}" data-cover="${cover}"${cloud!==null?' data-observed="1"':''} data-wind="${wind??0}" data-bearing="${bearing??0}" data-hum="${hum??''}" data-code="${code??''}" data-seed="${Math.round(Math.abs((lat??0)*31+(lon??0)*17))}"${image}${q}><div class="ls-fallback" aria-hidden="true"></div><div class="sky-caption"><span class="ls-place">${pin}<strong>${esc(town||(zh?'所在地天空':'Langit setempat'))}</strong></span>${temp!==null?`<span class="ls-now"><b>${Math.round(temp)}°</b><em>${esc(desc)}</em></span>`:''}<small>${esc(detail)}</small><div class="sky-bottom"><button type="button" class="ls-expand" hidden aria-haspopup="dialog"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5"/><circle cx="12" cy="12" r="3.5"/></svg>${zh?'全景':'Panorama'}</button>${updated?`<span class="sky-time">${esc(updated)}</span>`:""}</div></div><div class="scene-site" data-landmark="${key}">${site?landmarkHtml(site):(Number.isFinite(landmarkCache.get(key)?.until)?missingSite(key):'')}</div></landmark-stage>`;
 }
 window.rCal=function(){
   const zh=lang==='zh',opt=f=>typeof f==='function'?f():'';let content='';
@@ -253,7 +253,7 @@ window.rCal=function(){
   }else if(UI_TAB==='weather'){
     content=`${uiScreenHeading(zh?'天氣':'Cuaca',zh?'預報、雨量與災防資訊':'Prakiraan, hujan dan peringatan',`<button class="icon-action" data-a="prefs" aria-label="${zh?'天氣與警報設定':'Pengaturan cuaca'}">${uiIcon('settings',20)}</button>`)}${opt(window.wxAlertHtml)}${rainWarnHtml()}${wxHtml()}${uiAtmosphereSceneHtml()}${opt(window.notifyCtaHtml)}`;
   }else if(UI_TAB==='more'){
-    content=`${uiScreenHeading(zh?'更多':'Lainnya',zh?'常用工具與個人設定':'Alat dan pengaturan pribadi')}${fbBarHtml()}${uiMoreHtml(S.yr,S.mo)}<p class="app-version">${t('app')} · v435</p>`;
+    content=`${uiScreenHeading(zh?'更多':'Lainnya',zh?'常用工具與個人設定':'Alat dan pengaturan pribadi')}${fbBarHtml()}${uiMoreHtml(S.yr,S.mo)}<p class="app-version">${t('app')} · v436</p>`;
   }else{
     content=`${uiTodayHeroHtml()}${opt(window.wxAlertHtml)}${rainWarnHtml()}${uiQuickToolsHtml()}${uiWeekStripHtml()}${uiDayFocusHtml()}${uiShiftWeatherHtml()}<div class="today-insights">${uiWeatherPreviewHtml()}${uiPayPreviewHtml(TY,TM)}</div>${uiUpcomingEventsHtml(TY,TM)}${uiAtmosphereSceneHtml()}${opt(window.notifyCtaHtml)}`;
   }

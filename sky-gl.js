@@ -47,6 +47,8 @@ precision highp float;
 precision mediump float;
 #endif
 uniform vec2 uRes;uniform float uTime;uniform vec3 uSun;uniform float uEl;
+uniform sampler2D uLandscape;
+uniform vec3 uPlate;
 uniform vec2 uCloudOffset;uniform float uCover;uniform float uWind;uniform float uStorm;uniform float uWet;uniform float uFog;
 uniform float uMoonPhase;uniform vec3 uMoon;uniform vec3 uTint;uniform vec2 uTilt;uniform float uOct;uniform float uHeat;uniform float uCold;
 uniform float uRain;uniform float uSlant;uniform float uFlash;uniform float uBoltX;uniform float uSeed;
@@ -169,6 +171,26 @@ void main(){
  }
  // distant rain only dims and greys the scene here; the streaks, bands and bolt are on the front plane
  if(uRain>0.)col=mix(col,mix(vec3(.08,.1,.12),vec3(.62,.67,.72),day),uRain*.22*(.3+.7*horizon));
+ // Resolve the shoreline in a fixed world frame. Wind and wave displacement
+ // are confined to water so the banks and reeds never stretch as the user scrolls.
+ if(uPlate.z>0.){
+   float aspectScale=min(1.,asp/0.666667);
+   vec2 tc=vec2(.5+(uv.x-.5)*aspectScale,(uv.y-.5)*min(1.,.666667/asp)+.5);
+   tc=tc*.974+.013+clamp(uTilt,-1.,1.)*.009;
+   float depth=uPlate.x-tc.y;
+   float water=smoothstep(.005,.07,depth)*(1.-smoothstep(.14,.26,depth));
+   float wave=noise(tc*vec2(91.,330.)+vec2(-uTime*.49,uTime*.93))-.5;
+   float ripple=noise(tc*vec2(35.,180.)-vec2(-uTime*.27,uTime*.66))-.5;
+   tc.y+=water*(ripple*.004+wave*.002)*(.54+uWind);
+   vec3 lake=texture2D(uLandscape,tc).rgb;
+   float lit=dot(lake,vec3(.2126,.7152,.0722));
+   lake*=mix(vec3(.83,.92,1.),vec3(1.08,.89,.75),dusk);
+   lake+=water*(ripple+wave)*.08*lit;
+   float air=smoothstep(.015,.28,tc.y-uPlate.x);
+   float blend=mix(.96,uPlate.y,air)*uPlate.z;
+   col=mix(col,lake,blend);
+   col+=vec3(.68,.78,1.)*uFlash*.32;
+ }
  // fog, season tint, dither
  vec3 fogCol=mix(vec3(.08,.1,.13),vec3(.82,.85,.88),day);
  col=mix(col,fogCol,uFog*(.55+.45*horizon));
@@ -290,11 +312,15 @@ void main(){
     const loc=g.getAttribLocation(p,'p');g.enableVertexAttribArray(loc);g.vertexAttribPointer(loc,2,g.FLOAT,false,0,0);
     const u={};for(const n of names)u[n]=g.getUniformLocation(p,n);return {p,u}}
   function texture(g,unit){const t=g.createTexture();g.activeTexture(g.TEXTURE0+unit);g.bindTexture(g.TEXTURE_2D,t);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MAG_FILTER,g.LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE);return t}
+  let landscape=null,loaded=null,received=0;
   function setup(){
     const opts={alpha:false,antialias:false,depth:false,stencil:false,premultipliedAlpha:false,powerPreference:'low-power',preserveDrawingBuffer:true};
     gl=canvas.getContext('webgl',{...opts,failIfMajorPerformanceCaveat:true})||canvas.getContext('webgl',opts);
     if(!gl)throw Error('no webgl');
-    const r=program(gl,FRAG,['uRes','uTime','uSun','uEl','uCover','uCloudOffset','uWind','uStorm','uWet','uFog','uMoonPhase','uMoon','uTint','uTilt','uOct','uHeat','uCold','uRain','uSlant','uFlash','uBoltX','uSeed']);prog=r.p;U=r.u;
+    const r=program(gl,FRAG,['uRes','uTime','uSun','uEl','uCover','uCloudOffset','uWind','uStorm','uWet','uFog','uMoonPhase','uMoon','uTint','uTilt','uOct','uHeat','uCold','uRain','uSlant','uFlash','uBoltX','uSeed','uLandscape','uPlate']);prog=r.p;U=r.u;
+    landscape=texture(gl,0);loaded=null;
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));
+    gl.uniform1i(U.uLandscape,0);
   }
   function setupGlass(){
     if(gcanvas||gfailed)return;
@@ -323,7 +349,7 @@ void main(){
   function fail(e){failed=true;api.ok=false;try{console.log('sky-gl unavailable, using plates',e&&e.message)}catch(_){}if(canvas&&canvas.parentNode)canvas.parentNode.removeChild(canvas);canvas=null;gl=null}
   function resize(W,H,level){
     w=Math.max(1,W|0);h=Math.max(1,H|0);
-    scale=level==='subtle'?.5:level==='balanced'?.62:.75;
+    scale=level==='subtle'?.72:level==='balanced'?.9:1.12;
     if(!canvas)return;
     canvas.style.width=w+'px';canvas.style.height=h+'px';
     canvas.width=Math.max(2,Math.round(w*scale));canvas.height=Math.max(2,Math.round(h*scale));
@@ -342,6 +368,14 @@ void main(){
     const my=mEl*.5,ml=Math.hypot(mx,my,mz)||1;   // moon elevation compressed into the window like the sun
     const m=s.mode||'clear',stormy=['storm','typhoon','hail','heavy'].includes(m)?1:0,wet=['drizzle','rain','heavy','storm','typhoon','hail'].includes(m)?1:0;
     const tint=TINT[s.season]||TINT.spring,oct=s.level==='subtle'?3:s.level==='balanced'?4:5;
+    if(s.photo && loaded!==s.photo){
+      gl.bindTexture(gl.TEXTURE_2D,landscape);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,s.photo);
+      received=s.time;loaded=s.photo;
+    }
+    const line=({day:.27,night:.45,storm:.24,overcast:.31,winter:.44})[s.photoKey]||.3;
+    gl.uniform3f(U.uPlate,line,s.photoKey==='day'?.19:.48,s.photo?(s.still?1:Math.min(1,Math.max(0,(s.time-received)*1.8))):0);
     gl.uniform2f(U.uRes,canvas.width,canvas.height);
     gl.uniform1f(U.uTime,s.time||0);
     gl.uniform3f(U.uSun,sx,sy,sz);gl.uniform1f(U.uEl,el);
