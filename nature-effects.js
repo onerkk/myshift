@@ -36,8 +36,22 @@
     const azimuth=((Math.atan2(Math.sin(ha),Math.cos(ha)*Math.sin(phi)-Math.tan(dec)*Math.cos(phi))/rad+180)%360+360)%360;
     return {elevation,azimuth,hourAngle:ha,declination:dec,solarHour:solarMinutes/60,daylight:elevation>0,twilight:elevation>-6&&elevation<=0};
   }
-  // Mean synodic lunar phase (0 new, .5 full); backdrop illustration only.
-  function moonPhase(stamp){const p=((stamp-947182440000)/2551442877)%1;return p<0?p+1:p}
+  // Moon phase 0 new → .5 full → 1, from true new-moon instants (Meeus ch.49, error about a minute).
+  const newMoonCache={};
+  function newMoonMs(k){
+    if(newMoonCache[k]!==undefined)return newMoonCache[k];
+    const T=k/1236.85,r=Math.PI/180,E=1-.002516*T-.0000074*T*T;
+    const M=(2.5534+29.1053567*k-.0000014*T*T)*r,Mp=(201.5643+385.81693528*k+.0107582*T*T+.00001238*T*T*T)*r,F=(160.7108+390.67050284*k-.0016118*T*T)*r,O=(124.7746-1.56375588*k+.0020672*T*T)*r;
+    let jde=2451550.09766+29.530588861*k+.00015437*T*T-.00000015*T*T*T;
+    jde+=-.4072*Math.sin(Mp)+.17241*E*Math.sin(M)+.01608*Math.sin(2*Mp)+.01039*Math.sin(2*F)+.00739*E*Math.sin(Mp-M)-.00514*E*Math.sin(Mp+M)+.00208*E*E*Math.sin(2*M)-.00111*Math.sin(Mp-2*F)-.00057*Math.sin(Mp+2*F)+.00056*E*Math.sin(2*Mp+M)-.00042*Math.sin(3*Mp)+.00042*E*Math.sin(M+2*F)+.00038*E*Math.sin(M-2*F)-.00024*E*Math.sin(2*Mp-M)-.00017*Math.sin(O)-.00007*Math.sin(Mp+2*M)+.00004*Math.sin(2*Mp-2*F)+.00004*Math.sin(3*M)+.00003*Math.sin(Mp+M-2*F)+.00003*Math.sin(2*Mp+2*F)-.00003*Math.sin(Mp+M+2*F)+.00003*Math.sin(Mp-M+2*F)-.00002*Math.sin(Mp-M-2*F)-.00002*Math.sin(3*Mp+M)+.00002*Math.sin(4*Mp);
+    return (newMoonCache[k]=(jde-2440587.5)*864e5-69e3);
+  }
+  function moonPhase(stamp){
+    let k=Math.floor((stamp/864e5+2440587.5-2451550.09766)/29.530588861);
+    while(newMoonMs(k)>stamp)k--;
+    while(newMoonMs(k+1)<=stamp)k++;
+    const a=newMoonMs(k);return (stamp-a)/(newMoonMs(k+1)-a);
+  }
   function visualState(code,details={}){
     const mode=classify(code,20,0);
     const cloud=known(details.cloud)?clamp(Number(details.cloud)/100,0,1):({clear:.1,cloud:code===2?.55:.88,drizzle:.7,rain:.88,heavy:.98,storm:1,fog:.98,snow:.95}[mode]??.35);
