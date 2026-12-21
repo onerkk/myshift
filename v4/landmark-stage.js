@@ -392,6 +392,8 @@ void main(){
   function loadImage(src, alphaReady) {
     if (st.images.has(src)) return st.images.get(src);
     const entry = { src, ready:false, failed:false, uploaded:false };
+    // Keep a bounded working set of decoded, full colour canvases when travelling.
+    if(st.images.size>=5)st.images.delete(st.images.keys().next().value);
     st.images.set(src, entry);
     const img = new Image();
     if (/^https?:/i.test(src) && new URL(src, location.href).origin !== location.origin) img.crossOrigin = 'anonymous';
@@ -439,13 +441,15 @@ void main(){
   }
 
   function params(el) {
-    const d = el.dataset, now = Date.now();
+    const preview=el.preview;
+    const d = preview?{...el.dataset,...preview}:el.dataset, now = preview?.at ?? Date.now();
     let mode = '';
     try { const m = window.WxFx && WxFx.getMode && WxFx.getMode(); if (m && m !== 'none') mode = m; } catch {}
     if (!mode || mode === 'cloud' || mode === 'clear') mode = weatherFromCode(d.code) || mode;
+    if(preview)mode=weatherFromCode(preview.code)||'clear';
     const m = MODE[mode] || {};
     let cover = Math.max(0, Math.min(1, (Number(d.cover) || 0) / 100));
-    if (!el.hasAttribute('data-observed')) {
+    if (preview?preview.cover===null:!el.hasAttribute('data-observed')) {
       cover=m.cover>0?m.cover:({1:.2,2:.5,3:.92}[d.code]??cover);
     }
     const lat = parseFloat(d.lat), lon = parseFloat(d.lon);
@@ -460,8 +464,8 @@ void main(){
       sun={elevation,hourAngle};cover=amount;mode=weather;
     }
     const wx=MODE[mode]||{};
-    const wind = Math.min(90, Number(d.wind) || 0), bear = (Number(d.bearing) || 0) * Math.PI / 180;
-    const speed = wind * .00085 + .004;
+    const wind = demo==='rain'?26:Math.min(90, Math.max(0,Number(d.wind) || 0)), bear = (Number(d.bearing) || 0) * Math.PI / 180;
+    const speed = wind * .00085;
     return { mode, cover, rain:wx.rain||0, fog:Math.max(wx.fog||0, (Number(d.hum)||0) > 96 && cover > .85 ? .25 : 0), snow:wx.snow||0, heat:wx.heat||0, dust:Math.max(wx.dust||0, wind > 45 ? .5 : 0),
       flash:wx.flash||0, elev:sun.elevation, angle:sun.hourAngle||0, sunX:.5+Math.sin(sun.hourAngle||0)*.36, sunY:.30+Math.max(0,sun.elevation)/90*.53,
       windX:-Math.sin(bear)*speed, windY:-Math.cos(bear)*speed*.35, seed:(Number(d.seed)||0)%97 };
@@ -535,7 +539,7 @@ void main(){
     const u = st.u, r = place(entry, W, H), b = entry && entry.box ? entry.box : {x:0,y:0,w:1,h:1};
     if(el.dataset.demo && has){r[0]=.5-r[2]*.5;r[1]=.172;}
 
-    const phase=el.dataset.demo==='night' ? .43 : (window.NatureEffects?.moonPhase(Date.now())??.5);
+    const phase=el.dataset.demo==='night' ? .43 : (window.NatureEffects?.moonPhase(el.preview?.at??Date.now())??.5);
     const angle=p.angle-phase*2*Math.PI;
     gl.uniform3f(u.uMoon,el.dataset.demo ? .5+.33*Math.sin(angle):.39+.06*Math.sin(angle),.24+.48*Math.cos(angle),phase);
     gl.uniform1f(u.uSteps,low?5:10);
@@ -550,7 +554,7 @@ void main(){
     gl.uniform4f(u.uRect, r[0], r[1], r[2], r[3]);
     gl.uniform4f(u.uCrop, b.x, 1 - b.y - b.h, b.w, b.h);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    el.dataset.mode = p.mode || 'calm';
+    if(el.dataset.mode!==(p.mode||'calm'))el.dataset.mode=p.mode||'calm';
     clearTimeout(st.wake);
     if (!reduce) schedule(); else st.wake=setTimeout(schedule,4000);
   }
@@ -640,6 +644,7 @@ void main(){
     }
   });
   let io = null;
+  let lastLight=null;
   function attach(el) {
     if(panorama && !panorama.contains(el)){
       const shown=panorama.querySelector('.ls-wide');
@@ -652,6 +657,9 @@ void main(){
     }
     st.visible=true;
     st.host = el;
+    if(!el.dataset.demo && lastLight?.key===el.dataset.key && !matchMedia('(prefers-reduced-motion: reduce)').matches){
+      el.light={...lastLight.values};el.lightKey=el.dataset.key;
+    }
     if (!initGL()) {
       document.documentElement.classList.remove('has-landscape');
       el.classList.add('ls-nogl');
@@ -671,17 +679,27 @@ void main(){
     const trigger=el.querySelector('.ls-expand');if(trigger)trigger.hidden=!window.HTMLDialogElement?.prototype.showModal;
     document.documentElement.classList.toggle('has-landscape',!!window.HTMLDialogElement?.prototype.showModal);
     if (el.dataset.img) { const e = loadImage(el.dataset.img, el.dataset.cut === 'alpha'); if (e.ready) el.classList.add('ls-ready'); if (e.failed) el.classList.add('ls-noimg'); }
-    if (!io) io = new IntersectionObserver(es => { for (const e of es) if (e.target === st.host) { st.visible = e.isIntersecting; schedule(); } });
+    if (!io) io = new IntersectionObserver(es => { for (const e of es) if (e.target === st.host) { st.visible = e.isIntersecting; document.documentElement.classList.toggle('sky-in-frame',st.visible && e.target.classList.contains('local-sky')); schedule(); } });
     io.disconnect(); io.observe(el);
     st.resizer?.disconnect();st.resizer?.observe(el);
     schedule();
   }
   function detach(el) {
     if (st.host !== el) return;
+    document.documentElement.classList.remove('sky-in-frame');
+    if(el.light&&!el.dataset.demo&&!el.preview)lastLight={key:el.dataset.key,values:el.light};
     io?.disconnect();st.resizer?.disconnect(); st.host = null; clearTimeout(st.wake);
     cancelAnimationFrame(st.raf); st.raf = 0;
   }
   document.addEventListener('myshift:panorama-end',schedule);
+  window.addEventListener('myshift:scrub',schedule);
+  // Only the low cost camera target is updated on pointer movement.
+  document.addEventListener('pointermove',event=>{
+    if(event.pointerType!=='mouse'||!st.host||!st.host.contains(event.target)||panorama)return;
+    const r=st.host.getBoundingClientRect();
+    st.tilt.tx=(event.clientX-r.left)/r.width*2-1;
+    st.tilt.ty=(event.clientY-r.top)/r.height*2-1;
+  },{passive:true});
   document.addEventListener('visibilitychange', () => { if (!document.hidden) schedule(); });
 
   // 視差：手機傾斜時，遠景、雲、地標以不同深度微移

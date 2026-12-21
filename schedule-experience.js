@@ -75,9 +75,9 @@ function uiShiftWeatherHtml(){
 function uiAtmosphereSceneHtml(){
   const zh=lang==='zh',season=getSeason(),names={spring:['春季','Musim semi'],summer:['夏季','Musim panas'],autumn:['秋季','Musim gugur'],winter:['冬季','Musim dingin']};
   const data=wxData&&!_wxStale()?wxData:null,view=data?_wxCurrentView(data):null,desc=view?(zh?WXZ:WXD)[view.code]:'';
-  const index=view?.hourIndex??-1,cloud=data?(data.currentCloud??data.hCloud?.[index]):null,wind=data?data.hWind?.[index]:null;
+  const index=view?.hourIndex??-1,cloud=data?(view?.cloud??data.currentCloud??data.hCloud?.[index]):null,wind=data?(view?.wind??data.hWind?.[index]):null;
   const sceneDetails=[cloud!==null&&cloud!==undefined?(zh?'雲量 ':'Awan ')+Math.round(cloud)+'%':'',wind!==null&&wind!==undefined?(zh?'風速 ':'Angin ')+Math.round(wind)+' km/h':''].filter(Boolean);
-  const seasonText=names[season][zh?0:1]+' · '+(zh?'天氣示意':'Ilustrasi cuaca'),weatherText=data&&desc?desc:(zh?'等候天氣資料':'Menunggu data cuaca'),temperatureText=data?data.temp+'°C':(zh?'查看天氣':'Lihat cuaca');
+  const seasonText=names[season][zh?0:1]+' · '+(zh?'天氣示意':'Ilustrasi cuaca'),weatherText=data&&desc?desc:(zh?'等候天氣資料':'Menunggu data cuaca'),temperatureText=data?(view?.temp??data.temp??'—')+'°C':(zh?'查看天氣':'Lihat cuaca');
   return `<section class="atmosphere-view" data-depth aria-label="${zh?'季節與天氣光景':'Pemandangan musim dan cuaca'}"><canvas class="scene-canvas" aria-hidden="true"></canvas><div class="scene-heading"><button type="button" class="open-landscape" aria-haspopup="dialog">${zh?'展開全景':'Panorama'} ↗</button><button data-a="sfx" aria-label="${zh?'切換自然音與按鍵聲':'Aktifkan suara'}" aria-pressed="${!WxSfx.isMuted()}">${uiIcon(WxSfx.isMuted()?'sound-off':'sound',17)}<span>${WxSfx.isMuted()?(zh?'開啟聲音':'Suara mati'):(zh?'聲音開啟':'Suara aktif')}</span></button></div><div class="scene-caption"><div><small data-scene-season data-live-text="${esc(seasonText)}">${esc(seasonText)}</small><strong data-scene-weather data-live-text="${esc(weatherText)}">${esc(weatherText)}</strong>${sceneDetails.length?`<div class="scene-micro">${sceneDetails.map(x=>`<span>${esc(x)}</span>`).join('')}</div>`:''}</div><button data-a="tabWeather"><span data-scene-temperature data-live-text="${esc(temperatureText)}">${esc(temperatureText)}</span>${uiIcon('chevron',15)}</button></div></section>`;
 }
 function uiCalendarRestPlanHtml(y,m){

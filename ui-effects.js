@@ -6,6 +6,13 @@
   let scheduled = false;
   let lightFrame = 0;
   function motionOff() { return reduceMotion.matches || document.documentElement.classList.contains('ui-still'); }
+  let lastIndex=-1,deck;
+  const measureDeck=window.ResizeObserver?new ResizeObserver(entries=>{
+    for(const {target} of entries){
+      const parent=target.closest('.app-shell');
+      if(parent)parent.style.setProperty('--studio-deck-height',Math.ceil(target.getBoundingClientRect().height)+'px');
+    }
+  }):null;
   function sync() {
     scheduled = false;
     const visualOff = typeof window.anyVisualFxEnabled === 'function' && !window.anyVisualFxEnabled();
@@ -13,13 +20,22 @@
     const shell = document.querySelector('.app-shell[data-screen]');
     if (!shell) return;
     const screen = shell.dataset.screen;
+    const panel=shell.querySelector('.sky-deck');
+    if(deck!==panel&&measureDeck){measureDeck.disconnect();deck=panel;if(deck)measureDeck.observe(deck)}
     if (screen !== lastScreen) {
       const main = shell.querySelector('.app-main');
       if (main && !motionOff()) {
         main.classList.add('ui-enter');
         window.setTimeout(() => main.classList.remove('ui-enter'), 750);
       }
-      lastScreen = screen;
+      const items=[...shell.querySelectorAll('.v4-nav-item')],idx=items.findIndex(el=>el.getAttribute('aria-current')==='page');
+      if(idx!==-1 && lastIndex!==-1 && !motionOff()){
+        const button=items[idx];
+        button.style.setProperty('--travel',lastIndex-idx);
+        button.classList.add('moved');
+      }
+      lastIndex=idx;
+      lastScreen=screen;
     }
   }
   const app = document.getElementById('app');
@@ -35,7 +51,15 @@
     const button = event.target.closest('button,summary,[role="button"]');
     if (!button || button.disabled) return;
     button.classList.add('ui-pressed');
-    const release=()=>button.classList.remove('ui-pressed');document.addEventListener('pointerup',release,{once:true});document.addEventListener('pointercancel',release,{once:true});setTimeout(release,750);
+    const release=()=>{
+      button.classList.remove('ui-pressed');
+      document.removeEventListener('pointerup',release);
+      document.removeEventListener('pointercancel',release);
+      clearTimeout(timeout);
+    };
+    document.addEventListener('pointerup',release);
+    document.addEventListener('pointercancel',release);
+    const timeout=setTimeout(release,750);
     const box = button.getBoundingClientRect();
     const size = Math.max(box.width, box.height) * 1.6;
     const ripple = document.createElement('span');

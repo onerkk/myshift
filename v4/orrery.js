@@ -26,17 +26,17 @@ var FS=[
 ' vec3 sunP=onRing(uHour);vec3 moonP=onRing(uHour-uMoon*24.);vec3 L=normalize(sunP);',
 ' float t[4];vec4 c[4];',
 // planet
-' vec2 s0=sph(ro,rd,vec3(0.),.6);t[0]=s0.x;c[0]=vec4(0.);',
+' vec2 s0=sph(ro,rd,vec3(0.),.729);t[0]=s0.x;c[0]=vec4(0.);',
 ' if(t[0]>0.){vec3 p=ro+rd*t[0];vec3 n=normalize(p);float df=dot(n,L);float day=smoothstep(-.18,.3,df);',
 '  vec3 q=n;q.yz=rot(.40)*q.yz;q.xz=rot(2.09+uT*.019+(uHour-uNow)*.2618)*q.xz;',
-'  float land=texture2D(uLand,vec2(.5+atan(q.x,q.z)/(2.*PI),.5-asin(clamp(q.y,-1.,1.))/PI)).r;float cl=smoothstep(.48,.70,fbm(q*6.1+vec3(uT*.027,0.,9.)));',
-'  vec3 sea=mix(vec3(.03,.16,.36),vec3(.07,.42,.58),fbm(q*5.));vec3 gr=mix(vec3(.12,.36,.24),vec3(.5,.46,.3),fbm(q*6.+2.));',
+'  float land=texture2D(uLand,vec2(.5+atan(q.x,q.z)/(2.*PI),.5-asin(clamp(q.y,-1.,1.))/PI)).r;vec3 flow=q*7.6+vec3(uT*.018,0.,9.);flow.x+=sin(q.y*12.+flow.z*.3)*.36;flow.y+=sin(flow.x*.8+flow.z)*.24;float cl=smoothstep(.51,.72,fbm(flow)+.055*vn(flow*4.));',
+'  vec3 sea=mix(vec3(.008,.048,.22),vec3(.015,.365,.64),fbm(q*5.));vec3 gr=mix(vec3(.03,.16,.19),vec3(.16,.48,.39),fbm(q*6.+2.));',
 '  vec3 dayc=mix(sea,gr,land);dayc=mix(dayc,vec3(.96),max(cl*.85,smoothstep(.91,.985,abs(q.y))));',
 '  float spec=pow(max(dot(reflect(-L,n),-rd),0.),40.)*(1.-land)*(1.-cl);',
 '  dayc=dayc*(.25+1.05*max(df,0.))+spec*vec3(1.,.9,.7)*.7;',
-'  float city=land*step(.82,vn(q*38.))*(1.-cl);vec3 night=mix(vec3(.025,.093,.19),vec3(.045,.18,.24),land)+city*vec3(1.,.72,.36)*.9;',
+'  float city=land*step(.53,vn(q*17.))*pow(vn(q*115.),5.)*(1.-cl)*4.;vec3 night=mix(vec3(.025,.093,.19),vec3(.045,.18,.24),land)+city*vec3(1.,.72,.36)*.9;',
 '  night+=vec3(.16,.26,.38)*cl;vec3 col=mix(night,dayc,day);float fr=pow(1.-max(dot(n,-rd),0.),2.6);',
-'  col+=fr*mix(vec3(.3,.6,1.),uCol,.45)*(.55+.55*day);c[0]=vec4(col,s0.y);}',
+'  col+=fr*mix(vec3(.32,.73,1.1),uCol,.24)*(.84+.65*day)+pow(fr,4.)*vec3(.61,.84,1.);c[0]=vec4(col,s0.y);}',
 // sun
 ' vec2 s1=sph(ro,rd,sunP,.135);t[1]=s1.x;c[1]=vec4(0.);',
 ' if(t[1]>0.){vec3 n=normalize(ro+rd*t[1]-sunP);float mu=max(dot(n,-rd),0.);float g=fbm(n*6.+uT*.15);',
@@ -50,9 +50,9 @@ var FS=[
 ' if(abs(dn)>1e-4){float tr=-dot(ro,N)/dn;if(tr>0.){vec3 p=ro+rd*tr;float x=dot(p,U),y=dot(p,V);float r=length(vec2(x,y));',
 '  float px=tr*PXS*1.5;float h=mod(atan(y,-x)/(2.*PI)*24.+6.,24.);float dr=abs(r-R);',
 '  vec3 col=vec3(0.);float al=0.;',
-'  float base=smoothstep(.011+px,.011-px,dr)*.34;col+=vec3(.85,.9,1.)*base;al+=base;',
+'  float base=(1.-smoothstep(.010-px,.010+px,dr))*.54;float outer=abs(r-1.51);float markers=step(.82,fract(h*4.));base+=.52*markers*(1.-smoothstep(.036-px,.036+px,outer));col+=vec3(.85,.9,1.)*base;al+=base;',
 '  float fh=abs(fract(h+.5)-.5)*(2.*PI*R/24.);float major=step(abs(fract(h/6.+.5)-.5)*6.,.5);',
-'  float tl=mix(.05,.11,major);float tk=smoothstep(.009+px,.009-px,fh)*step(R-.035-tl,r)*step(r,R-.035)*mix(.3,.75,major);',
+'  float tl=mix(.05,.11,major);float tk=(1.-smoothstep(.013-px,.013+px,fh))*step(R-.035-tl,r)*step(r,R-.035)*mix(.3,.75,major);',
 '  col=mix(col,vec3(.9,.94,1.),tk);al=max(al,tk);',
 '  if(uWork>.5){float hu=2.*PI*R/24.;float eh=px/hu;float dh=mod(h-uShift.x,24.);float tot=uShift.y+uShift.z;float de=mod(uNow-uShift.x,24.);float prog=de<=tot?de:-1.;',
 '   float so=dh>tot?min(dh-tot,24.-dh)*hu:0.;float dist=length(vec2(dr,so));float dhc=dh>tot?((dh-tot)<(24.-dh)?tot:0.):dh;',
@@ -72,7 +72,7 @@ var FS=[
 ' float tc=dot(sunP-ro,rd);float ds=length(ro+rd*tc-sunP);float occ=1.;float tp=s0.x;if(tp>0.&&tp<tc)occ=.08;',
 ' float g=(exp(-ds*4.2)*.5+exp(-ds*13.)*.75)*occ;acc+=vec3(1.,.78,.42)*g;A=min(1.,A+g*.7);',
 ' float tm=dot(moonP-ro,rd);float dm=length(ro+rd*tm-moonP);float gm=exp(-dm*11.)*.22*(tp>0.&&tp<tm?.1:1.);acc+=vec3(.7,.8,1.)*gm;A=min(1.,A+gm*.6);',
-' float t0=dot(-ro,rd);float d0=length(ro+rd*t0);if(d0>.6){float ha=exp(-(d0-.6)*8.)*.34;acc+=mix(vec3(.3,.6,1.),uCol,.5)*ha*(1.-A);A=min(1.,A+ha*.55*(1.-A));}',
+' float t0=dot(-ro,rd);float d0=length(ro+rd*t0);if(d0>.729){float ha=exp(-(d0-.729)*12.)*.5;acc+=mix(vec3(.3,.6,1.),uCol,.5)*ha*(1.-A);A=min(1.,A+ha*.55*(1.-A));}',
 ' vec2 st=gl_FragCoord.xy/15.;float seed=hash(vec3(floor(st),6.));',
 ' float star=step(.83,seed)*(1.-smoothstep(.012,.092,length(fract(st)-(.2+.6*fract(seed*vec2(63.,145.))))));',
 ' star*=.63*(1.-A)*(1.-smoothstep(.32,.55,length(uv)));acc+=star*vec3(.72,.89,1.);A+=star;',
@@ -113,7 +113,7 @@ function init(){
   coast.src='./images/atmosphere/land.png';
   return true;
 }
-function moonPhase(d){var syn=29.530588853,ref=Date.UTC(2000,0,6,18,14);var p=((d-ref)/864e5)%syn;if(p<0)p+=syn;return p/syn}
+function moonPhase(d){if(window.NatureEffects?.moonPhase)return NatureEffects.moonPhase(d);var syn=29.530588853,ref=Date.UTC(2000,0,6,18,14);var p=((d-ref)/864e5)%syn;if(p<0)p+=syn;return p/syn}
 function nowHour(){var d=new Date();return d.getHours()+d.getMinutes()/60+d.getSeconds()/3600}
 function size(){
   var r=canvas.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,document.body.dataset.fxQuality==="subtle"?1.25:2);if(r.width*r.height*dpr*dpr>1.7e6)dpr=Math.sqrt(1.7e6/(r.width*r.height));var w=Math.max(2,Math.round(r.width*dpr)),h=Math.max(2,Math.round(r.height*dpr));
@@ -132,13 +132,40 @@ function draw(ts){
   readout(now);
 }
 function readout(now){
-  var el=slot&&slot.querySelector('.v4-orbit-readout');if(!el)return;
-  var active=Math.abs(dragging?scrub:scrubTarget)>.05;el.classList.toggle('on',active);if(!active)return;
+  var hero=slot?.closest('.v4-hero'), el=hero?.querySelector('.v4-orbit-readout');if(!el)return;
+  var active=Math.abs(dragging?scrub:scrubTarget)>.05;if(el.classList.contains('on')!==active){
+    el.classList.toggle('on',active);
+    const reset=hero.querySelector('[data-step="0"]');
+    if(!reset)return;
+    if(!reset.dataset.hint)reset.dataset.hint=reset.textContent;
+    reset.textContent=active?(document.documentElement.lang==='id'?'Kembali ke kini':'回到現在'):reset.dataset.hint;
+    if(!active){delete el.dataset.minute;previewSky(null)}
+  }
+  if(!active)return;
   var api=window.MyShiftV4;if(api&&api.scrubText){
     var minute=Math.floor((Date.now()+(dragging?scrub:scrubTarget)*36e5)/60000);
     if(el.dataset.minute===String(minute))return;
     el.dataset.minute=minute;
-    var txt=api.scrubText(new Date(minute*60000));if(el.textContent!==txt)el.textContent=txt}
+    var projected=new Date(minute*60000);
+    var txt=(document.documentElement.lang==='id'?'Pratinjau · ':'預覽 · ')+api.scrubText(projected);
+    if(el.textContent!==txt)el.textContent=txt;
+    previewSky(projected)}
+}
+// A preview is transient and never writes to wxData or addresses a weather service.
+function previewSky(dt){
+  const sky=document.querySelector('landmark-stage.local-sky');
+  if(!sky)return;
+  const zh=document.documentElement.lang!=='id';
+  const data=dt && typeof wxData!=='undefined' && wxData && !_wxStale()?wxData:null;
+  const point=data?experienceWeatherAt(dt,data):null;
+  if(!point||point.code===null || point.code<0 ||sky.classList.contains('ls-nogl')){sky.preview=null;sky.removeAttribute('data-preview');if(reduce)window.dispatchEvent(new Event('myshift:scrub'));return}
+  const n=point.index;
+  const metric=a=>a?.[n]!=null && a[n]!=='' && Number.isFinite(+a[n])?Number(a[n]):null;
+  sky.preview={at:dt.getTime(),code:point.code,wind:point.wind,cover:metric(data.hCloud),bearing:metric(data.hWindDir),hum:metric(data.hHum)};
+  const label=(zh?'預報預覽':'Pratinjau')+' · '+dt.toLocaleTimeString(zh?'zh-TW':'id-ID',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+  sky.dataset.preview=label+' · '+((zh?WXZ:WXD)[point.code]||'')+(point.temp!==null?' '+Math.round(point.temp)+'°':'');
+  if(reduce)window.dispatchEvent(new Event('myshift:scrub'));
+
 }
 var visible=true;
 var observer=window.IntersectionObserver?new IntersectionObserver(function(entries){
@@ -156,23 +183,33 @@ matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',functio
 function kick(){if(gl&&!raf&&slot&&slot.isConnected&&!document.hidden)raf=requestAnimationFrame(loop)}
 function attach(){
   var s=document.getElementById('v4OrbitSlot');
+  if(s===slot&&s&&(!gl||s.contains(canvas)))return;
   if(s!==slot&&observer){observer.disconnect();visible=true;if(s)observer.observe(s)}
-  if(!s){slot=null;scrub=scrubTarget=0;dragging=false;clearTimeout(relTimer);return}
-  if(!init()){if(slot===s)return;slot=s;s.classList.add('no-gl');s.querySelector('[data-step="0"]').textContent=document.documentElement.lang==='id'?'Kini':'回現在';return}
+  if(s && slot && slot!==s&&dragging){dragging=false;autoReset()}
+  if(!s){if(slot)previewSky(null);slot=null;scrub=scrubTarget=0;dragging=false;clearTimeout(relTimer);return}
+  if(!init()){if(slot===s)return;slot=s;s.classList.add('no-gl');const btn=s.closest('.v4-hero')?.querySelector('[data-step="0"]');if(btn)btn.textContent=document.documentElement.lang==='id'?'Pratinjau per jam':'逐時預覽';
+    s.style.setProperty('--hand',nowHour()*15+'deg');
+    readout(nowHour());return}
   if(canvas.parentNode!==s)s.insertBefore(canvas,s.firstChild);
   slot=s;kick();
 }
 canvas.addEventListener('pointerdown',function(e){dragging=true;dragX=e.clientX;dragBase=scrubTarget;clearTimeout(relTimer);try{canvas.setPointerCapture(e.pointerId)}catch(_){}kick()});
 canvas.addEventListener('pointermove',function(e){if(!dragging)return;var w=canvas.getBoundingClientRect().width||1;scrubTarget=Math.max(-24,Math.min(24,dragBase+(e.clientX-dragX)/w*24))});
-function release(){if(!dragging)return;dragging=false;clearTimeout(relTimer);relTimer=setTimeout(function(){scrubTarget=0;kick()},2600)}
-canvas.addEventListener('pointerup',release);canvas.addEventListener('pointercancel',release);
+function autoReset(){
+  clearTimeout(relTimer);
+  relTimer=setTimeout(function(){scrubTarget=0;if(slot){if(!gl)scrub=0;readout(nowHour())}kick()},9000)
+}
+function release(){if(!dragging)return;dragging=false;autoReset()}
+canvas.addEventListener('lostpointercapture',release);canvas.addEventListener('pointerup',release);canvas.addEventListener('pointercancel',release);
 document.addEventListener('click',function(e){
   var btn=e.target.closest?.('.orbit-clock [data-step]');
   if(!btn||!slot)return;
   clearTimeout(relTimer);
   var step=Number(btn.dataset.step);
   scrubTarget=step?Math.max(-24,Math.min(24,Math.round(scrubTarget)+step)):0;
-  if(!gl){scrub=scrubTarget;readout(nowHour());return}
+  if(step)autoReset();
+  if(!gl)scrub=scrubTarget;
+  readout(nowHour());
   kick();
 });
 document.addEventListener('visibilitychange',kick);

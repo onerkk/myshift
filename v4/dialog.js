@@ -6,7 +6,17 @@
 'use strict';
 let last=null;
 function close(){const d=document.getElementById('v4-dialog');if(d)d.remove();document.removeEventListener('keydown',onKey,true);if(last&&last.isConnected)try{last.focus({preventScroll:true})}catch(e){}last=null}
-function onKey(e){if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close()}}
+function onKey(e){
+  if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close();return}
+  if(e.key!=='Tab')return;
+  const controls=Array.from(document.querySelectorAll('#v4-dialog :is(button,input):not(:disabled)'));
+  if(!controls.length)return;
+  e.stopPropagation();
+  const i=controls.indexOf(document.activeElement);
+  if(i<0||i===(e.shiftKey?0:controls.length-1)){
+    e.preventDefault();controls[e.shiftKey?controls.length-1:0].focus();
+  }
+}
 function open(o){
   close();last=document.activeElement;
   const zh=lang==='zh',d=document.createElement('div');d.id='v4-dialog';d.className='v4-dlg-scrim';
@@ -16,7 +26,7 @@ function open(o){
     if(e.target.closest('[data-x=ok]')){const err=o.onOk(d);if(err){const p=d.querySelector('.v4-dlg-err');p.textContent=err;p.hidden=false}else close()}
   });
   document.body.appendChild(d);document.addEventListener('keydown',onKey,true);
-  const f=d.querySelector('input')||d.querySelector('[data-x=cancel]');if(f)setTimeout(()=>{try{f.focus();if(f.select)f.select()}catch(e){}},60);
+  const f=d.querySelector('input')||d.querySelector('[data-x=cancel]');if(f)setTimeout(()=>{if(!f.isConnected)return;try{f.focus();if(f.select)f.select()}catch(e){}},60);
 }
 function openAL(){
   const zh=lang==='zh',cur=getAL(),range=alYRange(curALY()),used=cur.total>0?Math.max(0,cur.total-alRem()):0;

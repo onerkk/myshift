@@ -406,7 +406,12 @@ test('all effect and dependency scripts download in parallel with their original
     'orrery.js','view.js','calendar.js','sheet.js','pay.js','more.js','setup.js','tour.js','dialog.js','wxsheets.js','landmark-stage.js','finder.js','weather.js'
   ]);
   scripts.forEach(s=>assert.ok(html.indexOf(s[0])<html.indexOf('</head>')));
-  assert.equal([...html.matchAll(/<link rel="stylesheet"/g)].length,12);
+  const styles=[...html.matchAll(/<link rel="stylesheet" href="\.\/([^"?]+)/g)].map(m=>m[1]);
+  assert.deepEqual(styles,[
+    'styles.css','studio-v308.css','nature-ui.css','calendar-ui.css','immersive-ui.css','share-calendar.css',
+    'atelier-ui.css','observatory-ui.css','immersive-v341.css','daylight-v345.css','refine-v349.css','v4/skin.css',
+    'v4/studio.css','v4/calendar-studio.css','v4/details-studio.css','v4/panels-studio.css'
+  ]);
 });
 
 test('the full opening lasts 2.6 seconds from first paint without adding stylesheet delay again',()=>{
@@ -423,5 +428,5 @@ test('no unstyled application render or splash dismissal occurs before all full 
   vm.runInContext(slice('function _doRender(){','function rType(){'),c);c._doRender();assert.equal(c._renderRAF,null);
   assert.ok(html.indexOf('myshiftShellStartedAt=')<html.indexOf('<link rel="stylesheet"'));
   const links=[...html.matchAll(/<link rel="stylesheet"[^>]+>/g)];
-  assert.equal(links.length,12);links.forEach(l=>{assert.match(l[0],/media="print"/);assert.match(l[0],/onload="myshiftStyleLoaded\(this\)"/)});
+  assert.equal(links.length,16);links.forEach(l=>{assert.match(l[0],/media="print"/);assert.match(l[0],/onload="myshiftStyleLoaded\(this\)"/)});
 });

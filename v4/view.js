@@ -16,17 +16,29 @@ window.uiHeaderHtml=function(){
   var big=zh?TM+'月'+TD+'日':TD+'/'+TM,sub=zh?'週'+WK[dw]+' · '+TY:WK[dw]+' · '+TY;
   var bar=_origPageBar.call(MyShiftNavigation),dest=bar?((bar.match(/return-destination">([^<]*)</)||[])[1]||''):'';
   var back=bar?'<button class="v4-back" data-a="navBack" aria-label="'+(zh?'返回':'Kembali ke ')+dest+'">'+uiIcon('chevron',16)+'<span>'+(dest||(zh?'返回':'Kembali'))+'</span></button>':'';
-  return '<header class="v4-top'+(back?' has-back':'')+'">'+back+'<button class="v4-date" data-a="tabToday" aria-label="'+(zh?'回到今天':'Kembali ke hari ini')+'"><strong>'+big+'</strong><span>'+sub+'</span></button>'
+  var marker='<span class="day-mark" aria-hidden="true"><i></i><b>'+TD+'</b></span>';
+  return '<header class="v4-top'+(back?' has-back':'')+'">'+back+'<button class="v4-date" data-a="tabToday" aria-label="'+(zh?'回到今天':'Kembali ke hari ini')+'">' + (back?'':marker)+'<span class="date-stack"><strong>'+big+'</strong><span>'+sub+'</span></span></button>'
    +'<div class="v4-top-actions"><button class="v4-round appearance-toggle" onclick="MyShiftAppearance.cycle()" aria-label="'+(zh?'切換日夜外觀':'Ganti tampilan')+'">'+studioIcon('sun',18)+'</button>'
    +'<button class="v4-round v4-lang" data-a="lang" aria-label="'+(zh?'切換為印尼文':'Ganti ke bahasa Mandarin')+'">'+(zh?'中<i>ID</i>':'ID<i>中</i>')+'</button>'
    +'<button class="v4-round" data-a="tabMore" aria-label="'+(zh?'功能與設定':'Fitur dan pengaturan')+'">'+uiIcon('settings',20)+'</button></div></header>';
 };
 
+// Matched line weights for the five miniature instruments in the dock.
+function instrument(name){
+  const art={
+    today:'<circle cx="12" cy="12" r="9"/><path d="M12 5v2m7 5h-2M5 12h2m5 7v-2"/><path fill="currentColor" stroke="none" d="M16.6 7.4l-3 6.2-6.2 3 3-6.2z"/>',
+    calendar:'<rect x="3" y="4.5" width="18" height="16.5" rx="4"/><path d="M7.5 2v5M16.5 2v5M3 10h18M8 14h.15m3.85 0h.15M16 14h.15M8 17.5h.15m3.85 0h.15"/>',
+    pay:'<path d="M20 10V8a2 2 0 0 0-2-2H6C2 6 2 9 2 11v6a3 3 0 0 0 3 3h13a2 2 0 0 0 2-2v-2M3 7l12-4.4c1.6-.6 2.5.2 2.5 1.4v2"/><path d="M21.5 10h-6a3 3 0 1 0 0 6h6zM16 13h.25"/>',
+    weather:'<path d="M12 1.7v2M4.8 4.6l1.4 1.5M2 12h2m15.2-7.4-1.4 1.5M6.6 13a5.5 5.5 0 1 1 10.8-2.1"/><path d="M8 21a4 4 0 0 1 0-8c2-4.7 9-4.1 10 1a3.5 3.5 0 1 1 0 7Z"/>',
+    more:[3,13.5].map(x=>[3,13.5].map(y=>'<rect x="'+x+'" y="'+y+'" rx="2.4" width="7.5" height="7.5"/>').join('')).join('')
+  };
+  return '<svg width="23" height="23" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+art[name]+'</svg>';
+}
 /* ── 底部導覽 ── 同五個分頁與動作；強調色跟著今天的班別 */
 window.uiBottomNavHtml=function(){
   var zh=lang==='zh',defs=[['today','tabToday','today',zh?'今天':'Hari ini'],['calendar','tabCalendar','calendar',zh?'班表':'Jadwal'],['pay','tabPay','pay',zh?'薪資':'Gaji'],['weather','tabWeather','weather',zh?'天氣':'Cuaca'],['more','tabMore','more',zh?'更多':'Lainnya']];
   return '<nav class="v4-nav v4-s-'+todayShiftKey()+'" aria-label="'+(zh?'主要導覽':'Main navigation')+'">'+defs.map(function(d){var on=UI_TAB===d[0];
-    return '<button class="v4-nav-item'+(on?' on':'')+'" data-a="'+d[1]+'" aria-current="'+(on?'page':'false')+'"><span class="v4-nav-ic">'+uiIcon(d[2],22)+'</span><span class="v4-nav-tx">'+d[3]+'</span></button>'}).join('')+'</nav>';
+    return '<button class="v4-nav-item'+(on?' on':'')+'" data-a="'+d[1]+'" aria-current="'+(on?'page':'false')+'"><span class="v4-nav-ic">'+instrument(d[2])+'</span><span class="v4-nav-tx">'+d[3]+'</span></button>'}).join('')+'</nav>';
 };
 
 /* ── 班表助手 ── 同原內容：今日事項標籤、明日班別、下一段輪班休假、註記 */
@@ -49,8 +61,8 @@ function insight(action,cls,icon,small,strong,note,meta){
 window.uiWeatherPreviewHtml=function(){
   var zh=lang==='zh';
   if(!wxData)return insight('tabWeather','wx',studioIcon('cloud',22),zh?'目前天氣':'Cuaca sekarang',_wxLoading?(zh?'正在取得天氣':'Memuat cuaca'):(zh?'查看天氣與位置':'Lihat cuaca dan lokasi'),'','');
-  var d=wxData,now=_wxCurrentView(d),desc=(zh?WXZ:WXD)[now.code]||'',updated=_wxTimeLabel(d.sourceTime||d.updatedAt);
-  return insight('tabWeather','wx',studioWeatherSculpture(now.code),_wxStale()?(zh?'上次天氣':'Cuaca tersimpan'):(now.stationFresh?(zh?'雨量實測＋雲況推估':'Rain observation + cloud estimate'):(zh?'目前模式預報':'Current model forecast')),d.temp+'° <em>'+esc(desc)+'</em>',now.note?esc(now.note):'',esc(now.sourceLabel)+'<b>'+updated+'</b>');
+  var d=wxData,now=_wxCurrentView(d),desc=(zh?WXZ:WXD)[now.code]||'',updated=_wxTimeLabel(now.sourceTime||d.sourceTime||d.updatedAt);
+  return insight('tabWeather','wx',studioWeatherSculpture(now.code),_wxStale()?(zh?'上次天氣':'Cuaca tersimpan'):(now.statusLabel||(zh?'目前模式預報':'Prakiraan saat ini')),(now.temp??d.temp??'—')+'° <em>'+esc(desc)+'</em>',now.note?esc(now.note):'',esc(now.sourceLabel)+'<b>'+updated+'</b>');
 };
 window.uiPayPreviewHtml=function(y,m){
   var zh=lang==='zh',pv=latestClosedSalaryMonth();y=pv.y;m=pv.m;
@@ -58,7 +70,7 @@ window.uiPayPreviewHtml=function(y,m){
   var actual=est&&est.hasSlip&&!est.liveForecast?est.official:null;
   var value=actual?studioMoney(actual.net):(est?(est.dataPending?'—':studioMoney(est.net)):pp.tH+'h');
   var title=actual?(zh?'公司實領':'Gaji bersih'):est?salaryForecastTitle(est):(zh?'設定自動計薪':'Atur hitungan otomatis');
-  return insight('tabPay','pay',studioIcon('money',23),m+' 月 · '+title,value,'',actual?(zh?'薪資條記錄':'Slip tersimpan'):(zh?'班表自動計算':'Hitungan jadwal'));
+  return insight('tabPay','pay',studioIcon('money',23),m+(zh?' 月 · ':' · ')+title,value,'',actual?(zh?'薪資條記錄':'Slip tersimpan'):(zh?'班表自動計算':'Hitungan jadwal'));
 };
 
 /* ── 近期事項 ── */
@@ -78,13 +90,13 @@ window.uiUpcomingEventsHtml=function(y,m){
 window.uiTodayHeroHtml=function(){
   var zh=lang==='zh',timeline=experienceShiftTimeline(),row=timeline.row,s=row?row.shift:gs(TY,TM,TD),rule=row?row.rule:getShiftWorkRule(TY,TM,TD),time=studioShiftTime(rule),progress=timeline.progress||0;
   var lead=zh?'今天的節奏':'Ritme hari ini',value=zh?'尚未排班':'Belum ada shift',phase=zh?'設定輪班後顯示':'Atur jadwal Anda';
-  if(timeline.phase==='off'&&s==='休'){var run=experienceRestRun(TY,TM,TD);lead=zh?'把時間留給自己':'Waktu untuk diri sendiri';value=zh?'今天休息':'Hari libur';phase=run?(zh?'接下來連休 '+run.count+' 天':'Libur '+run.count+' hari mulai hari ini'):(zh?'今日不需出勤':'Tidak perlu bekerja hari ini')}
-  else if(timeline.phase==='upcoming'){lead=zh?'距離上班':'Mulai dalam';value=uiFormatDuration(timeline.remaining);phase=zh?'準備迎接下一班':'Bersiap untuk shift'}
+  if(timeline.phase==='off'&&s==='休'){var run=experienceRestRun(TY,TM,TD);lead=zh?'輪班休假':'Libur shift';value=zh?'今天休息':'Hari libur';phase=run?(zh?'接下來連休 '+run.count+' 天':'Libur '+run.count+' hari mulai hari ini'):(zh?'今日不需出勤':'Tidak perlu bekerja hari ini')}
+  else if(timeline.phase==='upcoming'){lead=zh?'距離上班':'Mulai dalam';value=uiFormatDuration(timeline.remaining);phase=zh?'尚未開始':'Belum mulai'}
   else if(timeline.phase==='running'){lead=zh?'距離排定下班':'Selesai terjadwal dalam';value=uiFormatDuration(timeline.remaining);phase=timeline.previous?(zh?'昨日夜班 · 跨日延續':'Shift kemarin · lewat tengah malam'):timeline.stage==='overtime'?(zh?'排定加班時段':'Waktu lembur terjadwal'):(zh?'班次進行中':'Shift berlangsung')}
-  else if(timeline.phase==='finished'){lead=zh?'辛苦了，今天':'Terima kasih, hari ini';value=zh?'班次已完成':'Shift selesai';phase=zh?'今日排定班次完成':'Jadwal hari ini selesai'}
+  else if(timeline.phase==='finished'){lead=zh?'今日出勤':'Jadwal hari ini';value=zh?'班次已完成':'Shift selesai';phase=zh?'今日排定班次完成':'Jadwal hari ini selesai'}
   var rest=experienceRestRun(TY,TM,TD),nextOff=rest&&rest.offset>0?(zh?rest.offset+' 天後休假':'Libur dalam '+rest.offset+' hari'):s==='休'?(zh?'好好休息':'Selamat beristirahat'):(zh?'依目前輪班設定':'Sesuai pengaturan shift');
   var y=row?row.y:TY,m=row?row.m:TM,d=row?row.d:TD,day=calendarDayInfo(y,m,d),own=day.events.filter(function(e){return e.own||e.id==='annualL'||e.id==='typhoon'});
-  var taskText=day.events.length?(zh?day.events.length+' 項事項':day.events.length+' agenda'):day.leaveCount>0?(zh?day.leaveCount+' 人請假':day.leaveCount+' cuti'):(zh?'今日行程':'Agenda hari ini');
+  var taskText=day.events.length?(zh?day.events.length+' 項行程':day.events.length+' agenda'):(timeline.previous?(zh?'當班行程':'Agenda shift'):(zh?'今日行程':'Agenda hari ini'));
   var count=esc(value).replace(/(\d+)\s*(小時|分鐘|分|jam|mnt|menit|j|m)(?![a-z])/gi,'$1<small>$2</small>');
   var regMin=rule.regularMinutes!=null?rule.regularMinutes:Math.min(8,rule.shiftHours)*60,otMin=rule.overtimeMinutes!=null?rule.overtimeMinutes:Math.max(0,rule.shiftHours-8)*60,regular=regMin/60,ot=otMin/60;
   var core=rule.isWork?Math.round(progress)+'<small>%</small>':s==='休'?'OFF':'—';
@@ -94,30 +106,31 @@ window.uiTodayHeroHtml=function(){
     var ny=next.y,nm=next.m,nd=next.d,nr=next.rule,ns=next.shift;
     following='<button class="shift-next v4-s-'+sk(ns)+'" data-a="openDate" data-y="'+ny+'" data-m="'+nm+'" data-d="'+nd+'"><span>'+(zh?'下一個排定班次':'Shift berikut')+'</span><b>'+(zh?nm+'/'+nd:nd+'/'+nm)+' · '+esc(studioShiftLabel(ns))+' '+esc(studioShiftTime(nr).start)+'</b>'+uiIcon('chevron',16)+'</button>';
   }
-  return '<div class="v4-root v4-hero v4-s-'+sk(s)+'" aria-label="'+(zh?'今日班次':'Shift hari ini')+'">'
-     +'<div class="v4-orbit-tags"><span class="v4-tag"><i></i>'+tag+'</span><span class="v4-phase">'+phase+'</span></div>'
-   +'<div class="v4-hero-copy"><p class="v4-lead">'+lead+'</p><h1 class="v4-count'+(/\d/.test(value)?'':' text')+'">'+count+'</h1><p class="v4-ctx">'+(zh?m+'/'+d:d+'/'+m)+' '+(zh?'班表歸屬日':'Tanggal jadwal')+'</p></div>'
-   +following
+  var shiftMark=s==='晚'?'moon':s==='休'?'vacation':'sun';
+  return '<div class="v4-root v4-hero v4-s-'+sk(s)+'" data-phase="'+timeline.phase+'" aria-label="'+(zh?'今日班次':'Shift hari ini')+'">'
+   +'<div class="shift-display"><div class="v4-hero-copy"><div class="v4-orbit-tags"><span class="v4-tag">'+studioIcon(shiftMark,17)+tag+'</span><span class="v4-phase">'+phase+'</span></div><p class="v4-lead">'+lead+'</p><h1 class="v4-count'+(/\d/.test(value)?'':' text')+'">'+count+'</h1><p class="v4-ctx">'+(zh?m+'/'+d:d+'/'+m)+' '+(zh?'班表歸屬日':'Tanggal jadwal')+'</p></div>'
    +'<div class="v4-orbit" id="v4OrbitSlot" data-shift="'+esc(s||'')+'" data-work="'+(rule.isWork?1:0)+'" data-start="'+(rule.startMinute||0)+'" data-reg="'+regMin+'" data-ot="'+otMin+'">'
      +'<div class="v4-orbit-core" aria-hidden="true"><b>'+core+'</b><span>'+(rule.isWork?(zh?'排定進度':'Progres'):(zh?'今日狀態':'Hari ini'))+'</span></div>'
      +'<div class="v4-orbit-hours" aria-hidden="true"><i class="h6">06</i><i class="h12">12</i><i class="h18">18</i><i class="h0">00</i></div>'
-     +'<div class="v4-orbit-readout" role="status"></div>'
-     +'<div class="orbit-clock"><button type="button" data-step="-1" aria-label="'+(zh?'往前一小時':'Mundur satu jam')+'">−1 h</button><button type="button" data-step="0">'+(zh?'拖曳預看 · 點此回現在':'Geser · kembali ke kini')+'</button><button type="button" data-step="1" aria-label="'+(zh?'往後一小時':'Maju satu jam')+'">+1 h</button></div>'
+   +'</div></div>'
+   +'<div class="time-console"><div class="v4-orbit-readout" role="status" aria-live="polite"></div>'
+   +'<div class="orbit-clock"><button type="button" data-step="-1" aria-label="'+(zh?'往前一小時':'Mundur satu jam')+'">−1 h</button><button type="button" data-step="0">'+(zh?'拖動地球預看班次與天氣':'Geser untuk pratinjau')+'</button><button type="button" data-step="1" aria-label="'+(zh?'往後一小時':'Maju satu jam')+'">+1 h</button></div>'
    +'</div>'
    +(rule.isWork?'<div class="v4-line"><div class="v4-line-labels"><span>'+time.start+'</span><span>'+(zh?'班次進度':'Progres')+' '+Math.round(progress)+'%</span><span>'+time.end+'</span></div>'
      +'<div class="v4-track" style="--reg:'+(regular/rule.shiftHours*100)+'%;--p:'+progress.toFixed(1)+'%" role="progressbar" aria-label="'+(zh?'排定班次進度':'Progres jadwal')+'" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+Math.round(progress)+'"><span></span><i></i></div>'
      +'<div class="v4-segs"><span><i class="reg"></i>'+(zh?'正常班制':'Jam normal')+' '+regular+'h</span>'+(ot?'<span><i class="ot"></i>'+(zh?'排定加班':'Lembur terjadwal')+' '+ot+'h</span>':'')+'</div></div>'
     :'')
-   +'<div class="v4-hero-legacy">'+uiDayLeaveCountHtml(day)+'</div>'
+   +following
+   +'<div class="hero-record"><div class="v4-hero-legacy">'+uiDayLeaveCountHtml(day)+'</div>'
+   +'<div class="v4-hero-foot"><span>'+studioIcon('vacation',16)+nextOff+'</span><button data-a="openDate" data-y="'+y+'" data-m="'+m+'" data-d="'+d+'">'+studioIcon('event',16)+taskText+uiIcon('chevron',14)+'</button></div></div>'
    +(own.length?'<div class="v4-own">'+own.map(function(e){return '<span>'+esc(e.label)+'</span>'}).join('')+'</div>':'')
-   +'<div class="v4-hero-foot"><span>'+studioIcon('vacation',16)+nextOff+'</span><button data-a="openDate" data-y="'+y+'" data-m="'+m+'" data-d="'+d+'">'+studioIcon('event',16)+taskText+uiIcon('chevron',14)+'</button></div>'
   +'</div>';
 };
 
 /* ── 常用操作 ── 同四個動作 */
 window.uiQuickToolsHtml=function(){
   var zh=lang==='zh';
-  function b(attr,icon,label){return '<button '+attr+'><span>'+icon+'</span><b>'+label+'</b></button>'}
+  function b(attr,icon,label){return '<button data-depth '+attr+'><span>'+icon+'</span><b>'+label+'</b></button>'}
   return '<div class="v4-root v4-dock" role="group" aria-label="'+(zh?'常用操作':'Tindakan cepat')+'">'
    +b('onclick="experienceOpenDay(\'leave\')"',studioIcon('leave',22),zh?'請假':'Cuti')
    +b('onclick="experienceOpenDay(\'shift\')"',uiIcon('refresh',22),zh?'調班／事項':'Shift / agenda')
@@ -185,7 +198,7 @@ window.MyShiftV4={scrubText:function(dt){
     if(typeof wxData!=='undefined'&&wxData&&!_wxStale()){
       var point=experienceWeatherAt(dt,wxData);
       if(point&&point.temp!==null)out.push(Math.round(point.temp)+'°');
-      if(point&&point.pop!==null)out.push((zh?'降雨機率 ':'Hujan ')+Math.round(point.pop)+'%');
+      if(point&&point.pop!==null&&point.pop>=0&&point.pop<=100)out.push((zh?'降雨機率 ':'Hujan ')+Math.round(point.pop)+'%');
     }
   }catch(e){}
   return out.join(' · ');

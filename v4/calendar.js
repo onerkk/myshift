@@ -1,7 +1,7 @@
 /* MyShift v4 — 班表頁（月曆／每日清單）
    資料全部來自原本的 calendarDayInfo / calendarHolidayRuns / experienceMonthDates 等函式；這裡只重寫畫面。
    動作（data-a）與原版相同：prev / next / today / open / openDate / calendarView / calendarFilter / calendarReload / almToday。
-   新增：左右滑動月曆換月、本月班別比例條。 */
+   月份面板支援直接跳年選月、鍵盤在週間切換、標記同班別。原始班表不受標記影響。 */
 (function(){
 'use strict';
 const SK={'早':'early','中':'mid','晚':'night','休':'off'},sk=s=>SK[s]||'none';
@@ -31,9 +31,34 @@ window.uiCalendarTodayAnchorHtml=function(){
   </button>`;
 
 };
+// Local view state survives weather refreshes, and never changes shift or payroll data.
+let markedShift='',markedMonth='';
 window.uiMonthSummaryHtml=function(st,workDays){
-  const zh=lang==='zh',defs=[{key:'早',tone:'early',label:zh?'早班':'Pagi'},{key:'晚',tone:'night',label:zh?'晚班':'Malam'},...(Number(st['中']||0)>0?[{key:'中',tone:'mid',label:zh?'中班':'Siang'}]:[]),{key:'休',tone:'off',label:zh?'休假':'Libur'}];
-  return `<div class="v4-msum"><div class="v4-msum-head"><h2>${zh?'本月出勤':'Hari kerja'}</h2><span><strong>${workDays}</strong> ${zh?'天':'hari'}</span></div><div class="v4-msum-grid">${defs.map(x=>`<div class="v4-s-${x.tone}"><span><i></i>${x.label}</span><strong>${Number(st[x.key]||0)}</strong></div>`).join('')}</div></div>`;
+  const zh=lang==='zh',canMark=UI_CAL_VIEW==='month';
+  const defs=[['早',zh?'早班':'Pagi'],['晚',zh?'晚班':'Malam'],...(st['中']?[['中',zh?'中班':'Siang']]:[]),['休',zh?'輪休':'Libur']];
+  const total=workDays+(st['休']||0);
+  let n=0;
+  const arcs=defs.map(([key])=>{
+    if(!st[key])return '';
+    const offset=100*n/total,length=100*st[key]/total;
+    n+=st[key];
+    return `<circle class="v4-s-${sk(key)}" cx="32" cy="32" r="27" stroke="var(--s)" stroke-width="5" pathLength="100" stroke-dasharray="${length===100?100:length-.9} 100" stroke-dashoffset="${-offset}"/>`;
+  }).join('');
+  const current=defs.find(([key])=>sk(key)===markedShift);
+  const hint=current
+    ?(zh?`已標出 ${st[current[0]]} 天${current[1]}，再點一次取消`:`${st[current[0]]} hari ${current[1]} ditandai · ketuk lagi untuk batal`)
+    :(zh?'點班別標出日期，再點一次取消':'Ketuk shift untuk menandai atau membatalkan');
+  const counts=defs.map(([key,label])=>{
+    const count=st[key]||0,content=`<span><i></i>${label}</span><strong>${count}</strong>`;
+    if(!canMark||!count)return `<div class="v4-s-${sk(key)}">${content}</div>`;
+    return `<button type="button" class="v4-s-${sk(key)}" id="cal-mark-${sk(key)}" data-mark-shift="${sk(key)}" aria-pressed="${markedShift===sk(key)}" aria-label="${zh?`標出${label}，${count} 天`:`Tandai ${label}, ${count} hari`}">${content}</button>`;
+  }).join('');
+  return `<div class="v4-msum">
+    <div class="v4-msum-head"><svg viewBox="0 0 64 64" fill="none" aria-hidden="true"><circle cx="32" cy="32" r="27" stroke="#b8ddff22" stroke-width="5"/>${arcs}</svg>
+      <h2>${zh?'出勤':'Kerja'}</h2><span><strong>${workDays}</strong> ${zh?'天':'hari'}</span></div>
+    <div class="v4-msum-grid">${counts}</div>
+    ${canMark&&total?`<p class="c-mark-hint" role="status">${hint}</p>`:''}
+  </div>`;
 };
 window.uiCalendarBreakStripHtml=function(y,m){
   const runs=calendarHolidayRuns(y,m);if(!runs.length)return'';const wk=t('wk'),zh=lang==='zh';
@@ -96,19 +121,19 @@ function calendarWeekHtml(week){
     const weekdayLabel=(zh?'週':'')+wk[weekday];
     const action=monthDateAction(day),hasNotes=day.events.length||day.adjusted||day.holiday||day.publicOff||day.breakLabel;
     const lunar=S.showLunar?lunarCellText(y,m,d):'';
-    const monthLabel=zh?`${m}月`:['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'][m-1];
     const fullShift=shift==='休'?(zh?'輪班休假':'Libur shift'):studioShiftLabel(shift);
     const shortShift=shift==='休'?(zh?'輪休':'Libur'):shift?uiShiftShort(shift):(zh?'未排':'—');
     const aria=[`${y}/${m}/${d}`,weekdayLabel,today?(zh?'今天':'Hari ini'):'',fullShift,
       day.publicOff?(zh?'國定假日':'Libur nasional'):'',day.holiday,...day.events.map(e=>e.label),
       day.adjusted?(zh?'已調班':'Shift diubah'):'',calendarLeaveLabel(day),day.breakLabel].filter(Boolean).join(', ');
-    const classes=['v4-cell','v4-s-'+sk(shift),inMonth?'':'adj',today?'today':'',weekend?'we':'',day.publicOff?'hol':'',day.breakLabel?'brk':'',hasNotes?'has-notes':''].filter(Boolean).join(' ');
+    const classes=['v4-cell','v4-s-'+sk(shift),inMonth?'':'adj',inMonth&&markedShift===sk(shift)?'marked':'',today?'today':'',weekend?'we':'',day.publicOff?'hol':'',day.breakLabel?'brk':'',hasNotes?'has-notes':''].filter(Boolean).join(' ');
     const ribbon=!people&&shift?' '+[week[i-1]?.shift===shift?'joins-prev':'',week[i+1]?.shift===shift?'joins-next':'','shift-run'].filter(Boolean).join(' '):'';
-    const tag=!inMonth&&(d===1||weekday===0)?monthLabel:'';
-    cells.push(`<button type="button" class="${classes}${ribbon}" ${action} aria-current="${today?'date':'false'}" aria-label="${esc(aria)}"${lunar?` aria-describedby="cal-lunar-${day.key}"`:''} data-date="${day.key}" data-month-offset="${day.monthOffset}">
-      <b class="c-num">${d}</b>${people?`<span class="c-leave${day.leaveCount>0?' has':''}"><b>${day.leaveCount??'—'}</b></span>`:`<span class="c-shift">${esc(shortShift)}</span>`}
+    const annotated=!inMonth&&(d===1||weekday===0);
+    const number=!annotated?d:zh?`<span class="c-tags">${m}/</span>${d}`:`${d}<span class="c-tags">/${m}</span>`;
+    const countState=!people?'':day.leaveCount===null?' unknown':day.leaveCount>0?' with-leave':'';
+    cells.push(`<button type="button" class="${classes}${ribbon}${countState}" ${action} aria-current="${today?'date':'false'}" aria-label="${esc(aria)}"${lunar?` aria-describedby="cal-lunar-${day.key}"`:''} id="cal-date-${day.key}" data-date="${day.key}" data-month-offset="${day.monthOffset}">
+      <b class="c-num${annotated?' dated':''}">${number}</b>${people?`<span class="c-leave${day.leaveCount>0?' has':''}"><b>${day.leaveCount??'—'}</b></span>`:`<span class="c-shift">${esc(shortShift)}</span>`}
       ${lunar?`<span class="c-lunar" id="cal-lunar-${day.key}">${lunar}</span>`:''}
-      ${tag?`<span class="c-tags">${tag}</span>`:''}
       <template class="v4-day-preview"><strong>${m}/${d} ${esc(weekdayLabel)} · ${esc(fullShift)}</strong><div class="peek-items">${chipsHtml(day)||`<span>${zh?'當天沒有標記事項':'Tidak ada agenda hari ini'}</span>`}</div>${day.leaveCount>0?`<small>${esc(calendarLeaveLabel(day))}</small>`:''}</template>
     </button>`);
   }
@@ -121,8 +146,121 @@ function monthGridHtml(days){
   for(let i=0;i<days.length;i+=7)weeks.push(calendarWeekHtml(days.slice(i,i+7)));
   return `<div class="v4-grid"><div class="v4-wk" aria-label="${zh?'星期':'Hari'}">${t('wk').map((w,i)=>`<div class="${i===0||i===6?'we':''}">${w}</div>`).join('')}</div>
     <div class="v4-cells">${weeks.join('')}</div></div>
-    <div class="v4-cal-key"><span><i></i>${zh?'有事項，長按日期預覽，放開收起':'Ada agenda · tahan tanggal untuk melihat, lepas untuk menutup'}</span>${UI_CAL_VIEW==='people'?`<span>${zh?'— 人數待確認':'— Data belum tersedia'}</span>`:''}</div>`;
+    <div class="v4-cal-key"><span><i></i>${zh?'有事項 · 長按預覽，放開收起':'Ada agenda · tahan tanggal untuk pratinjau'}</span>${UI_CAL_VIEW==='people'?`<span>${zh?'— 人數待確認':'— Data belum tersedia'}</span>`:''}</div>`;
 }
+
+const indoMonths=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+function monthPanel(ml,context,isNow){
+  const zh=lang==='zh',y=S.yr,m=S.mo;
+  const views=[['month','calendar',zh?'班別':'Shift'],['people','user',zh?'請假人數':'Jumlah cuti'],['agenda','event',zh?'每日清單':'Agenda']];
+  return `<div class="v4-calhead">
+    <h1 aria-live="polite"><button id="cal-month-trigger" type="button" aria-haspopup="dialog" aria-label="${ml}，${zh?'選擇年月':'Pilih bulan dan tahun'}"><b>${zh?`${m}<small>月</small>`:indoMonths[m-1]}</b><span>${y}</span>${uiIcon('chevron',17)}</button></h1>
+    <div class="v4-calhead-nav">
+      <button type="button" class="v4-round prev" id="cal-previous" data-a="prev" aria-label="${zh?'上個月':'Bulan sebelumnya'}">${uiIcon('chevron',19)}</button>
+      <button type="button" class="v4-pill${isNow?' on':''}" id="cal-current" data-a="today">${zh?'本月':'Bulan ini'}</button>
+      <button type="button" class="v4-round next" id="cal-next" data-a="next" aria-label="${zh?'下個月':'Bulan berikutnya'}">${uiIcon('chevron',19)}</button>
+    </div>
+    ${context?`<p>${esc(context)}</p>`:''}
+  </div>
+  <div class="v4-switch" role="group" aria-label="${zh?'班表顯示方式':'Tampilan jadwal'}">
+    ${views.map(([id,icon,label])=>`<button type="button" id="calendar-view-${id}" data-a="calendarView" data-view="${id}" aria-pressed="${UI_CAL_VIEW===id}">${studioIcon(icon,16)}${label}</button>`).join('')}
+  </div>`;
+}
+function calendarUtilities(){
+  const zh=lang==='zh';
+  return `<div class="calendar-utils">
+    <button type="button" id="cal-lunar-toggle" data-a="lunar" aria-pressed="${!!S.showLunar}">${uiIcon('moon',16)}${zh?'農曆':'Lunar'}</button>
+    <button type="button" data-a="share">${uiIcon('share',16)}${zh?'分享班表':'Bagikan jadwal'}</button>
+  </div>`;
+}
+
+/* Selecting a distant month should make a single data request, not load every month in between.
+   Keep the chooser outside #app so background weather updates do not reset the selected year. */
+function openMonthPicker(){
+  if(document.querySelector('.cal-picker'))return;
+  const zh=lang==='zh',dlg=document.createElement('dialog'),lower=Math.min(S.yr,1900),upper=Math.max(S.yr,2099);
+  dlg.className='cal-picker';dlg.setAttribute('aria-labelledby','cal-picker-heading');
+  dlg.innerHTML=`<header><h2 id="cal-picker-heading">${zh?'選擇年月':'Pilih bulan dan tahun'}</h2>
+    <button type="button" data-dismiss aria-label="${zh?'關閉':'Tutup'}">×</button></header>
+    <div class="cp-year">
+      <button type="button" data-step="-1" aria-label="${zh?'上一年':'Tahun sebelumnya'}">${uiIcon('chevron',18)}</button>
+      <select aria-label="${zh?'年份':'Tahun'}">${Array.from({length:upper-lower+1},(_,i)=>`<option${lower+i===S.yr?' selected':''} value="${lower+i}">${lower+i}${zh?' 年':''}</option>`).join('')}</select>
+      <button type="button" data-step="1" aria-label="${zh?'下一年':'Tahun berikutnya'}">${uiIcon('chevron',18)}</button>
+    </div>
+    <div class="cp-month">${indoMonths.map((label,i)=>`<button type="button" data-month="${i+1}">${zh?`${i+1} 月`:label}</button>`).join('')}</div>
+    <button type="button" class="cp-current">${zh?'回到本月':'Bulan ini'}</button>`;
+  const year=dlg.querySelector('select');
+  function update(){
+    const y=Number(year.value);
+    dlg.querySelector('[data-step="-1"]').disabled=y===lower;
+    dlg.querySelector('[data-step="1"]').disabled=y===upper;
+    for(const btn of dlg.querySelectorAll('[data-month]')){
+      const m=Number(btn.dataset.month);
+      btn.setAttribute('aria-pressed',String(y===S.yr&&m===S.mo));
+      btn.setAttribute('aria-current',y===TY&&m===TM?'date':'false');
+    }
+  }
+  year.onchange=update;
+  dlg.onclick=e=>{
+    const btn=e.target.closest('button');
+    if(!btn){
+      if(e.target===dlg){
+        const b=dlg.getBoundingClientRect();
+        if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)dlg.close();
+      }
+      return;
+    }
+    if(btn.dataset.step){year.value=String(Number(year.value)+Number(btn.dataset.step));update();return}
+    dlg.close();
+    if(btn.hasAttribute('data-dismiss')||UI_TAB!=='calendar'||S.step!=='cal')return;
+    if(btn.classList.contains('cp-current')){document.getElementById('cal-current')?.click();return}
+    const y=Number(year.value),m=Number(btn.dataset.month);
+    if(y<lower||y>upper||!(m>=1&&m<=12)||y===S.yr&&m===S.mo)return;
+    if(typeof MyShiftNavigation!=='undefined')MyShiftNavigation.beforeChange();
+    slide(y*12+m>S.yr*12+S.mo?'r':'l');
+    S.yr=y;S.mo=m;loadLeaves();loadAdminEv();render();
+  };
+  function dismiss(){if(dlg.open)dlg.close()}
+  window.addEventListener('popstate',dismiss);
+  dlg.addEventListener('close',()=>{
+    window.removeEventListener('popstate',dismiss);dlg.remove();
+    document.getElementById('cal-month-trigger')?.focus({preventScroll:true});
+    document.dispatchEvent(new Event('myshift:panorama-end'));
+  },{once:true});
+  update();document.body.append(dlg);dlg.showModal();
+  dlg.querySelector('[aria-pressed=true]')?.focus();
+}
+
+function markDates(button){
+  markedShift=markedShift===button.dataset.markShift?'':button.dataset.markShift;
+  markedMonth=S.yr+'-'+S.mo;
+  render();
+  if(markedShift)requestAnimationFrame(()=>{
+    const grid=document.querySelector('.v4-month .v4-grid');
+    if(grid&&grid.getBoundingClientRect().top<0)grid.scrollIntoView({block:'start'});
+  });
+}
+
+document.addEventListener('click',e=>{
+  if(e.target.closest?.('#cal-month-trigger'))openMonthPicker();
+  const mark=e.target.closest?.('.v4-month [data-mark-shift]');if(mark)markDates(mark);
+  const filter=e.target.closest?.('.screen-calendar [data-a=calendarFilter]');
+  if(filter)requestAnimationFrame(()=>{
+    const active=document.querySelector('.v4-month .v4-filters [aria-pressed=true]');
+    if(!active)return;
+    active.scrollIntoView({block:'nearest',inline:'center'});
+    if(filter.classList.contains('v4-hl-tile'))active.focus({preventScroll:true});
+  });
+});
+document.addEventListener('keydown',e=>{
+  const cell=e.target.closest?.('.v4-month .v4-cell');
+  if(!cell||e.metaKey||e.ctrlKey||e.altKey)return;
+  const cells=Array.from(cell.closest('.v4-grid').querySelectorAll('.v4-cell')),i=cells.indexOf(cell);
+  const offsets={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7,Home:-(i%7),End:6-i%7};
+  if(!Object.prototype.hasOwnProperty.call(offsets,e.key))return;
+  const dest=cells[i+offsets[e.key]];
+  if(dest){e.preventDefault();dest.focus()}
+});
 
 window.uiCalendarPageHtml=function(){
   const zh=lang==='zh',y=S.yr,m=S.mo;
@@ -135,12 +273,20 @@ window.uiCalendarPageHtml=function(){
     return {...day,...date,publicOff:isTWOff(day.y,day.m,day.d),breakLabel:breaks.get(day.key)||''};
   });
   const days=gridDays.filter(day=>day.inMonth),st={};days.forEach(day=>{if(day.shift)st[day.shift]=(st[day.shift]||0)+1});
+  if(UI_CAL_VIEW!=='month'||markedMonth!==y+'-'+m||!Object.keys(st).some(key=>sk(key)===markedShift))markedShift='';
   const workDays=Object.entries(st).filter(([s])=>s!=='休').reduce((n,[,v])=>n+v,0);
   const ml=zh?`${y} 年 ${m} 月`:`${String(m).padStart(2,'0')} / ${y}`;
   const context=[(RN[lang]&&RN[lang][S.rt])||S.rt||'',S.unit&&S.unit!=='__all'?S.unit:S.unit==='__all'?(zh?'全部單位':'Semua unit'):''].filter(Boolean).join(' · ');
   const isNow=y===TY&&m===TM;
-  return `<section class="v4-root v4-slab v4-month" data-depth aria-label="${ml}">${uiCalendarTodayAnchorHtml()}<div class="v4-calhead"><div class="v4-calhead-title"><h1 aria-label="${ml}">${zh?`${m}<small>月</small>`:`${String(m).padStart(2,'0')}`}</h1><p><b>${y}</b>${context?' · '+esc(context):''}</p></div><div class="v4-calhead-nav"><button class="v4-round prev" data-a="prev" aria-label="${zh?'上個月':'Bulan sebelumnya'}">${uiIcon('chevron',18)}</button><button class="v4-pill${isNow?' on':''}" data-a="today">${zh?'本月':'Bulan ini'}</button><button class="v4-round next" data-a="next" aria-label="${zh?'下個月':'Bulan berikutnya'}">${uiIcon('chevron',18)}</button></div></div>`
-   +`<div class="v4-switch" role="group" aria-label="${zh?'班表顯示方式':'Tampilan jadwal'}">${[['month',zh?'班別':'Shift'],['people',zh?'請假人數':'Jumlah cuti'],['agenda',zh?'每日清單':'Agenda']].map(([id,label])=>`<button id="calendar-view-${id}" data-a="calendarView" data-view="${id}" aria-pressed="${UI_CAL_VIEW===id}">${label}</button>`).join('')}</div>${S.showLunar?lunarTodayStrip():''}${UI_CAL_VIEW==='agenda'?calendarAgendaHtml(days):monthGridHtml(gridDays)}${calendarDataNoticeHtml(y,m)}${uiMonthSummaryHtml(st,workDays)}</section>`
+  return `<section class="v4-root v4-slab v4-month" data-depth data-cal-mode="${UI_CAL_VIEW}" aria-label="${ml}">
+    ${monthPanel(ml,context,isNow)}
+    <div class="cal-content">
+      ${S.showLunar?lunarTodayStrip():''}
+      ${UI_CAL_VIEW==='agenda'?calendarAgendaHtml(days):monthGridHtml(gridDays)}
+      ${calendarDataNoticeHtml(y,m)}
+    </div>
+    <div class="cal-detail">${uiCalendarTodayAnchorHtml()}${uiMonthSummaryHtml(st,workDays)}${calendarUtilities()}</div>
+  </section>`
    +uiCalendarRestPlanHtml(y,m)+uiCalendarBreakStripHtml(y,m)+calendarHighlightsHtml(days)+uiQuickToolsHtml()+uiCalendarHolidaysHtml(days)+uiCalendarNoticesHtml(days)+uiUpcomingEventsHtml(y,m);
 };
 
@@ -216,7 +362,7 @@ document.addEventListener('touchend',e=>{
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.v4-calhead-nav [data-a=prev],.v4-calhead-nav [data-a=next]');if(b&&e.isTrusted)slide(b.dataset.a==='next'?'r':'l')},true);
 function slide(dir){
   if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-  const old=document.querySelector('.v4-cells');let tries=0;
+  const old=document.querySelector('.v4-cells');if(!old)return;let tries=0;
   (function wait(){requestAnimationFrame(()=>{const g=document.querySelector('.v4-cells');if(g&&g!==old)g.classList.add('in-'+dir);else if(++tries<8)wait()})})();
 }
 if(typeof render==='function')render();

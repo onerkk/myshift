@@ -2,6 +2,11 @@
 'use strict';
 const MyShiftShare=(()=>{
   const themes={
+    orbit:{paper:'#060f22',paperEnd:'#132440',ink:'#f0f6ff',muted:'#c1d7f3',faint:'#97adc6',line:'#314460',lineStrong:'#526d92',panel:'#192f4a',panelEnd:'#0d1a34',gold:'#ffd49b',goldLine:'#81bcf0',shadow:'#03071490',highlight:'#c9ebff5a',
+      heroA:'#214565',heroB:'#0c1635',heroInk:'#fff9f1',heroMuted:'#daf0ff',heroGold:'#ffdaa0',heroArt:'#9edbff',weekend:'#ffb8ae',
+      today:['#225875','#13365c','#fff5d6','#ffdb99'],outside:'#10213a',
+      shifts:{早:['#103e43','#8bf0ce','#c1f9ed'],晚:['#302f5b','#cbb9ff','#ede1ff'],中:['#4c3929','#ffd68d','#ffeac8'],休:['#21344e','#aaccf5','#dbecfe'],unknown:['#192c45','#acbfde','#dee7ff']},
+      cat:{holiday:['#ffafa3','#ffcec4'],own:['#ffcc89','#ffe4b6'],other:['#a7ddfb','#d5e8fd'],adjusted:['#8ce3ce','#adf5eb']}},
     jade:{paper:'#edefe7',paperEnd:'#dde5d9',ink:'#17352c',muted:'#5d7367',faint:'#8a9b8f',line:'#c7d1c4',lineStrong:'#abb9ad',panel:'#f8f9f3',panelEnd:'#eef2e9',gold:'#8d7034',goldLine:'#c2a862',shadow:'#1a3f3120',highlight:'#ffffffcc',
       heroA:'#2b5a45',heroB:'#0b3529',heroInk:'#f7f2de',heroMuted:'#c6d7c0',heroGold:'#e6d3a0',heroArt:'#e9d9a3',weekend:'#a4555c',
       today:['#2d6a51','#154636','#fbf3d9','#d9c98a'],outside:'#eceee8',
@@ -115,8 +120,10 @@ const MyShiftShare=(()=>{
   }
   async function renderCanvas(model,style='jade'){
     if(document.fonts)await Promise.race([document.fonts.ready,new Promise(resolve=>setTimeout(resolve,1800))]);
-    const outputWidth=3840,W=1440,renderScale=outputWidth/W,p={...(themes[style]||themes.jade),renderScale},night=style==='night',{zh}=model;
-    const pad=60,inner=W-pad*2,gap=10,gridPad=22,cellW=(inner-gridPad*2-gap*6)/7,cellH=204;
+    const outputWidth=3840,W=1440,renderScale=outputWidth/W,p={...(themes[style]||themes.jade),renderScale},orbit=style==='orbit',night=style==='night'||orbit,{zh}=model;
+    const pad=60,inner=W-pad*2,gap=10,gridPad=22,cellW=(inner-gridPad*2-gap*6)/7;
+    // Today's extra shift label needs room for both "+N agenda" and the anonymous leave count.
+    const cellH=model.cells.some(day=>day.today&&day.parts.length>3&&(day.leaveCount===null||day.leaveCount>0))?220:204;
     const cv=document.createElement('canvas'),c=cv.getContext('2d'),font=getComputedStyle(document.body).fontFamily||'system-ui, sans-serif';
     if(!c)throw Error(zh?'瀏覽器無法繪製圖片':'Browser tidak dapat membuat gambar');
     const context=[model.rotation,model.unit].filter(Boolean).join('  ·  ');
@@ -138,10 +145,26 @@ const MyShiftShare=(()=>{
     panel(c,pad,heroY,inner,heroH,30,p.heroA,p.heroB,{...p,line:'#6f8d73',highlight:'#f4f4d548',shadow:'#0a241c66'});
     c.save();round(c,pad+1,heroY+1,inner-2,heroH-2,30);c.clip();
     const glow=c.createRadialGradient(W-pad-200,heroY+heroH/2,0,W-pad-200,heroY+heroH/2,420);glow.addColorStop(0,'#eadd9d30');glow.addColorStop(1,'#dcc78c00');c.fillStyle=glow;c.fillRect(pad,heroY,inner,heroH);
-    seasonArt(c,model.m,pad+inner*.36,heroY+14,inner*.28,heroH-28,p.heroArt);
+    if(orbit){
+      // A calendar dial with one tick per date. Only this theme uses raised blue glass.
+      c.save();c.translate(W-pad-366,heroY+heroH/2);
+      const aura=c.createRadialGradient(0,0,36,0,0,245);
+      aura.addColorStop(0,'#081633');aura.addColorStop(.35,'#66ceff51');aura.addColorStop(1,'#8b7bff00');
+      c.fillStyle=aura;c.fillRect(-245,-245,490,490);
+      for(let i=0;i<3;i++){
+        c.beginPath();c.ellipse(-80,-5,318+i*80,112+i*41,-.32,0,Math.PI*2);
+        c.strokeStyle=['#84e3ff70','#afcbff52','#87abff35'][i];c.lineWidth=1.6;c.stroke();
+      }
+      for(const day of model.days){
+        const a=(day.d-1)/model.days.length*Math.PI*2-Math.PI/2;
+        c.beginPath();c.arc(0,0,116,a-.009,a+.009);
+        c.lineWidth=day.today?14:6;c.strokeStyle=day.today?p.heroGold:p.heroArt;c.stroke();
+      }
+      c.restore();
+    }else seasonArt(c,model.m,pad+inner*.36,heroY+14,inner*.28,heroH-28,p.heroArt);
     c.strokeStyle=p.goldLine+'66';c.lineWidth=1;round(c,pad+9.5,heroY+9.5,inner-19,heroH-19,23);c.stroke();
     c.restore();
-    panel(c,pad+34,heroY+34,56,58,17,'#eef0cc','#aac18d',{...p,line:'#a7bd8e',highlight:'#fffbeec0',shadow:'#061e2452'});glyph(c,'calendar',pad+45,heroY+46,34,'#274b33');
+    panel(c,pad+34,heroY+34,56,58,17,orbit?'#f3faff':'#eef0cc',orbit?'#80c6f8':'#aac18d',{...p,line:orbit?'#bbe6ff':'#a7bd8e',highlight:'#fffbeec0',shadow:'#061e2452'});glyph(c,'calendar',pad+45,heroY+46,34,'#274b33');
     c.fillStyle=p.heroInk;c.font='700 26px '+font;c.fillText(zh?'我的班表':'Jadwal Saya',pad+106,heroY+62);
     c.fillStyle=p.heroMuted;c.font='500 14px '+font;spaced(c,3.5);c.fillText('MY SHIFT  ·  MONTHLY PLANNER',pad+106,heroY+86);spaced(c,0);
     c.fillStyle=p.heroInk;c.font=(zh?'750 84px ':'700 66px ')+font;const monthText=zh?monthNames.zh[model.m-1]:monthNames.id[model.m-1];c.fillText(monthText,pad+34,heroY+196);
@@ -214,22 +237,48 @@ const MyShiftShare=(()=>{
   function revoke(){if(imageUrl)URL.revokeObjectURL(imageUrl);imageUrl='';readyFile=null;readyKey='';drawingKey='';busy=false;job++}
   function open(y,m){
     restore(y,m);
-    S.showShare=true;S.shareStyle=document.documentElement.dataset.theme==='dark'?'night':'jade';render();
+    S.showShare=true;S.shareStyle=document.body.classList.contains('v4')?'orbit':document.documentElement.dataset.theme==='dark'?'night':'jade';render();
   }
   function restore(y,m){revoke();active={y,m,owner:owner(),model:buildModel(y,m)}}
   function refresh(){if(!active||active.owner!==owner())return;restore(active.y,active.m);afterRender()}
   function html(){
-    const zh=lang==='zh',style=S.shareStyle==='night'?'night':'jade',model=active?.model;
-    return `<div class="modal-bg" data-a="closeShare"><section class="modal-sheet share-sheet" onclick="event.stopPropagation()" aria-labelledby="share-title"><header class="share-title-row"><span class="share-emblem">${studioIcon('calendar',24)}</span><div><h2 id="share-title">${zh?'分享班表':'Bagikan jadwal'}</h2><p>${model?`${model.y} / ${String(model.m).padStart(2,'0')}`:''} · ${zh?'個人月份海報':'Poster bulanan pribadi'}</p></div><button class="share-close" data-a="closeShare" aria-label="${zh?'關閉分享預覽':'Tutup pratinjau'}">×</button></header><div class="share-style-picker" role="group" aria-label="${zh?'圖片風格':'Gaya gambar'}"><button data-a="shareStyle" data-style="jade" aria-pressed="${style==='jade'}"><i class="share-style-swatch jade"></i><span><b>${zh?'晨光翡翠':'Giok pagi'}</b><small>${zh?'柔光・陶瓷立體':'Cahaya lembut'}</small></span></button><button data-a="shareStyle" data-style="night" aria-pressed="${style==='night'}"><i class="share-style-swatch night"></i><span><b>${zh?'暮色金邊':'Giok malam'}</b><small>${zh?'深綠・香檳光澤':'Hijau & emas'}</small></span></button></div><div class="share-preview-head"><span>4K PNG · 3840 px</span><div class="share-preview-tools"><button data-a="shareRefresh" aria-label="${zh?'使用最新資料更新預覽':'Perbarui pratinjau'}">${uiIcon('refresh',14)}</button><button id="share-zoom" data-a="shareZoom" aria-expanded="false">${uiIcon('search',14)}<span>${zh?'放大檢視':'Perbesar'}</span></button></div></div><div class="share-preview-frame" id="share-preview-frame" aria-busy="true"><div class="share-placeholder">${studioIcon('calendar',34)}<span>${zh?'正在製作班表…':'Menyiapkan jadwal…'}</span></div></div><p class="share-content-note">${zh?'包含你的假別與個人事項；同事只顯示匿名請假人數。':'Memuat cuti & agenda pribadi; rekan hanya ditampilkan sebagai jumlah anonim.'}</p><p id="share-status" class="share-status" role="status" aria-live="polite"></p><div class="share-actions"><button data-a="shareSave" disabled>${uiIcon('download',19)}${zh?'儲存圖片':'Simpan gambar'}</button><button class="share-primary" data-a="shareSend" disabled>${uiIcon('share',19)}${zh?'分享圖片':'Bagikan gambar'}</button></div></section></div>`;
+    const zh=lang==='zh',style=Object.hasOwn(themes,S.shareStyle)?S.shareStyle:'jade',model=active?.model;
+    const choices=[
+      ['orbit',zh?'星軌藍':'Orbit',zh?'冰藍光環':'Biru langit'],
+      ['jade',zh?'晨光翡翠':'Giok pagi',zh?'柔光陶瓷':'Cahaya pagi'],
+      ['night',zh?'暮色金邊':'Giok malam',zh?'深綠香檳':'Hijau emas']
+    ];
+    return `<div class="modal-bg" data-a="closeShare"><section class="modal-sheet share-sheet" onclick="event.stopPropagation()" aria-labelledby="share-title">
+      <header class="share-title-row">
+        <span class="share-emblem">${studioIcon('calendar',24)}</span>
+        <div><h2 id="share-title">${zh?'分享班表':'Bagikan jadwal'}</h2><p>${model?`${model.y} / ${String(model.m).padStart(2,'0')}`:''} · ${zh?'個人月份海報':'Poster bulanan'}</p></div>
+        <button class="share-close" data-a="closeShare" aria-label="${zh?'關閉分享預覽':'Tutup pratinjau'}">×</button>
+      </header>
+      <div class="share-style-picker" role="group" aria-label="${zh?'圖片風格':'Gaya gambar'}">
+        ${choices.filter(([key])=>key!=='orbit'||document.body.classList.contains('v4')).map(([key,label,note])=>`<button data-a="shareStyle" data-style="${key}" aria-pressed="${style===key}"><i class="share-style-swatch ${key}" aria-hidden="true"></i><span><b>${label}</b><small>${note}</small></span></button>`).join('')}
+      </div>
+      <div class="share-preview-head"><span><b>4K</b> PNG · 3840 px</span><div class="share-preview-tools">
+        <button data-a="shareRefresh" aria-label="${zh?'使用最新資料更新預覽':'Perbarui pratinjau'}">${uiIcon('refresh',17)}</button>
+        <button id="share-zoom" data-a="shareZoom" aria-controls="share-preview-frame" aria-expanded="false">${uiIcon('search',16)}<span>${zh?'放大檢視':'Perbesar'}</span></button>
+      </div></div>
+      <div class="share-preview-frame" id="share-preview-frame" aria-busy="true" tabindex="0" role="region" aria-label="${zh?'海報預覽，放大後可滑動':'Pratinjau poster. Geser setelah memperbesar.'}">
+        <div class="share-placeholder">${studioIcon('calendar',34)}<span>${zh?'正在製作班表…':'Menyiapkan jadwal…'}</span></div>
+      </div>
+      <div class="poster-note">
+        <p class="share-content-note">${studioIcon('shield',16)}<span>${zh?'含個人假別與事項，同事只顯示匿名請假人數。':'Cuti dan agenda Anda terlihat. Rekan hanya dihitung tanpa nama.'}</span></p>
+        <p id="share-status" class="share-status" role="status" aria-live="polite"></p>
+      </div>
+      <div class="share-actions"><button data-a="shareSave" disabled>${uiIcon('download',19)}${zh?'儲存圖片':'Simpan gambar'}</button><button class="share-primary" data-a="shareSend" disabled>${uiIcon('share',19)}${zh?'分享圖片':'Bagikan gambar'}</button></div>
+    </section></div>`;
   }
   function setStatus(message,error=false){const el=document.getElementById('share-status');if(el){el.textContent=message;el.classList.toggle('is-error',error)}}
-  function controls(ready){document.querySelectorAll('.share-actions button').forEach(el=>{el.disabled=!ready||busy})}
+  function controls(ready){document.querySelectorAll('.share-actions button,#share-zoom').forEach(el=>{el.disabled=!ready||busy})}
   async function afterRender(){
     const frame=document.getElementById('share-preview-frame');
     if(!S.showShare||!frame){if(active){revoke();active=null}return}
     if(!active||active.owner!==owner()){revoke();active=null;S.showShare=false;render();return}
     const language=lang==='zh'?'zh':'id';if(active.model.language!==language)active.model=buildModel(active.y,active.m);
-    const style=S.shareStyle==='night'?'night':'jade',key=`${active.y}-${active.m}|${style}|${language}|${active.owner}`;
+    const style=Object.hasOwn(themes,S.shareStyle)?S.shareStyle:'jade',key=`${active.y}-${active.m}|${style}|${language}|${active.owner}`;
     if(readyKey===key&&readyFile&&imageUrl){mount(frame);controls(true);return}
     if(drawingKey===key)return;
     const token=++job;drawingKey=key;readyFile=null;readyKey='';controls(false);frame.setAttribute('aria-busy','true');
@@ -247,9 +296,27 @@ const MyShiftShare=(()=>{
     frame.setAttribute('aria-busy','false');frame.dataset.shareStyle=S.shareStyle;let img=frame.querySelector('img');
     if(!img){img=document.createElement('img');img.alt=lang==='zh'?'4K 月份班表，包含班別、請假人數及月曆標示':'Kalender 4K, shift, jumlah cuti dan tanda agenda';img.draggable=false;frame.replaceChildren(img)}
     if(img.src!==imageUrl)img.src=imageUrl;
+    img.onclick=e=>{if(!frame.classList.contains('is-zoomed'))zoom(e)};
+
   }
-  function changeStyle(style){if(!['jade','night'].includes(style))return;S.shareStyle=style;busy=false;render()}
-  function zoom(){const frame=document.getElementById('share-preview-frame'),button=document.getElementById('share-zoom');if(!frame||!button)return;const on=frame.classList.toggle('is-zoomed');button.setAttribute('aria-expanded',String(on));const span=button.querySelector('span');if(span)span.textContent=lang==='zh'?(on?'適合寬度':'放大檢視'):(on?'Sesuai lebar':'Perbesar')}
+  function changeStyle(style){if(!Object.hasOwn(themes,style))return;S.shareStyle=style;busy=false;render()}
+  function zoom(pointer){
+    const frame=document.getElementById('share-preview-frame'),button=document.getElementById('share-zoom');
+    const img=frame?.querySelector('img');
+    if(!img||!button||button.disabled)return;
+    const box=img.getBoundingClientRect(),on=frame.classList.toggle('is-zoomed');
+    button.setAttribute('aria-expanded',String(on));
+    const span=button.querySelector('span');
+    if(span)span.textContent=lang==='zh'?(on?'顯示整張':'放大檢視'):(on?'Seluruhnya':'Perbesar');
+    // Keep the tapped date under the thumb when zooming. The toolbar opens at top left.
+    if(on&&pointer&&box.width&&box.height&&img.naturalWidth&&img.naturalHeight){
+      const fit=Math.min(box.width/img.naturalWidth,box.height/img.naturalHeight);
+      const x=.5+(pointer.clientX-box.left-box.width/2)/(img.naturalWidth*fit);
+      const y=.5+(pointer.clientY-box.top-box.height/2)/(img.naturalHeight*fit);
+      frame.scrollLeft=x*img.offsetWidth-frame.clientWidth/2;
+      frame.scrollTop=y*img.offsetHeight-frame.clientHeight/2;
+    }else{frame.scrollLeft=frame.scrollTop=0}
+  }
   function save(){
     if(!readyFile||!imageUrl||busy||active?.owner!==owner())return;
     const downloadUrl=URL.createObjectURL(readyFile),link=document.createElement('a');link.href=downloadUrl;link.download=readyFile.name;document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(downloadUrl),30000);

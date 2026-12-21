@@ -9,23 +9,46 @@ const googleBtn=zh=>`<button onclick="fbLogin()" class="auth-signin v4-btn v4-go
 
 window.rType=function(){
   const zh=lang==='zh',unitOpts=getUnits().map(u=>`<option value="${esc(u)}"${S.unit===u?' selected':''}>${esc(u)}</option>`).join('');
-  const cards=Object.keys(R).length?Object.entries(R).map(([k,v])=>{const w=v.c.filter(x=>x!=='休').length,o=v.c.filter(x=>x==='休').length,kinds=[...new Set(v.c)];
-    return `<button class="v4-rot" data-a="pick" data-k="${k}"><span class="v4-rot-badge">${w>9?k.substring(0,3):w+':'+o}</span><span class="v4-rot-copy"><b>${RN[lang]&&RN[lang][k]||k}</b><small>${v.h}h · ${v.c.length}${t('cyc')}</small><i class="v4-rot-strip" aria-hidden="true">${v.c.slice(0,24).map(x=>`<u class="v4-s-${sk(x)}"></u>`).join('')}</i></span>${uiIcon('chevron',18)}</button>`}).join(''):`<p class="v4-setup-warn">${zh?'⚠️ 尚未設定輪班規則，請管理員到後台設定':'⚠️ Belum ada aturan shift'}</p>`;
-  return `<div class="v4-setup"><div class="v4-setup-hero"><img src="${IMG.icon}" alt=""><h1>${t('app')}</h1><p>${t('desc')}</p></div>
-  <section class="v4-setup-card"><h3><i>1</i>${zh?'選擇單位':'Pilih Unit'}</h3><select id="unitSel" ${unitConfigAvailable()?'':' disabled'} aria-describedby="unitConfigHint" onchange="if(!changeSelectedUnit(this.value))this.value=getUnits().includes(S.unit)?S.unit:''"><option value="">${zh?'-- 請選擇 --':'-- Pilih --'}</option>${unitOpts}</select><div id="unitConfigHint">${unitConfigStatusHtml()}</div></section>
-  <section class="v4-setup-card"><h3><i>2</i>${zh?'選擇輪班制度':'Pilih pola shift'}</h3><div class="v4-rots">${cards}</div></section>
-  <section class="v4-setup-card"><h3><i>3</i>${t('alSetup')}</h3><p class="v4-setup-range">${alYRange(curALY())}</p><label class="v4-field"><span>${t('alTotal')}</span><input type="number" id="alTI" value="${getAL().total||''}" placeholder="0" min="0" step="0.5" inputmode="decimal"></label><p class="v4-hint">${t('alSkip')}</p></section>
-  ${!fbUser&&fbAuthReady?`<div class="v4-setup-auth">${googleBtn(zh)}</div>`:fbUser?`<p class="v4-setup-user">✅ ${esc(fbUser.displayName||fbUser.email||'')}</p>`:''}${langSeg()}</div>`;
+  const cards=Object.keys(R).length?Object.entries(R).map(([k,v])=>{
+    const shifts=v.c.filter(x=>x!=='休').length;
+    const first=esc(RN[lang]&&RN[lang][k]||k);
+    const days=v.c.length;
+    const count=zh?`上班 ${shifts} 天、休 ${days-shifts} 天`:`${shifts} hari kerja, ${days-shifts} hari libur`;
+    return `<button class="v4-rot" data-a="pick" data-k="${esc(k)}">
+      <span class="v4-rot-badge"><strong>${esc(String(v.h))}</strong><small>${zh?'小時':'jam'}</small></span>
+      <span class="v4-rot-copy"><b>${first}</b><small>${days} ${zh?'天循環':'hari'} · ${count}</small>
+        <i class="v4-rot-strip" aria-hidden="true">${v.c.slice(0,24).map(x=>`<u class="v4-s-${sk(x)}"></u>`).join('')}</i>
+      </span>${uiIcon('chevron',18)}</button>`}).join(''):`<p class="v4-setup-warn">${zh?'⚠️ 尚未設定輪班規則，請管理員到後台設定':'⚠️ Belum ada aturan shift'}</p>`;
+  return `<div class="v4-setup"><div class="v4-setup-hero">
+    <span class="ds-brand"><img src="./icons/icon-192x192.png" alt=""></span>
+    <div><h1>${t('app')}</h1><p>${t('desc')}</p></div>
+  </div>${langSeg()}
+  <section class="v4-setup-card"><h3><i>1</i><label for="unitSel">${zh?'選擇單位':'Pilih Unit'}</label></h3><select id="unitSel" ${unitConfigAvailable()?'':' disabled'} aria-describedby="unitConfigHint" onchange="if(!changeSelectedUnit(this.value))this.value=getUnits().includes(S.unit)?S.unit:''"><option value="">${zh?'-- 請選擇 --':'-- Pilih --'}</option>${unitOpts}</select><div id="unitConfigHint">${unitConfigStatusHtml()}</div></section>
+  <details class="v4-setup-card ds-annual">
+    <summary>${studioIcon('vacation',18)}<span>${zh?'年度特休（選填）':'Cuti tahunan (opsional)'}</span>${uiIcon('chevron',16)}</summary>
+    <p class="v4-setup-range">${alYRange(curALY())}</p>
+    <label class="v4-field"><span>${t('alTotal')}</span><input type="number" id="alTI" value="${getAL().total||''}" placeholder="0" min="0" step="0.5" inputmode="decimal"></label><p class="v4-hint">${t('alSkip')}</p>
+  </details>
+  <section class="v4-setup-card"><h3><i>2</i>${zh?'選擇輪班制度':'Pilih pola shift'}</h3><div class="ds-shift-key">${Object.keys(SK).map(x=>`<span class="v4-s-${sk(x)}">${sf(x)}</span>`).join('')}</div><div class="v4-rots">${cards}</div></section>
+  ${!fbUser&&fbAuthReady?`<div class="v4-setup-auth">${googleBtn(zh)}</div>`:fbUser?`<p class="v4-setup-user">✅ ${esc(fbUser.displayName||fbUser.email||'')}</p>`:''}</div>`;
 };
 function wizPage(q,step,ct){
-  return `<div class="v4-setup wiz"><div class="v4-wiz-top"><button class="v4-round" data-a="wb" aria-label="Back">${uiIcon('chevron',18)}</button><div><small>STEP ${step}</small><h1>${q}</h1></div><span class="v4-badge">${(RN[lang]&&RN[lang][S.rt])||S.rt||''}</span></div><div class="v4-wiz-steps" aria-hidden="true"><i class="on"></i><i class="${step==='2/2'?'on':''}"></i></div>${ct}</div>`;
+  return `<div class="v4-setup wiz"><div class="v4-wiz-top"><button class="v4-round" data-a="wb" aria-label="${lang==='zh'?'上一步':'Kembali'}">${uiIcon('chevron',18)}</button><div><small>${lang==='zh'?TM+'月'+TD+'日':TD+'/'+TM} · ${step}</small><h1>${q}</h1></div><span class="v4-badge">${esc((RN[lang]&&RN[lang][S.rt])||S.rt||'')}</span></div><div class="v4-wiz-steps" aria-hidden="true"><i class="on"></i><i class="${step==='2/2'?'on':''}"></i></div>${ct}</div>`;
 }
 window.wS=wizPage;
 window.rWiz=function(){
   const zh=lang==='zh',c=cyc();
   if(!R[S.rt]||!c.length){S.step='type';return rType()}
-  const opt=(attr,s,label)=>`<button class="v4-opt v4-s-${sk(s)}" ${attr}><span class="orb"></span><b>${label}</b></button>`;
-  const num=(attr,n)=>`<button class="v4-opt num" ${attr}><b>${t('dn').replace('#n#',n)}</b></button>`;
+  const icon={早:'sun',中:'clock',晚:'moon',休:'vacation'};
+  const opt=(attr,s,label)=>`<button class="v4-opt v4-s-${sk(s)}" ${attr}><span class="orb" aria-hidden="true">${studioIcon(icon[s]||'clock',28)}</span><b>${label}</b></button>`;
+  /* Use the exact position resolver used by the pick handler. Preview reflects the
+     base cycle only, independent of personal leave and exceptions. */
+  const num=(attr,n)=>{
+    const pos=S.wT==='w'?(typeof rW==='function'?rW(S.wS,n):null):(typeof rO==='function'?rO(S.wN,n):null);
+    const next=pos===null?null:c[(pos+1)%c.length];
+    return `<button class="v4-opt num v4-s-${sk(next)}" ${attr}><b>${t('dn').replace('#n#',n)}</b>
+      ${next?`<small>${zh?'明日排班':'Besok'} <strong>${sf(next)}</strong></small>`:''}</button>`;
+  };
   if(!S.wT){
     const allSh=[...new Set(c)];
     const login=!fbAuthReady?`<p class="v4-setup-user dim">${zh?'⏳ 檢查登入狀態...':'⏳ Checking login...'}</p>`:!fbUser?`<div class="v4-setup-auth">${googleBtn(zh)}</div>`:'';
@@ -44,7 +67,7 @@ window.rHelp=function(){
   const cell=(cls,inner)=>`<i class="mini ${cls}">${inner||''}</i>`;
   const step=(n,title,desc,cls='')=>`<div class="v4-help-step ${cls}"><i>${n}</i><div><h3>${title}</h3><p>${desc}</p></div></div>`;
   return `<div class="modal-bg" data-a="closeH"><div class="modal-sheet help-sheet v4-sheet v4-help" role="dialog" aria-modal="true" aria-label="${zh?'使用說明':'Panduan'}" onclick="event.stopPropagation()"><div class="modal-handle"></div>
-  <header class="v4-sheet-head"><div><p>${zh?'華新麗華 輪班管理系統':'Sistem Manajemen Shift'}</p><h2 class="modal-title">${zh?'我的班表 使用說明':'My Shift Panduan'}</h2></div><img class="v4-help-icon" src="${IMG.icon}" alt=""></header>
+  <header class="v4-sheet-head"><div><p>${zh?'華新麗華 輪班管理系統':'Sistem Manajemen Shift'}</p><h2 class="modal-title">${zh?'我的班表 使用說明':'My Shift Panduan'}</h2></div><img class="v4-help-icon" src="./icons/icon-192x192.png" alt=""></header>
   <section class="v4-card"><h3>${zh?'班表顏色說明':'Warna Jadwal'}</h3><div class="v4-help-grid">${sw('early',zh?'早班':'Pagi')}${sw('night',zh?'晚班':'Malam')}${sw('mid',zh?'中班':'Siang')}${sw('off',zh?'休假':'Libur')}</div></section>
   <section class="v4-card"><h3>${zh?'日曆標記說明':'Tanda Kalender'}</h3><div class="v4-help-grid marks">
     ${mark(cell('today','<b>28</b>'),zh?'今天（實心底色）':'Hari ini')}

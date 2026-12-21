@@ -1,0 +1,425 @@
+/* Signed-in and local tools share a compact set of tactile controls. */
+body.v4 :is(.screen-pay,.screen-more,.v4-setup) {
+  --ds-base:linear-gradient(145deg,#213358ed,#0c1930f5 65%,#13233def);
+  --ds-trim:inset 0 1px 1px #c7edff35,inset 0 -2px 3px #020b1f44,0 6px 12px #040d214d;
+  --ds-face:linear-gradient(150deg,#bce3ff1f,#7faff409 74%),#101f36a1;
+  --ds-ice:#a4e2ff;
+  --ds-gold:#ffda9d;
+  --ds-tone:#cbdbf0;
+  font-variant-numeric:tabular-nums;
+}
+html:not([data-theme=dark]) body.v4 :is(.screen-pay,.screen-more,.v4-setup) {
+  --ds-base:linear-gradient(145deg,#2e527ced,#112950f7 65%,#173352f0);
+  --ds-face:linear-gradient(145deg,#bbdbff33,#8db6ed0d 74%),#142f4fa8;
+  --ds-ice:#c4eeff;
+  --ds-gold:#ffe0a7;
+  --ds-tone:#e1edff;
+}
+body.v4 [id^="ds-"] {scroll-margin-top:calc(15px + env(safe-area-inset-top,0px))}
+body.v4 :is(.screen-pay,.screen-more,.v4-setup) :is(button,summary):focus-visible {
+  outline:2px solid var(--ds-ice);outline-offset:3px;
+}
+body.v4 :is(.ds-pay-tools,.ds-index) {
+  display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);
+  gap:6px;align-items:stretch;
+}
+body.v4 :is(.ds-pay-tools,.ds-index) button {
+  display:grid;place-items:center;align-content:center;gap:5px;
+  min-height:58px;min-width:0;padding:8px 2px;
+  background:var(--ds-face);border:1px solid #bfeeff2e;border-radius:14px;
+  color:#f0f7ff!important;font-size:.78rem;font-weight:700;line-height:1.25;
+  box-shadow:var(--ds-trim);overflow-wrap:anywhere;
+}
+body.v4 :is(.ds-pay-tools,.ds-index) svg {color:var(--ds-ice)!important}
+body.v4 :is(.ds-index,.ds-pay-tools,.v4-feature-grid,.v4-seg,.v4-payhead-jump,.v4-account-actions) button,
+body.v4 :is(.v4-rot,.v4-opt,.ds-annual summary,.v4-setrow) {
+  transition:transform .18s ease,box-shadow .18s ease,background-color .18s ease;
+}
+@media(hover:hover){
+ body.v4 :is(.ds-index,.ds-pay-tools,.v4-feature-grid,.v4-opts,.v4-rots,.v4-account-actions) button:hover{
+  transform:translateY(-2px);border-color:#bdecff77;
+ }
+}
+html body.v4 :is(.ds-index,.ds-pay-tools,.v4-feature-grid,.v4-opts,.v4-rots,.v4-account-actions,.v4-payhead-jump,.v4-seg) button:active {
+  transform:translateY(2px) scale(.985);box-shadow:inset 0 3px 7px #03081777;
+}
+/* Payroll period controls and the instrument above the breakdown */
+html body.v4 .v4-pay>.v4-payhead {
+  padding:8px!important;border-radius:23px;background:var(--ds-base)!important;
+  border:1px solid #bddfff3a;box-shadow:var(--ds-trim);margin-bottom:12px!important;
+}
+html body.v4 .v4-pay .v4-payhead-nav {
+  border:0!important;box-shadow:none!important;background:none!important;
+  padding:1px 0 7px;gap:5px;
+}
+html body.v4 .v4-pay .v4-payhead-nav h2 {font-size:1.24rem!important}
+body.v4 .v4-pay .v4-payhead-nav p {font-size:clamp(.74rem,3.3vw,.87rem);margin:3px 0 0;color:var(--ds-tone)}
+body.v4 :is(.v4-payhead-nav,.pl-period) .v4-round {flex:none;box-shadow:var(--ds-trim);background:var(--ds-face)}
+body.v4 .v4-pay .v4-payhead-jump {
+  display:grid;grid-template-columns:1fr 1fr;gap:3px;margin:0;
+  padding:3px;background:#050b1f85;box-shadow:inset 0 2px 5px #05091a66;border-radius:15px;
+}
+html body.v4 .v4-payhead-jump .v4-pill {
+  min-width:0;min-height:43px;white-space:normal;line-height:1.2;padding:5px;
+  font-size:.82rem;font-weight:700;display:flex;justify-content:center;align-items:center;gap:5px;
+  background:none!important;border:0;border-radius:12px;box-shadow:none;color:var(--ds-tone)!important;
+}
+html body.v4 .v4-payhead-jump .v4-pill[aria-pressed=true],
+html body.v4 :is(.v4-setup,.screen-more) .v4-seg button[aria-pressed=true] {
+  background:linear-gradient(160deg,#d6f7ff,#8dd3ff 66%,#83b6fc)!important;color:#09274a!important;
+  box-shadow:inset 0 1px 1px #ffffffa6,inset 0 -2px 3px #2054aa55,0 3px 7px #04102896;
+}
+body.v4 :is(.v4-payhead-jump .v4-pill,.screen-more .v4-seg button) svg {color:inherit!important;flex:none}
+html body.v4 .app-main .v4-pay>.v4-paynet {
+  --dial:#90e2ff;
+  background:radial-gradient(ellipse 75% 38% at 97% 0%,#76d8ff36,transparent),
+    radial-gradient(ellipse at -15% 25%,#41469055,transparent 58%),var(--ds-base)!important;
+  border:1px solid #baeaff42!important;box-shadow:var(--ds-trim),0 16px 38px #02081949!important;
+  padding:18px 16px 14px!important;
+}
+html body.v4 .app-main .v4-pay>.v4-paynet.incomplete {
+  --dial:var(--ds-gold);
+  background:radial-gradient(ellipse 80% 45% at 98% 1%,#fbb56a3d,transparent),var(--ds-base)!important;
+}
+html body.v4 .app-main .v4-pay>.v4-paynet.slip {--dial:#87f1ce}
+body.v4 .ds-net-face {display:flex;align-items:center;justify-content:space-between;gap:8px}
+body.v4 .ds-net-face>div:first-child {min-width:0;flex:1}
+body.v4 .v4-paynet .v4-badge {
+  background:none;border:0;padding:0;font:700 .76rem/1.35 var(--v4-num);color:var(--dial);letter-spacing:.055em;
+}
+body.v4 .ds-net-face .t {margin:8px 0 0;line-height:1.48;letter-spacing:0;color:#eef7ff}
+html body.v4 .v4-pay .v4-paynet .v4-paynet-num {
+  margin-top:5px;font:750 clamp(1.72rem,9.8vw,3.45rem)/1.08 var(--v4-num);
+  letter-spacing:-.045em;text-shadow:0 2px 3px #06132899;
+}
+body.v4 .ds-net-dial,body.v4 .ds-net-coin {
+  position:relative;display:grid;place-items:center;flex:none;isolation:isolate;
+  width:clamp(85px,25vw,128px);aspect-ratio:1;color:var(--dial);border-radius:50%;border:1px solid #daefff66;
+  background:radial-gradient(circle at 29% 15%,#6581a7,#172e4e 52%,#11213d 69%,#081428 72%);
+  box-shadow:inset 0 2px 2px #d0ebff4d,inset 0 -2px 4px #0007,0 5px 12px #06112c66;
+}
+body.v4 .ds-net-dial svg {position:absolute;inset:0;width:100%;height:100%;color:var(--dial)!important;stroke:none}
+body.v4 .ds-net-dial span {
+  width:64%;height:64%;border-radius:50%;box-shadow:inset 0 1px 2px #d8efff70,0 3px 8px #0008;
+  display:grid;justify-items:center;align-content:center;background:linear-gradient(153deg,#3d5979,#11213c 65%);
+  font-size:.64rem;font-weight:600;line-height:1.4;color:var(--ds-tone);
+}
+body.v4 .ds-net-dial span b {color:white;font:750 clamp(.96rem,4.4vw,1.46rem)/1.2 var(--v4-num)}
+body.v4 .ds-net-dial span small {font-size:.68em}
+body.v4 .ds-net-arc {filter:drop-shadow(0 0 3px currentColor)}
+body.v4 .v4-paynet .m {margin:9px 0 0;font-size:.81rem;color:var(--ds-tone)}
+body.v4 .v4-pay .v4-flow-label {display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+body.v4 .v4-pay .v4-flow-label span {
+  display:grid;grid-template-columns:auto 1fr;align-items:center;gap:5px;
+  padding:11px 0 0;border-top:1px solid #c1e3ff2f;color:var(--ds-tone);font-weight:600;
+}
+body.v4 .v4-pay .v4-flow-label b {grid-column:1/-1;font-size:1.24rem;line-height:1.25;margin:0;overflow-wrap:anywhere}
+body.v4 .v4-pay .v4-flow-label .in {background:var(--dial)}
+body.v4 .v4-pay .v4-paymetrics {margin-top:13px;grid-template-columns:repeat(3,minmax(0,1fr))}
+body.v4 .v4-paymetrics div {
+  box-shadow:inset 0 3px 8px #040d2266,inset 0 -1px 0 #b7daff29;
+  background:#0b183381;border-radius:12px;padding:10px 2px;align-content:start;
+}
+body.v4 .v4-paymetrics strong {font-size:clamp(1.08rem,4.85vw,1.55rem);color:var(--ds-ice);overflow-wrap:anywhere}
+body.v4 .v4-paymetrics div:last-child strong {color:var(--ds-gold)}
+body.v4 .v4-paymetrics span {font-size:.76rem;line-height:1.35;color:var(--ds-tone)}
+body.v4 .v4-pay .v4-comp {margin-top:14px;padding-top:0;border:0}
+body.v4 .v4-pay .v4-comp-head {font-size:.8rem;letter-spacing:.03em}
+body.v4 .v4-pay .v4-comp-legend span {font-size:.78rem;line-height:1.4}
+body.v4 .v4-comp-bar i {box-shadow:inset 0 1px 1px #ffffffaa,inset 0 -2px 2px #0c153044}
+body.v4 .v4-pay .ds-pay-tools {margin-top:18px}
+body.v4 .v4-pay .v4-paydates .v4-slab-lite {padding:14px 10px;gap:9px;border-radius:17px;background:var(--ds-base);box-shadow:var(--ds-trim)}
+body.v4 .v4-paydates svg {color:var(--ds-gold)!important;flex:none}
+body.v4 .v4-pay .v4-paydates .v4-slab-lite small {font-size:.8rem}
+body.v4 .v4-pay .v4-paydates .v4-slab-lite strong {font-size:1.12rem}
+html body.v4 .v4-pay .v4-slab :is(summary,.payroll-audit-row,.salary-detail-row) {min-height:44px}
+html body.v4 .v4-pay .v4-slab summary {cursor:pointer}
+html body.v4 .v4-pay .payroll-audit-row strong {color:var(--ds-ice)!important}
+html body.v4 .v4-pay .payroll-audit-row small {font-size:.8rem!important}
+html body.v4 .v4-pay .v4-slab .payroll-reconciliation {max-width:100%;overflow-x:auto}
+/* Account, leave history, fast access to the long controls page */
+html body.v4 .app-main.screen-more>.v4-root {margin-bottom:0!important}
+html body.v4 .app-main.screen-more>.v4-account {
+  background:radial-gradient(ellipse at 0 0,#66adff42,transparent 70%),var(--ds-base)!important;
+  padding:15px!important;
+}
+body.v4 .screen-more .v4-avatar {
+  width:50px;height:50px;border-color:#d3ebff77;
+  background:linear-gradient(150deg,#7cc3ee88,#607dd44d 58%,#0f2138);
+  box-shadow:inset 0 2px 2px #e5f6ff55,0 0 0 3px #75c1ff2e,0 4px 13px #030e1f78;
+}
+body.v4 .screen-more .v4-account-copy {gap:1px}
+body.v4 .screen-more .v4-account-copy strong {font-size:1rem}
+body.v4 .screen-more .v4-account-copy small {font-size:.79rem;line-height:1.5}
+body.v4 .screen-more .v4-account-copy small.unit {color:var(--ds-ice)}
+body.v4 .screen-more .v4-account .v4-sync {padding:5px 8px}
+body.v4 .screen-more .v4-account-actions button {
+  box-shadow:var(--ds-trim);font-size:.86rem;min-height:44px;
+  border-radius:15px;background:var(--ds-face);padding-inline:9px;
+}
+body.v4 .screen-more .v4-account.out {flex-wrap:wrap}
+body.v4 .screen-more .v4-account.out .v4-account-copy {flex-basis:145px}
+body.v4 .screen-more .v4-account.out .v4-account-copy :is(strong,small) {white-space:normal}
+body.v4 .screen-more .v4-account.out .account-login {flex:auto}
+html body.v4 .app-main.screen-more>.ds-index {display:grid!important;gap:7px}
+body.v4 .ds-index button {
+  min-height:70px;border-radius:17px;background:var(--ds-base);
+  font-size:clamp(.76rem,3.3vw,.92rem);
+}
+body.v4 .ds-index span {display:grid;place-items:center}
+body.v4 .ds-index button:nth-child(1) svg {color:var(--c-mint)!important}
+body.v4 .ds-index button:nth-child(2) svg {color:var(--ds-gold)!important}
+body.v4 .ds-index button:nth-child(4) svg {color:var(--c-violet)!important}
+body.v4 .screen-more .v4-feature-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+body.v4 .screen-more .v4-feature-grid button {
+  --ds-accent:var(--ds-gold);
+  background:radial-gradient(ellipse at 0 0,color-mix(in srgb,var(--ds-accent) 12%,transparent),transparent 70%),var(--ds-base);
+  border:1px solid #bee4ff3a;border-radius:18px;box-shadow:var(--ds-trim);
+  padding:12px;gap:5px;min-height:109px;overflow-wrap:anywhere;
+}
+body.v4 .screen-more .v4-feature-grid button:nth-child(2) {--ds-accent:var(--c-mint)}
+body.v4 .screen-more .v4-feature-grid button:nth-child(3) {--ds-accent:var(--ds-ice)}
+body.v4 .screen-more .v4-feature-grid button:nth-child(4) {--ds-accent:var(--c-violet)}
+body.v4 .screen-more .v4-feature-grid span {
+  width:37px;height:37px;border-radius:13px;margin:0 0 4px;
+  color:var(--ds-accent);box-shadow:var(--ds-trim);
+}
+body.v4 .screen-more .v4-feature-grid b {font-size:.9rem;line-height:1.35}
+body.v4 .screen-more .v4-feature-grid small {font-size:.77rem;line-height:1.4;color:var(--ds-tone)}
+html body.v4 .screen-more .v4-setgroup>h2 {
+  margin-bottom:10px!important;font-size:.98rem!important;letter-spacing:.025em;
+  color:var(--v4-strong)!important;
+}
+body.v4 .screen-more .v4-setrow.static {display:grid;grid-template-columns:auto 1fr;gap:6px 12px}
+body.v4 .v4-setrow.static .v4-seg {grid-column:1/-1;margin-bottom:4px}
+body.v4 .screen-more .v4-setrow:not(.static) {padding-block:13px}
+body.v4 .screen-more .v4-setrow-ic {box-shadow:var(--ds-trim);background:var(--ds-face)}
+body.v4 .v4-setrow-copy small {color:var(--ds-tone);font-size:.79rem;line-height:1.4}
+body.v4 .v4-switch-knob {box-shadow:inset 0 3px 6px #040c206e,inset 0 -1px 0 #ccf1ff33}
+body.v4 .v4-switch-knob i {background:radial-gradient(circle at 35% 18%,white 25%,#c1cde1 74%,#8191ae)}
+body.v4 .v4-switch-knob.on {background:linear-gradient(130deg,#a2f1ff,#66d4ff)}
+body.v4 .screen-more .v4-seg button {white-space:normal;min-height:44px;padding:5px;font-size:.83rem}
+body.v4 #ds-more-appearance .v4-seg button {display:grid;justify-items:center;gap:5px;padding-block:10px}
+body.v4 .screen-more .pl-period {padding:8px 0;gap:4px}
+body.v4 .screen-more .pl-period small {font-size:clamp(.7rem,3.15vw,.85rem);color:var(--ds-tone)}
+body.v4 .screen-more .pl-impact {
+  background:radial-gradient(ellipse at 96% 0,#f6bd8230,transparent 70%),var(--ds-face);
+  border-radius:17px;box-shadow:var(--ds-trim);padding:14px;
+}
+body.v4 .ds-impact-lines {margin:10px 0 0;font-size:.83rem}
+body.v4 .ds-impact-lines div {display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid #c9ddff26}
+body.v4 .ds-impact-lines dd {margin:0;white-space:nowrap;font-weight:700;color:var(--ds-gold)}
+body.v4 .screen-more .pl-hours div {border-color:var(--ds-ice)}
+body.v4 .screen-more .pl-hours strong {font-size:1.18rem}
+body.v4 .screen-more .pl-records {font-size:.88rem;color:var(--ds-tone);margin-bottom:12px}
+body.v4 .screen-more .pl-records .pl-entry {grid-template-columns:minmax(0,1fr) minmax(0,auto);overflow-wrap:anywhere}
+body.v4 .screen-more .pl-entry>.pl-cost {max-width:140px}
+html body.v4 .screen-more #ds-more-scene .nature-master {margin-inline:0!important;width:100%!important;min-height:58px;padding:9px 12px!important}
+html body.v4 .screen-more #ds-more-scene .nature-master small {font-size:.76rem!important;line-height:1.35}
+html body.v4 .screen-more #ds-more-scene .nature-observation-state:empty {display:none!important}
+html body.v4 .screen-more #ds-more-scene .nature-controls details {background:var(--ds-face)!important;box-shadow:var(--ds-trim)}
+html body.v4 .screen-more #ds-more-scene .nature-controls summary {min-height:48px}
+html body.v4 .screen-more #ds-more-scene .nature-controls button[aria-pressed=true] {
+  background:linear-gradient(160deg,#46779b,#263d5e)!important;box-shadow:var(--ds-trim)!important;
+}
+/* Setup reveals carry-over annual hours before choosing a rotation advances the wizard. */
+body.v4 .v4-setup {
+  padding:calc(env(safe-area-inset-top,0px) + 22px) 14px calc(50px + env(safe-area-inset-bottom,0px));
+  max-width:555px;
+}
+body.v4 .v4-setup .v4-setup-hero {
+  display:flex;align-items:center;text-align:left;justify-content:center;
+  gap:18px;margin:0 auto 16px;padding:10px 0;
+}
+body.v4 .v4-setup .v4-setup-hero h1 {font-size:clamp(1.7rem,8vw,2.2rem);margin:0 0 6px}
+body.v4 .v4-setup .v4-setup-hero p {font-size:.85rem;line-height:1.5;color:#f2f8ff;text-shadow:0 1px 4px #001120,0 2px 18px #08152a}
+body.v4 .ds-brand {
+  display:grid;place-items:center;width:74px;aspect-ratio:1;flex:none;position:relative;
+  background:linear-gradient(145deg,#748ea2,#1c3151 51%,#365778);
+  border:1px solid #d1e9ff75;border-radius:23px;
+  box-shadow:inset 0 2px 2px #eeffff66,inset 0 -4px 4px #0006,0 15px 23px #010d2766;
+}
+body.v4 .v4-setup .ds-brand img {width:58px;height:58px;border-radius:17px;box-shadow:0 4px 7px #00102e66}
+body.v4 .v4-setup .v4-setup-lang {
+  margin:0 auto 20px;width:100%;max-width:320px;background:var(--ds-base);box-shadow:var(--ds-trim);
+}
+body.v4 .v4-setup .v4-setup-lang button {min-height:43px;font-size:.86rem}
+html body.v4 .v4-setup>.v4-setup-card {
+  padding:15px;background:var(--ds-base)!important;border:1px solid #b9ddff44!important;
+  border-radius:21px!important;margin-bottom:12px;box-shadow:var(--ds-trim)!important;
+}
+body.v4 .v4-setup-card h3 i {
+  border-radius:9px;background:linear-gradient(144deg,#d8f7ff,#75c8fe);
+  box-shadow:inset 0 1px 1px white,0 3px 7px #050c2299;
+}
+body.v4 .v4-setup .v4-setup-card :is(select,input) {
+  min-height:46px;border-radius:13px;border:1px solid #c7e6ff50;
+  background:#08132d88!important;color:white!important;font:600 1rem/1.45 var(--v4-num);
+  box-shadow:inset 0 2px 6px #00102f91;
+}
+body.v4 .v4-setup .v4-setup-card select:disabled {opacity:.8;-webkit-text-fill-color:var(--ds-tone)}
+body.v4 .v4-setup .v4-setup-card input::placeholder {color:#bbd5e9}
+body.v4 .v4-setup .v4-setup-card #unitConfigHint {line-height:1.4}
+body.v4 .v4-setup .v4-setup-card #unitConfigHint button {min-height:44px;white-space:normal;padding-inline:12px}
+body.v4 .v4-setup .ds-annual {padding-block:3px}
+body.v4 .ds-annual summary {
+  display:flex;align-items:center;gap:10px;min-height:47px;
+  list-style:none;color:var(--ds-gold);font-weight:700;cursor:pointer;font-size:.92rem;
+}
+body.v4 .ds-annual summary::-webkit-details-marker {display:none}
+body.v4 .ds-annual summary span {flex:1}
+body.v4 .ds-annual summary svg {color:inherit!important}
+body.v4 .ds-annual[open] summary svg:last-child {transform:rotate(90deg)}
+body.v4 .ds-annual .v4-setup-range {margin-top:7px;line-height:1.5}
+body.v4 .ds-shift-key {display:flex;flex-wrap:wrap;gap:5px 13px;margin-bottom:13px;color:var(--ds-tone)}
+body.v4 .ds-shift-key span {display:inline-flex;align-items:center;gap:5px;font-size:.8rem}
+body.v4 .ds-shift-key span::before {content:'';width:7px;height:7px;border-radius:50%;background:var(--s)}
+body.v4 .v4-rots .v4-rot {
+  gap:10px;min-height:90px;border-radius:16px;padding:10px;background:var(--ds-face);
+  box-shadow:var(--ds-trim);border-color:#d7e9ff33;
+}
+body.v4 .v4-rots .v4-rot-badge {
+  align-content:center;gap:3px;width:50px;height:58px;border-radius:15px;
+  color:var(--ds-ice);background:linear-gradient(145deg,#112f53,#061731);
+  box-shadow:inset 0 3px 6px #020b209c,inset 0 -1px 1px #daefff3b;
+}
+body.v4 .v4-rot-badge strong {font-size:1.34rem;color:#fff}
+body.v4 .v4-rot-badge small {font-size:.68rem}
+body.v4 .v4-rots .v4-rot-copy {gap:4px;overflow-wrap:anywhere}
+body.v4 .v4-rot .v4-rot-copy small {font-size:.76rem;line-height:1.5;font-weight:500}
+body.v4 .v4-rot .v4-rot-strip u {height:7px;max-width:15px;box-shadow:inset 0 1px 1px #ffffff66}
+body.v4 .v4-rot .v4-rot-strip u.v4-s-off {background:var(--v4-off)}
+body.v4 .v4-setup.wiz {padding-top:calc(env(safe-area-inset-top) + 10svh)}
+body.v4 .v4-setup .v4-wiz-top {flex-wrap:wrap;padding:16px;gap:10px;background:var(--ds-base);border-radius:22px;box-shadow:var(--ds-trim)}
+body.v4 .v4-setup .v4-wiz-top>div {flex:1 1 155px}
+body.v4 .v4-wiz-top .v4-badge {max-width:100%;white-space:normal;overflow-wrap:anywhere}
+body.v4 .v4-wiz-top h1 {font-size:1.24rem;line-height:1.4}
+body.v4 .v4-setup .v4-wiz-steps {margin:14px 0 20px}
+body.v4 .v4-setup .v4-wiz-steps i {background:#11233c91}
+body.v4 .v4-setup .v4-wiz-steps i.on {background:#8de5ff;box-shadow:0 0 8px #66cbff80}
+body.v4 .v4-setup .v4-opt {
+  background:radial-gradient(ellipse at 50% 0,color-mix(in srgb,var(--s) 25%,transparent),transparent 72%),var(--ds-base);
+  box-shadow:var(--ds-trim);border-radius:22px;
+}
+body.v4 .v4-setup .v4-opt:only-child {grid-column:1/-1}
+body.v4 .v4-setup .v4-opts:not(.three)>.v4-opt:last-child:nth-child(3) {grid-column:1/-1;min-height:116px;display:flex;align-items:center;justify-content:center}
+body.v4 .v4-setup .v4-opt .orb {
+  width:60px;height:60px;display:grid;place-items:center;
+  background:radial-gradient(circle at 30% 22%,#fff,var(--s) 42%,color-mix(in srgb,var(--s) 55%,#030820) 80%);
+  border:1px solid #e5f2ff94;
+  box-shadow:inset 0 3px 4px #ffffffa6,inset 0 -5px 6px #04132b55,0 6px 8px #07132bb0,0 0 18px color-mix(in srgb,var(--s) 40%,transparent);
+}
+body.v4 .v4-setup .v4-opt .orb svg {color:#092544!important;filter:drop-shadow(0 1px 1px #ffffffa3)}
+body.v4 .v4-setup .v4-opts.three {grid-template-columns:repeat(2,minmax(0,1fr))}
+body.v4 .v4-setup .v4-opt.num {gap:8px;min-height:115px;padding:14px 7px}
+body.v4 .v4-setup .v4-opt.num small {font-size:.81rem;color:var(--ds-tone)}
+body.v4 .v4-setup .v4-opt.num strong {white-space:nowrap;color:var(--s)}
+@media(min-width:620px) {
+  body.v4 .screen-more .v4-feature-grid {grid-template-columns:repeat(4,minmax(0,1fr))}
+  body.v4 .screen-more .v4-setrow.static {display:flex}
+  body.v4 .v4-setup .v4-opts.three {grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:380px) {
+  body.v4 .v4-pay .ds-pay-tools {gap:4px}
+  body.v4 .ds-pay-tools button {font-size:.72rem}
+  body.v4 .v4-pay .v4-paydates .v4-slab-lite {padding-inline:8px;gap:7px}
+  body.v4 .v4-pay .v4-paydates .v4-slab-lite small {font-size:.72rem}
+  body.v4 .v4-setup>.v4-setup-card {padding-inline:12px}
+  body.v4 .screen-more .pl-records .pl-entry {grid-template-columns:1fr;gap:4px}
+  body.v4 .screen-more .pl-entry>.pl-cost {max-width:none;grid-column:1;grid-row:auto;text-align:left;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+}
+@media(prefers-reduced-motion:no-preference) {
+  body.v4 .ds-net-arc {animation:ds-net-sweep .68s cubic-bezier(.2,.7,.28,1)}
+  body.v4 .v4-setup .v4-opts .v4-opt {animation:ds-rise .32s cubic-bezier(.2,.7,.28,1) backwards}
+  body.v4 .v4-opts .v4-opt:nth-child(2) {animation-delay:.055s}
+  body.v4 .v4-opts .v4-opt:nth-child(3) {animation-delay:.1s}
+  body.v4 .v4-opts .v4-opt:nth-child(4) {animation-delay:.15s}
+}
+@media(prefers-reduced-motion:reduce) {
+  body.v4 :is(.screen-more,.screen-pay,.v4-setup) :is(button,summary) {transition:none!important}
+}
+@keyframes ds-net-sweep {from{stroke-dasharray:0 100}}
+@keyframes ds-rise {from{opacity:.25;transform:perspective(700px) translateY(10px) rotateX(8deg)}}
+
+/* Keep disabled server fields readable over a bright landscape. */
+html body.v4 .v4-setup #unitSel,html body.v4 .screen-more .v4-legacy #unitChg {
+  background:#10233f!important;color:#eff7ff!important;border-color:#bce8ff50!important;
+  -webkit-text-fill-color:#eff7ff;
+}
+html body.v4 .v4-setup #unitSel:disabled {opacity:1;background:#263957!important;-webkit-text-fill-color:var(--ds-tone)}
+html body.v4 .v4-setup>.v4-setup-card.ds-annual {padding-block:4px}
+body.v4 .v4-setup .v4-rot-strip {flex-wrap:wrap}
+body.v4 .v4-setup .v4-rot-strip u {min-width:3px}
+body.v4 .screen-more .v4-account-copy :is(strong,small) {white-space:normal;overflow-wrap:anywhere}
+html body.v4 #ds-more-scene .atmosphere-view .scene-caption {
+  display:flex!important;flex-wrap:wrap;gap:10px!important;align-items:center;padding:16px 13px!important;
+}
+html body.v4 #ds-more-scene .scene-caption>div {min-width:0;flex:1 1 140px;overflow-wrap:anywhere}
+html body.v4 #ds-more-scene .scene-caption .scene-micro {flex-wrap:wrap}
+html body.v4 #ds-more-scene .scene-caption>button {
+  font-size:1.06rem;min-height:45px;margin-inline-start:auto;padding:8px 11px!important;
+}
+html body.v4 #ds-more-scene .scene-caption>button span {white-space:normal}
+@media(max-width:365px) {
+  body.v4 .screen-more .v4-account-top {gap:9px}
+  body.v4 .screen-more .v4-account .v4-avatar {width:40px;height:40px}
+  body.v4 .screen-more .v4-account-copy .account-email {font-size:.73rem}
+  body.v4 .screen-more .v4-account .v4-sync {font-size:.64rem;padding-inline:6px}
+  body.v4 .v4-payhead-jump .v4-pill {font-size:.78rem}
+}
+
+/* Theme and weather choices reuse the same local skies as the live stage. */
+html body.v4 #ds-more-appearance .v4-seg button {
+  --ds-sky:url('../images/atmosphere/lagoon-overcast.webp');
+  position:relative;overflow:hidden;isolation:isolate;color:white!important;
+  min-height:78px;border-color:#c8f1ff44;text-shadow:0 1px 3px #000b;
+  background:#122945!important;
+}
+html body.v4 #ds-more-appearance .v4-seg button:nth-child(2) {--ds-sky:url('../images/atmosphere/lagoon-day.webp')}
+html body.v4 #ds-more-appearance .v4-seg button:nth-child(3) {--ds-sky:url('../images/atmosphere/lagoon-night.webp')}
+html body.v4 #ds-more-appearance .v4-seg button::before {
+  content:'';position:absolute;inset:0;z-index:-1;
+  background:linear-gradient(#10203d55,#0a122ccd),var(--ds-sky) center 42%/cover;
+}
+html body.v4 #ds-more-appearance .v4-seg button[aria-pressed=true] {
+  border:2px solid #a3efff;box-shadow:0 0 9px #64e8ff47,inset 0 -6px 14px #58bdf440;
+}
+html body.v4 #ds-more-appearance .v4-seg button[aria-pressed=true]::after {
+  content:'';position:absolute;bottom:4px;height:3px;width:18px;border-radius:4px;
+  background:#b6f5ff;box-shadow:0 0 7px #76daff;
+}
+html body.v4 #ds-more-scene .nature-previews {
+  align-items:stretch!important;gap:9px!important;padding:0!important;
+}
+html body.v4 #ds-more-scene .nature-previews button[data-effect] {
+  --ds-photo:url('../images/atmosphere/lagoon-overcast.webp');
+  --ds-emitter:#c5eaff;
+  background:linear-gradient(180deg,#08153029,#0a1734d9 60%,#07122a 100%),
+    var(--ds-photo) center 30%/cover,#152c47!important;
+  box-shadow:var(--ds-trim)!important;display:flex!important;flex-direction:column!important;
+  align-items:start!important;justify-content:flex-start!important;gap:10px!important;
+  padding:11px!important;height:100%!important;min-width:0;text-align:left;
+}
+html body.v4 #ds-more-scene .nature-previews button:is([data-effect=clear],[data-effect=heat]) {
+  --ds-photo:url('../images/atmosphere/lagoon-day.webp');--ds-emitter:#ffe5aa;
+}
+html body.v4 #ds-more-scene .nature-previews button:is([data-effect=storm],[data-effect=typhoon],[data-effect=heavy],[data-effect=earthquake],[data-effect=hail]) {
+  --ds-photo:url('../images/atmosphere/lagoon-storm.webp');--ds-emitter:#eedaff;
+}
+html body.v4 #ds-more-scene .nature-previews button:is([data-effect=snow],[data-effect=cold]) {
+  --ds-photo:url('../images/atmosphere/lagoon-winter.webp');--ds-emitter:#f1faff;
+}
+html body.v4 #ds-more-scene button[data-effect]::before {display:none!important}
+html body.v4 #ds-more-scene .nature-previews button .effect-tile-icon {
+  position:static;width:38px!important;height:38px!important;flex:none!important;
+  border-radius:12px!important;box-shadow:var(--ds-trim)!important;
+  background:#0e24439e!important;display:grid;place-items:center;color:var(--ds-emitter)!important;
+}
+html body.v4 #ds-more-scene .effect-tile-icon svg {color:inherit!important}
+html body.v4 #ds-more-scene .effect-copy {padding:0!important;overflow-wrap:anywhere;min-width:0;max-width:100%}
+html body.v4 #ds-more-scene .nature-previews .effect-copy b {font-size:.94rem!important;letter-spacing:0;line-height:1.3}
+html body.v4 #ds-more-scene .nature-previews .effect-copy small {font-size:.76rem!important;line-height:1.4;margin-top:4px}
+html body.v4 #ds-more-scene .nature-level {gap:5px!important;padding:4px!important}
+html body.v4 #ds-more-scene .nature-level button {padding:5px!important;min-height:44px!important}
+html body.v4 #ds-more-scene .nature-seasons {gap:5px!important;display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))}
+html body.v4 #ds-more-scene .nature-seasons button {padding:7px 3px!important;min-width:0;overflow-wrap:anywhere}

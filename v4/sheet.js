@@ -7,9 +7,33 @@
 const SK={'早':'early','中':'mid','晚':'night','休':'off'},sk=s=>SK[s]||'none';
 const TONES=['meeting','health','pay','annual','personal','holiday','adjusted'],tone=x=>TONES.includes(x)?x:'own';
 
+// The legacy fixed 70px jump lands under both pinned bars. Measure the current language,
+// zoom level and screen size, then focus the real field without a second browser scroll.
+let jumpTimer;
+window.experienceJumpDay=function(section){
+  const sheet=document.querySelector('#mr .v4-sheet');
+  if(!sheet)return;
+  const node=sheet.querySelector(section==='leave'?'.leave-entry,.v4-restday,.v4-login-hint':section==='shift'?'#day-shift-section':'#day-event-section')||sheet.querySelector('.day-brief');
+  if(!node)return;
+  const pinned=['.sheet-returnbar','.v4-sheet-nav'].reduce((n,key)=>{
+    const el=sheet.querySelector(key);return n+(el&&getComputedStyle(el).position==='sticky'?el.getBoundingClientRect().height:0);
+  },0);
+  const top=sheet.scrollTop+node.getBoundingClientRect().top-sheet.getBoundingClientRect().top-pinned-10;
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  sheet.scrollTo({top,behavior:reduce?'instant':'smooth'});
+  sheet.querySelectorAll('.v4-sheet-nav [data-dest]').forEach(el=>el.classList.toggle('selected',el.dataset.dest===section));
+  clearTimeout(jumpTimer);
+  const field=node.querySelector('select,input');
+  if(field)jumpTimer=setTimeout(()=>{if(field.isConnected&&!sheet.querySelector('input:focus,select:focus,textarea:focus'))field.focus({preventScroll:true})},reduce?0:360);
+};
+// Angular extent is minutes / 1440. The ring wraps through midnight and separates overtime.
+function shiftDial(rule){
+  const start=rule.startMinute/4,reg=rule.regularMinutes/4,total=reg+rule.overtimeMinutes/4;
+  return `<span class="shift-dial" aria-hidden="true" style="--from:${start}deg;--normal:${reg}deg;--total:${total}deg"><span>${rule.isWork?rule.shiftHours+'<small>h</small>':studioIcon('vacation',22)}</span></span>`;
+}
 window.uiDaySheetNavigationHtml=function(){
   const zh=lang==='zh';
-  return `<nav class="day-sheet-nav v4-sheet-nav" aria-label="${zh?'日期操作捷徑':'Pintasan tanggal'}">${[['leave',zh?'請假':'Cuti'],['shift',zh?'調班':'Ubah shift'],['events',zh?'標記事項':'Tandai agenda']].map(([id,label])=>`<button onclick="experienceJumpDay('${id}')">${label}</button>`).join('')}<button class="day-nav-close" data-a="close" aria-label="${zh?'關閉日期視窗':'Tutup detail tanggal'}">×</button></nav>`;
+  return `<nav class="day-sheet-nav v4-sheet-nav" aria-label="${zh?'日期操作捷徑':'Pintasan tanggal'}">${[['leave',zh?'請假':'Cuti'],['shift',zh?'調班':'Ubah shift'],['events',zh?'標記事項':'Tandai agenda']].map(([id,label])=>`<button data-dest="${id}" onclick="experienceJumpDay('${id}')">${id==='shift'?uiIcon('refresh',15):studioIcon(id==='leave'?'leave':'event',15)}<span>${label}</span></button>`).join('')}<button class="day-nav-close" data-a="close" aria-label="${zh?'關閉日期視窗':'Tutup detail tanggal'}">×</button></nav>`;
 };
 window.uiDaySheetDateControlHtml=function(y,m,d){
   const zh=lang==='zh';
@@ -57,7 +81,7 @@ window.modalLeaveHtml=function(y,m,d){
     const full=rule.regularMinutes+rule.overtimeMinutes;
     const oldOT=Object.prototype.hasOwnProperty.call(OTD,date)?`<div class="leave-legacy-note v4-legacy">${zh?`此日舊加班紀錄為 ${OTD[date]}h；新增後改依請假時段自動計算。`:`Lembur lama ${OTD[date]}h; setelah simpan dihitung dari waktu cuti.`}</div>`:'';
     html+=`<section class="leave-entry v4-card v4-leave-form">
-      <h3 class="leave-entry-title">${studioIcon('leave',17)}${zh?'新增請假':'Tambah cuti'}</h3>
+      <h3 class="leave-entry-title">${studioIcon('leave',17)}${zh?'新增請假':'Tambah cuti'}<small>${date}</small></h3>
       <label class="v4-field"><span>${zh?'假別':'Jenis cuti'}</span><select id="leaveTypeSel" aria-label="${zh?'假別':'Jenis cuti'}" onchange="updateLeaveTimeOptions('${date}')">${getLeaveTypes().map(lt=>`<option value="${esc(lt.id)}">${esc(zh?lt.name:(lt.nameId||lt.name))}</option>`).join('')}</select></label>
       <p class="leave-shift-hint v4-hint">${zh?`班別 ${formatShiftOffset(rule,0)}–${formatShiftOffset(rule,full)} · 正常 ${rule.regularMinutes/60}h${rule.overtimeMinutes?`＋加班 ${rule.overtimeMinutes/60}h`:''}`:`Shift ${formatShiftOffset(rule,0)}–${formatShiftOffset(rule,full)} · Normal ${rule.regularMinutes/60}h${rule.overtimeMinutes?` + lembur ${rule.overtimeMinutes/60}h`:''}`}</p>
       <div class="v4-field-row"><label class="v4-field" for="leaveStartSel"><span>${zh?'開始':'Mulai'}</span><select id="leaveStartSel" onchange="updateLeaveTimePreview('${date}')"></select></label><label class="v4-field" for="leaveEndSel"><span>${zh?'結束':'Selesai'}</span><select id="leaveEndSel" onchange="updateLeaveTimePreview('${date}')"></select></label></div>
@@ -69,6 +93,7 @@ window.modalLeaveHtml=function(y,m,d){
       <button id="leaveSubmitBtn" class="leave-submit v4-btn primary wide" onclick="submitLeave('${date}')">${zh?'確認新增':'Simpan'}</button>
     </section>`;
   }else if(fbUser&&!rule.isWork)html+=`<p class="v4-card v4-restday">${zh?'此日為休假日，沒有正常工時，不建立請假紀錄。':'Hari libur, tidak perlu cuti.'}</p>`;
+  else if(!fbUser)html+=`<p class="v4-card v4-login-hint">${zh?'請先到「更多」登入，再回到此日期登記請假。':'Masuk melalui Lainnya untuk mencatat cuti.'}</p>`;
   if(isAdmin()){
     const people=uniqueCount(leaves);
     html+=`<section class="admin-leave-edit v4-card v4-admin"><h3>👑 ${zh?'管理員：手動設定請假人數':'Admin: Set jumlah cuti'}</h3><div class="v4-inline"><input type="number" aria-label="${zh?'當日請假人數':'Jumlah cuti hari ini'}" id="adminLeaveN" min="0" value="${people}" placeholder="0"><button class="v4-btn primary" onclick="adminSetLeave('${date}')">${zh?'確認':'OK'}</button></div></section>`;
@@ -95,8 +120,10 @@ window.rMod=function(){
   let leaveHtml;try{leaveHtml=modalLeaveHtml(y,m,d)}catch(e){leaveHtml='<p class="v4-card v4-err">Leave error: '+esc(e.message)+'</p>'}
   return `<div class="modal-bg" data-a="close"><div class="modal-sheet v4-sheet v4-s-${sk(s)}" role="dialog" aria-modal="true" aria-labelledby="day-dialog-title" onclick="event.stopPropagation()"><div class="modal-handle"></div>`
    +`<header class="v4-sheet-head"><div><p>${isToday?(zh?'今天':'Hari ini'):y}</p><h2 class="modal-title" id="day-dialog-title">${ds}</h2></div>${hol?`<span class="v4-chip tone-holiday">🎌 ${esc(hol)}</span>`:''}</header>`
-   +`<div class="modal-shift v4-shiftband"><span class="v4-shiftband-dot"></span><div><b class="modal-shift-name">${sf(s)}</b><small>${rule.isWork?`${time.range} · ${zh?'正常':'Normal'} ${rule.regularMinutes/60}h${rule.overtimeMinutes?(zh?'＋加班 ':' + lembur ')+rule.overtimeMinutes/60+'h':''}`:s==='休'?(zh?'不需出勤':'Tidak perlu bekerja'):(zh?'尚未排班':'Belum ada shift')}</small></div>${SHIFT_OV[key]?`<span class="v4-chip tone-adjusted">${zh?'已調班':'Shift diubah'}</span>`:''}</div>`
-   +calendarDaySummaryHtml(y,m,d)+uiDaySheetNavigationHtml()+uiDaySheetDateControlHtml(y,m,d)+shiftAdjHtml(y,m,d)+leaveHtml+adminEvModalHtml(y,m,d)
+   +`<div class="modal-shift v4-shiftband">${shiftDial(rule)}
+     <div><div class="shift-band-title"><b class="modal-shift-name">${sf(s)}</b>${SHIFT_OV[key]?`<span class="v4-chip tone-adjusted">${zh?'已調班':'Shift diubah'}</span>`:''}</div>
+     ${rule.isWork?`<strong class="shift-band-time">${time.range}</strong><small class="shift-band-hours"><span>${zh?'正常':'Normal'} ${rule.regularMinutes/60}h</span>${rule.overtimeMinutes?`<span>${zh?'加班':'Lembur'} ${rule.overtimeMinutes/60}h</span>`:''}</small>`:`<small>${s==='休'?(zh?'不需出勤':'Tidak perlu bekerja'):(zh?'尚未排班':'Belum ada shift')}</small>`}</div></div>`
+   +uiDaySheetDateControlHtml(y,m,d)+uiDaySheetNavigationHtml()+calendarDaySummaryHtml(y,m,d)+shiftAdjHtml(y,m,d)+leaveHtml+adminEvModalHtml(y,m,d)
    +`<h3 class="modal-section v4-sheet-sec" id="day-event-section">${t('mark')}</h3><div class="ev-list v4-evs">${evR}</div>${alP}${tyP}${custP}${S.showLunar?`<div class="v4-lunar">${lunarModalBlock(y,m,d)}</div>`:''}`
    +`<button class="modal-done v4-btn primary wide" data-a="close">${t('done')}</button></div></div>`;
 };

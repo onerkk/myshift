@@ -1,0 +1,245 @@
+/* Panels use one light direction. Local tokens also cover older markup inherited from the original app. */
+body.v4{
+  --panel-top:#172d4c;--panel-base:#0c182b;
+  --panel-rim:rgba(170,211,255,.21);
+  --panel-edge:inset 0 1px 0 #e5f5ff35,inset 0 -1px 0 #060e1d9c,0 4px 10px #020e2030;
+  --panel-face:linear-gradient(150deg,#799ccb30,#42628716 65%,#213a5818);
+  --panel-key:linear-gradient(160deg,#7ea8d73b,#4768942b 72%,#314a723d);
+  --panel-press:inset 0 1px 1px #effaff8c,inset 0 -2px 1px #123b6240,0 3px 0 #04132670,0 6px 14px #010d2433;
+  --panel-blue:linear-gradient(155deg,#e1f8ff,#9bddfa 52%,#76b9f6);
+}
+html:not([data-theme=dark]) body.v4{--panel-top:#1f4169;--panel-base:#102544}
+html body.v4 #mr .modal-bg>.modal-sheet,html body.v4 .wx-detail>.wx-detail-sheet,
+html body.v4 #v4-dialog .v4-dlg,html body.v4 dialog.v4-guide{
+  color-scheme:dark;scrollbar-width:thin;
+  color:var(--v4-ink)!important;
+  background:radial-gradient(ellipse 95% 320px at 0 0,#6ca4e633,transparent 86%),linear-gradient(150deg,var(--panel-top),var(--panel-base) 65%)!important;
+  box-shadow:inset 0 1px 0 #deedff52,inset 1px 0 0 #dfedff12,0 -10px 44px #02081854,0 20px 64px #02081880!important;
+  border:1px solid var(--panel-rim)!important;
+  border-radius:26px 26px 0 0!important;
+  overscroll-behavior:contain;
+  scroll-padding-top:calc(var(--sheet-return-height,54px) + 8px);
+}
+html body.v4 #v4-dialog .v4-dlg,html body.v4 dialog.v4-guide{border-radius:24px!important}
+html body.v4 #mr .modal-bg>.modal-sheet,html body.v4 .wx-detail>.wx-detail-sheet{
+  max-height:min(95dvh,calc(100dvh - env(safe-area-inset-top,0px) - 6px))!important;
+  padding-inline:16px!important;box-sizing:border-box;
+}
+@media(min-width:760px){
+  html body.v4 #mr .modal-bg>.modal-sheet,html body.v4 .wx-detail>.wx-detail-sheet{border-radius:26px!important;max-height:calc(100dvh - 52px)!important}
+}
+html body.v4 #mr .modal-bg>.modal-sheet>.sheet-returnbar,
+html body.v4 .wx-detail>.wx-detail-sheet>.sheet-returnbar{
+  background:linear-gradient(175deg,var(--panel-top),var(--panel-base))!important;
+  border-bottom:1px solid var(--panel-rim)!important;
+  padding:6px 16px!important;margin:0 -16px 10px!important;
+  border-radius:0!important;box-shadow:0 4px 16px #0209161a;
+}
+html body.v4 .sheet-returnbar [data-sheet-back],
+html body.v4 #mr .modal-sheet :is(.period-step,.v4-stepper>button,.v4-presets button,.v4-sheet-nav button,.share-close,.share-preview-tools button,.share-actions button),
+html body.v4 #v4-dialog [data-x=cancel]{
+  min-height:44px!important;border-radius:14px!important;
+  border:1px solid var(--panel-rim)!important;color:#eff7ff!important;
+  background:var(--panel-key)!important;box-shadow:var(--panel-edge)!important;
+}
+html body.v4 :is(#mr,.wx-detail,#v4-dialog) button{transition:scale .16s ease,box-shadow .18s ease,filter .18s ease}
+html body.v4 :is(#mr,.wx-detail,#v4-dialog) button:active:not(:disabled){scale:.972;filter:brightness(1.15)}
+html body.v4 :is(#mr,.wx-detail,#v4-dialog) button:focus-visible{outline:2px solid #9bdeff;outline-offset:2px}
+html body.v4 #mr .modal-sheet :is(.modal-done,.v4-btn.primary),
+html body.v4 .wx-detail .wx-detail-sheet .modal-done,html body.v4 #v4-dialog .v4-btn.primary,
+html body.v4 #mr .modal-sheet .share-actions .share-primary{
+  color:#08254a!important;border-radius:15px!important;
+  background:var(--panel-blue)!important;box-shadow:var(--panel-press)!important;
+  border:1px solid #c8f8ffa3!important;font-weight:800!important;
+}
+html body.v4 #mr .modal-sheet :is(input:not([type=checkbox],[type=radio],[type=range]),select,textarea),
+html body.v4 #v4-dialog .v4-dlg input,html body.v4 .v4-guide select{
+  color-scheme:dark;color:#eff7ff!important;
+  background-color:#0b1a31!important;border-color:var(--panel-rim)!important;
+  box-shadow:inset 0 2px 6px #020c1b8c,0 1px 0 #d0eeff30!important;
+  font-size:1rem!important;border-radius:13px!important;
+}
+html body.v4 #mr .modal-sheet input::placeholder,html body.v4 #v4-dialog input::placeholder{color:#b5cade!important}
+html body.v4 #mr .modal-sheet :is(.v4-card:not(.v4-restday,.v4-err,.v4-admin),.stat-sum-item,.v4-ev:not(.on),.v4-adj-opts button:not(.on)),
+html body.v4 #mr .user-prefs-sheet [style*="border-left:4px solid"],
+html body.v4 #v4-dialog .v4-dlg-stats div{
+  background:var(--panel-face)!important;
+  border:1px solid var(--panel-rim)!important;box-shadow:var(--panel-edge)!important;
+  border-radius:17px!important;overflow-wrap:anywhere;
+}
+/* The image occupies its own grid row. The note and actions can never float over it. */
+html body.v4 #mr .modal-bg>.modal-sheet.share-sheet{
+  --sheet-size:min(96dvh,calc(100dvh - env(safe-area-inset-top,0px) - 8px),970px);
+  display:grid!important;grid-template-columns:auto minmax(0,1fr);
+  grid-template-rows:auto auto auto minmax(168px,1fr) auto auto;
+  gap:8px;align-content:start;align-items:stretch;overflow:auto;
+  height:var(--sheet-size)!important;width:100%;max-width:680px;
+  padding:12px 14px calc(14px + env(safe-area-inset-bottom,0px))!important;
+  touch-action:auto;--ink:#f0f8ff;--ink-2:#c7daf0;--brand:#a7dcff;
+}
+html body.v4 #mr .share-sheet>*{min-width:0;grid-column:1/-1}
+html body.v4 #mr .modal-bg>.modal-sheet.share-sheet>.sheet-returnbar{
+  grid-column:1;grid-row:1;position:static!important;margin:0!important;padding:0!important;
+  background:none!important;box-shadow:none!important;border:0!important;
+}
+html body.v4 #mr .share-sheet .sheet-returnbar button{width:44px!important;padding:0!important;display:grid!important;place-items:center}
+html body.v4 #mr .share-sheet .sheet-returnbar span,html body.v4 #mr .share-sheet .share-emblem{display:none}
+html body.v4 #mr .share-sheet .share-title-row{grid-column:2;grid-row:1;margin:0;gap:6px;text-align:center}
+html body.v4 #mr .share-title-row>div{flex:1}
+html body.v4 #mr .share-title-row h2{font-size:1.12rem;line-height:1.2;color:#f4faff}
+html body.v4 #mr .share-title-row p{font-size:.75rem;margin:4px 0 0;line-height:1.25;color:#c1d7ed}
+html body.v4 #mr .share-style-picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:4px;border-radius:17px;gap:4px;background:#050d2059;border:1px solid #abcaf329;box-shadow:inset 0 2px 4px #02081857}
+html body.v4 #mr .share-style-picker button{min-height:54px;gap:6px;padding:6px 4px;justify-content:center;border-radius:13px;color:#e2efff;background:none;box-shadow:none;border:1px solid transparent}
+html body.v4 #mr .share-style-picker button b{font-size:.78rem;line-height:1.25}
+html body.v4 #mr .share-style-picker button small{font-size:.64rem;color:#c5daef;line-height:1.3}
+html body.v4 #mr .share-style-picker button[aria-pressed=true]{
+  color:#fff;border-color:#94dfff9e;background:linear-gradient(145deg,#579ace63,#31619a59);box-shadow:inset 0 1px 0 #d1efff63,0 3px 8px #05081a57;
+}
+html body.v4 #mr .share-style-swatch{width:23px;height:32px;border-radius:6px;transform:perspective(70px) rotateY(-18deg);transition:transform .24s ease}
+html body.v4 #mr .share-style-swatch:after{inset:5px 3px;border-radius:2px}
+html body.v4 #mr .share-style-swatch.orbit{background:linear-gradient(155deg,#334975,#0c1d35);border-color:#8cd5ff}
+html body.v4 #mr .share-style-swatch.orbit:after{border-color:#a5e4ff transparent #aba3fc}
+html body.v4 #mr .share-style-picker button[aria-pressed=true] i{transform:perspective(70px) rotateY(0deg);box-shadow:0 0 11px #acdeff5c}
+html body.v4 #mr .share-preview-head{margin:0;gap:5px;font-size:.75rem;color:#cadaee;letter-spacing:.012em}
+html body.v4 #mr .share-preview-head b{color:#ffdb9d;font-size:.85rem}
+html body.v4 #mr .share-preview-tools button{padding:5px 10px;font-size:.79rem}
+html body.v4 #mr #share-preview-frame{
+  min-height:0;max-height:none;height:100%;width:100%;overflow:auto;
+  background:radial-gradient(ellipse,#22416d 0,#081320 94%);
+  border:1px solid #7db2e451;border-radius:13px;box-shadow:inset 0 3px 14px #030917a8,0 1px 0 #9dc8ff3a;
+  touch-action:auto;overscroll-behavior:contain;scrollbar-width:thin;
+}
+html body.v4 #mr #share-preview-frame img{height:100%;object-fit:contain;cursor:zoom-in;border-radius:0;animation:panel-print .3s ease-out}
+html body.v4 #mr #share-preview-frame.is-zoomed img{height:auto;width:230%;max-width:none;cursor:auto}
+html body.v4 #mr #share-preview-frame .share-placeholder{min-height:100%;padding:16px;gap:8px;color:var(--v4-ink)}
+html body.v4 #mr .share-sheet .share-actions{position:static!important;inset:auto!important;margin:0;padding:0;gap:10px;background:transparent!important;border:0}
+html body.v4 #mr .share-actions button{min-height:50px!important;padding:9px 5px;line-height:1.25;gap:6px;font-size:.88rem}
+html body.v4 #mr .share-actions button:disabled{opacity:.55}
+html body.v4 #mr .share-note,html body.v4 #mr .share-status,html body.v4 #mr .share-content-note{font-size:.74rem;line-height:1.45;margin:0;color:#cdddee}
+html body.v4 #mr .share-content-note{display:flex;align-items:center;gap:6px}
+html body.v4 #mr .share-content-note svg{flex:none;color:#ffce8c}
+html body.v4 #mr .share-status:not(:empty){margin-top:3px;color:#9ad9ff}
+html body.v4 #mr .share-status.is-error{color:#ffb5ad}
+@keyframes panel-print{from{opacity:.35;scale:.98}}
+@media(max-width:369px){
+  html body.v4 #mr .share-style-picker button small{display:none}
+  html body.v4 #mr .share-style-picker button{padding:3px;gap:4px;min-height:45px}
+  html body.v4 #mr .share-style-swatch{width:18px;height:28px}
+  html body.v4 #mr .share-style-picker button b{font-size:.72rem}
+  html body.v4 #mr .share-actions button{font-size:.77rem}
+}
+/* One 24-hour dial per selected date. Midnight is twelve o'clock. */
+html body.v4 #mr .modal-bg>.v4-sheet{
+  scroll-padding-top:calc(var(--sheet-return-height,56px) + 76px);
+}
+html body.v4 #mr .modal-sheet.v4-sheet .modal-handle{display:none}
+html body.v4 #mr .v4-sheet .v4-sheet-head{padding:5px 3px 12px;align-items:center}
+html body.v4 #mr .v4-sheet .v4-sheet-head>div{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;min-width:0}
+html body.v4 #mr .v4-sheet .v4-sheet-head h2{margin:0!important;font-size:1.35rem!important;line-height:1.3!important}
+html body.v4 #mr .v4-sheet .v4-sheet-head p{font-size:.85rem;color:#ffdaa2}
+html body.v4 #mr .v4-sheet .v4-shiftband{
+  gap:15px;padding:12px 16px!important;margin:0 0 8px!important;
+  background:radial-gradient(circle 124px at 43px 40%,color-mix(in srgb,var(--s) 34%,transparent),transparent),linear-gradient(135deg,#172843,#0a1428)!important;
+  box-shadow:var(--panel-edge)!important;border-radius:19px!important;
+}
+html body.v4 #mr .v4-sheet .v4-shiftband::before{display:none!important}
+body.v4 .shift-dial{
+  position:relative;flex:none;display:grid;place-items:center;width:70px;height:70px;
+  border-radius:50%;border:1px solid #e3f7ff8a;
+  box-shadow:0 5px 10px #020d1f87,inset 0 2px 2px #fff7,inset 0 -2px 2px #040f28bd;
+  background:linear-gradient(132deg,#e5f4ff,#465672 34%,#8295a6 51%,#2e405d 77%,#e4eef4);
+}
+body.v4 .shift-dial::before{content:"";position:absolute;inset:3px;border-radius:50%;background:conic-gradient(from var(--from),var(--s) 0 var(--normal),#ffd89d var(--normal) var(--total),#203450 var(--total));box-shadow:inset 0 1px 3px #02051295}
+body.v4 .shift-dial>span{position:absolute;inset:8px;display:grid;grid-auto-flow:column;place-content:center;align-items:baseline;gap:1px;background:radial-gradient(circle at 35% 10%,#304966,#0c192f 68%);border-radius:50%;font:800 1.08rem/1.2 var(--v4-num);box-shadow:0 1px 4px #041324ba,inset 0 1px 1px #ddeaff8a}
+body.v4 .shift-dial>span:before{content:"";position:absolute;inset:2px;background:repeating-conic-gradient(#c9edff84 0 2deg,transparent 2deg 15deg);border-radius:50%;mask:radial-gradient(transparent 59%,#000 61%)}
+body.v4 .shift-dial svg{color:var(--s)}
+body.v4 .shift-band-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+html body.v4 #mr .v4-shiftband b{font-size:1rem!important;color:var(--s)!important}
+body.v4 .v4-shiftband .shift-band-time{font:750 clamp(.94rem,4.5vw,1.14rem)/1.3 var(--v4-num);color:#fff;font-variant-numeric:tabular-nums}
+body.v4 .shift-band-hours{display:flex;flex-wrap:wrap;gap:4px 13px}
+body.v4 .shift-band-hours>span:before{content:"";display:inline-block;margin-right:5px;background:var(--s);width:7px;height:7px;border-radius:50%;vertical-align:1px}
+body.v4 .shift-band-hours>span+span:before{background:#ffd89d}
+html body.v4 #mr .v4-sheet .v4-stepper{margin-bottom:5px}
+body.v4 .v4-stepper label{min-width:0;gap:0;position:relative}
+body.v4 .v4-stepper label span{position:absolute;left:9px;top:5px;z-index:1;pointer-events:none;letter-spacing:.02em;color:#b6d4f3}
+html body.v4 #mr .v4-stepper input[type=date]{width:100%;min-width:0;padding:18px 10px 5px!important;font-size:.95rem!important;font-weight:700}
+html body.v4 #mr .modal-sheet.v4-sheet>.v4-sheet-nav{gap:6px;padding:7px 15px 10px!important;border-radius:0!important;background:linear-gradient(180deg,var(--panel-top),var(--panel-base))!important;box-shadow:0 5px 12px #04091933!important}
+html body.v4 #mr .v4-sheet .v4-sheet-nav button{display:flex;gap:5px;align-items:center;justify-content:center;padding:4px!important;line-height:1.22;min-width:0}
+html body.v4 #mr .v4-sheet .v4-sheet-nav .day-nav-close{width:44px}
+html body.v4 #mr .v4-sheet .v4-sheet-nav button.selected{color:#0b1b36!important;background:var(--panel-blue)!important;box-shadow:var(--panel-press)!important}
+html body.v4 #mr .v4-sheet .v4-sheet-nav button:not(.selected) svg{color:#9cd8ff}
+html body.v4 #mr .v4-sheet .v4-adj-opts button.on{background:linear-gradient(165deg,color-mix(in srgb,var(--s) 64%,white),var(--s))!important;box-shadow:var(--panel-press)!important}
+html body.v4 #mr .v4-sheet .v4-adj-opts button.on i{width:13px;height:8px;border:solid #0f2434;border-width:0 0 2px 2px;opacity:1;background:none;border-radius:0;transform:rotate(-45deg)}
+html body.v4 #mr .v4-sheet .v4-ev.on{box-shadow:inset 0 2px 7px #010f2144!important}
+body.v4 .v4-ev-emoji{box-shadow:var(--panel-edge)}
+body.v4 .v4-ev-name{overflow-wrap:anywhere}
+body.v4 .v4-sheet .v4-hint{font-size:.8rem}
+body.v4 .v4-sheet .v4-presets button{min-height:44px;flex:1 1 auto}
+html body.v4 #mr .v4-sheet .leave-draft-impact:not([hidden]){border-color:#f6c48480!important;background:linear-gradient(135deg,#6c4a2e80,#cb89421c)!important;color:#ffddaa!important}
+html body.v4 #mr .v4-sheet .leave-draft-impact strong{color:#ffe0b0!important}
+html body.v4 #mr .v4-sheet .v4-preview:not(.invalid){padding:10px 12px!important;border-radius:12px!important;background:#0a1d35aa!important}
+html body.v4 #mr .stats-sheet .stat-chart{
+  padding:26px 8px 10px!important;gap:4px!important;overflow:visible;
+  background:repeating-linear-gradient(transparent 0 34px,#b9d7ff12 34px 35px),#08183299!important;
+  box-shadow:inset 0 3px 8px #01091280,0 1px 0 #c5e6ff38!important;
+}
+html body.v4 #mr .stats-sheet .stat-bar{
+  --bar:#7dccff;max-width:32px;border-radius:6px 6px 3px 3px!important;
+  background:linear-gradient(90deg,#03052040,transparent 20%,#f6feff25 40%,#14356431),linear-gradient(var(--bar),color-mix(in srgb,var(--bar) 28%,transparent))!important;
+  box-shadow:inset 0 2px 1px #ecfbff8c,inset 1px 0 0 #e0f8ff47,0 2px 4px #000b1d75!important;
+}
+html body.v4 #mr .stats-sheet .stat-bar-col.cur .stat-bar{--bar:#75e5bf}
+html body.v4 #mr .stats-sheet .stat-bar span,html body.v4 #mr .stats-sheet .stat-bar-lbl{font-size:clamp(.56rem,2.55vw,.77rem)!important}
+html body.v4 #mr .stat-summary .stat-sum-val{font-size:clamp(1.18rem,5.8vw,1.55rem)!important}
+html body.v4 #mr .user-prefs-sheet .status-switch{box-shadow:inset 0 2px 5px #04152b72,0 1px 0 #dcf1ff3b!important}
+html body.v4 #mr .user-prefs-sheet .status-switch>i{background:radial-gradient(circle at 35% 24%,#fff,#e1edff 60%,#a8b8cb)!important}
+html body.v4 #mr .user-prefs-sheet [style*="width:32px;height:32px"]{box-shadow:var(--panel-press)!important}
+html body.v4 .wx-detail .v4-wxsheet .v4-daytabs .detail-day-tab{box-shadow:var(--panel-edge)!important}
+html body.v4 .wx-detail .v4-wxsheet .v4-daytabs .detail-day-tab.active{background:var(--panel-blue)!important;box-shadow:var(--panel-press)!important}
+html body.v4 .wx-detail .v4-wxsheet .v4-hrow{grid-template-columns:3.1em 4.2em minmax(0,1fr) 4em 3em;gap:4px;padding:5px 7px}
+html body.v4 .wx-detail .v4-wxsheet .v4-hrow.head{font-size:.84rem;background:var(--panel-base);color:var(--c-ice)}
+html body.v4 .wx-detail .v4-wxsheet .v4-hrow.head span{font-size:.71rem}
+html body.v4 .wx-detail .v4-wxsheet .v4-hrow.now{box-shadow:inset 3px 0 0 #ffcf88}
+@media(max-width:460px){
+  html body.v4 .wx-detail .v4-wxsheet .v4-hrow .p{display:grid;grid-template-columns:1fr auto;gap:4px 2px}
+  html body.v4 .wx-detail .v4-wxsheet .v4-hrow .p small,html body.v4 .wx-detail .v4-wxsheet .v4-hrow .p em{grid-column:1/-1;justify-self:center;text-align:center}
+}
+@media(max-width:369px){
+  html body.v4 #mr .v4-sheet .v4-sheet-nav button svg{display:none}
+  html body.v4 #mr .v4-sheet .v4-ev{gap:5px;padding:7px!important}
+  html body.v4 #mr .v4-sheet .v4-ev-emoji{width:30px;height:32px}
+  html body.v4 .wx-detail .v4-wxsheet .v4-hrow{font-size:.74rem;gap:2px;padding:5px 4px}
+  html body.v4 #mr .v4-sheet .v4-field-row{grid-template-columns:minmax(0,1fr);gap:7px}
+}
+@media(prefers-reduced-motion:reduce){
+  html body.v4 :is(#mr,.wx-detail,#v4-dialog) :is(button,img,i){transition:none!important;animation:none!important}
+}
+body.v4 .hour-jump{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 11px}
+body.v4 .hour-jump button{display:flex;flex:1 1 auto;align-items:center;justify-content:center;gap:6px;min-height:44px;color:var(--v4-ink);background:var(--panel-key);border:1px solid var(--panel-rim);border-radius:14px;font-size:.82rem;font-weight:700;box-shadow:var(--panel-edge)}
+body.v4 .hour-jump svg{color:#ffd396}
+body.v4 .hour-jump button:last-child svg{color:#8bf0ca}
+html body.v4 .wx-detail .v4-wxsheet .v4-daytabs{touch-action:auto}
+@media(max-width:380px){
+  html body.v4 .wx-detail .v4-wxsheet .v4-hrow.head span{font-size:.63rem;letter-spacing:0}
+}
+/* Wide screens keep controls beside the poster, leaving an uninterrupted reading area. */
+@media(min-width:650px) and (orientation:landscape){
+  html body.v4 #mr .modal-bg>.modal-sheet.share-sheet{
+    max-width:1020px!important;grid-template-columns:44px minmax(272px,35%) minmax(0,1fr);
+    grid-template-rows:auto auto auto minmax(min-content,1fr) auto;
+    height:min(790px,calc(100dvh - 42px))!important;
+  }
+  html body.v4 #mr .share-sheet :is(.share-style-picker,.share-preview-head,.poster-note,.share-actions){grid-column:1/3}
+  html body.v4 #mr .share-sheet #share-preview-frame{grid-column:3;grid-row:1/6;min-height:196px;contain:size}
+  html body.v4 #mr .share-sheet .poster-note{align-self:end}
+}
+@media(min-width:760px) and (min-height:640px) and (orientation:landscape){
+  html body.v4 #mr .modal-bg>.modal-sheet.share-sheet{
+    padding:20px!important;gap:18px;
+  }
+  html body.v4 #mr .share-sheet .share-style-picker{grid-template-columns:1fr;gap:8px;padding:8px}
+  html body.v4 #mr .share-sheet .share-style-picker button{justify-content:flex-start;gap:18px;padding:10px 20px;min-height:70px}
+  html body.v4 #mr .share-sheet .share-style-picker b{font-size:1rem}
+  html body.v4 #mr .share-sheet .share-style-picker small{font-size:.84rem}
+  html body.v4 #mr .share-sheet .share-style-swatch{width:33px;height:45px}
+}
