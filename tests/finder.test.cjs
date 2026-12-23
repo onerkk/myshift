@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {indexDays,filter}=require('../v4/finder');
+const {indexDays,filter,answers}=require('../v4/finder');
 function schedule(start,pattern,notes={}){
   let i=0;
   return indexDays(start,dt=>{
@@ -33,4 +33,11 @@ test('clip at 90 days and never classify leave on a work day as rotation rest',(
   const days=schedule(new Date(2026,8,1),'早'.repeat(89)+'休休',{1:'特休 8h'});
   assert.equal(filter(days,'break','').length,0);
   assert.equal(filter(days,'event','特休').length,1);
+});
+test('the quick answers come only from days after today and never invent one',()=>{
+  // 2026-12-24 is a Thursday. 休 on 12/25–12/26, a full weekend off on 1/2–1/3, New Year's Day worked, 1/28 a holiday off.
+  const start=new Date(2026,11,24,12),off={1:1,2:1,9:1,10:1,11:1,35:1},hol={8:'元旦',35:'測試假日'};let i=0;
+  const rows=indexDays(start,dt=>{const k=i++;return{shift:off[k]?'休':'早',event:hol[k]||'',holiday:hol[k]||'',dow:dt.getDay(),text:''}}),a=Object.fromEntries(answers(rows).map(x=>[x.k,[x.row.index,x.n]]));
+  assert.deepEqual(a,{rest:[1,1],long:[9,3],weekend:[9,2],holwork:[8,1],holrest:[35,1]});
+  i=0;assert.deepEqual(answers(indexDays(start,dt=>{i++;return{shift:'早',event:'',holiday:'',dow:dt.getDay(),text:''}})),[],'nothing to say when every day is worked');
 });
