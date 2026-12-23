@@ -1,0 +1,41 @@
+# Real touch events on the pop-up panels.  python3 -m http.server 8765 must be running in the repo root.  Usage: touch-panels.py [wx,tide,...]
+import asyncio,sys,os
+from playwright.async_api import async_playwright
+ROOT=os.path.dirname(os.path.abspath(__file__));ONLY=sys.argv[1].split(',') if len(sys.argv)>1 else None
+TIDE="""(()=>{const d0=new Date(),t=[];for(let i=0;i<8;i++){const d=new Date(d0.getFullYear(),d0.getMonth(),d0.getDate()+i),k=ek(d.getFullYear(),d.getMonth()+1,d.getDate());[['03:12','乾潮',-62],['09:31','滿潮',84],['15:40','乾潮',-41],['21:55','滿潮',71]].forEach((q,j)=>t.push({date:k,time:k+'T'+q[0]+':00+08:00',type:q[1],height:q[2]+((i*13+j*7)%17)-8}))}tideData={station:'布袋',county:'嘉義縣',tides:t};showTideDetail()})()"""
+async def main():
+    async with async_playwright() as p:
+        b=await p.chromium.launch(args=["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader","--ignore-gpu-blocklist"]);n=[0,0]
+        def ok(name,v,x=''): n[0 if v else 1]+=1;print('PASS' if v else 'FAIL',name,x)
+        async def fresh():
+            c=await b.new_context(viewport={"width":360,"height":703},device_scale_factor=1,is_mobile=True,has_touch=True,locale="zh-TW",timezone_id="Asia/Taipei",service_workers="block");pg=await c.new_page();errs=[]
+            pg.on("pageerror",lambda e:errs.append(str(e)[:300]));stub=open(ROOT+"/fb-stub.js").read()
+            async def rt(r):
+                u=r.request.url
+                if '/vendor/firebase/' in u: return await r.fulfill(body=stub if "app-compat" in u else "",content_type="application/javascript")
+                return await (r.continue_() if u.startswith(('http://localhost:8765','data:','blob:')) else r.abort())
+            await pg.route("**/*",rt);await pg.add_init_script(path=ROOT+"/seed.js");await pg.clock.set_fixed_time("2026-12-24T10:30:00+08:00")
+            await pg.goto("http://localhost:8765/index.html");await pg.wait_for_timeout(2500);await pg.evaluate(open(ROOT+"/fixture.js").read());cdp=await c.new_cdp_session(pg)
+            async def T(k,pts): await cdp.send('Input.dispatchTouchEvent',{'type':k,'touchPoints':[{'x':x,'y':y} for x,y in pts]})
+            async def drag(a,z,s=8,hold=0,up=True,gap=25):
+                await T('touchStart',[a])
+                for q in range(1,s+1): await T('touchMove',[(a[0]+(z[0]-a[0])*q/s,a[1]+(z[1]-a[1])*q/s)]);await pg.wait_for_timeout(gap)
+                await pg.wait_for_timeout(hold)
+                if up: await T('touchEnd',[])
+            box=lambda s:pg.evaluate("s=>{const r=document.querySelector(s).getBoundingClientRect();return[r.left,r.top,r.width,r.height]}",s)
+            return c,pg,drag,box,errs
+        want=lambda k:not ONLY or k in ONLY
+        W=lambda pg,s:pg.evaluate("s=>document.querySelector(s).textContent",s)
+        if want('wx'):
+            c,pg,drag,box,errs=await fresh();await pg.evaluate("showWxDetail()");await pg.wait_for_timeout(2500);r=await box('.x-dio-stage');a=await W(pg,'[data-r=when]')
+            await drag((300,r[1]+200),(120,r[1]+204),10);await pg.wait_for_timeout(1500);x=[a,await W(pg,'[data-r=when]'),await pg.evaluate("document.querySelector('.x-dio-track').scrollLeft%60")];ok('swipe left moves forward and rests on a whole hour',x[0]!=x[1] and x[1]>x[0] and x[2]==0,x)
+            s0=await pg.evaluate("document.querySelector('.v4-wxsheet').scrollTop");await drag((180,r[1]+300),(182,r[1]+60),8);await pg.wait_for_timeout(700);s1=await pg.evaluate("document.querySelector('.v4-wxsheet').scrollTop");ok('vertical swipe on the scene scrolls the sheet',s1>s0+80,s1)
+            await pg.evaluate("document.querySelector('.v4-wxsheet').scrollTop=0");await pg.wait_for_timeout(300);m=await box('.x-dio-map');await pg.touchscreen.tap(m[0]+m[2]*(20.5/24),m[1]+14);await pg.wait_for_timeout(1800);ok('tapping the day strip jumps to that hour',(await W(pg,'[data-r=when]')).startswith('20:00'),await W(pg,'[data-r=when]'))
+            await pg.evaluate("document.querySelector('.x-tells').scrollIntoView({block:'center'})");await pg.wait_for_timeout(300);await pg.tap('.x-tell:nth-child(4)');await pg.wait_for_timeout(1800);ok('tapping a highlight flies there',(await W(pg,'[data-r=when]')).startswith('14:00'),await W(pg,'[data-r=when]'))
+            await pg.evaluate("document.querySelector('.v4-wxsheet').scrollTop=0");await pg.tap('.detail-day-tab:nth-child(2)');await pg.wait_for_timeout(1500);ok('another day keeps the hour',(await W(pg,'[data-r=when]')).startswith('14:00') and await pg.evaluate("document.querySelector('.x-dio').dataset.date")=='2026-12-25',await W(pg,'[data-r=when]'))
+            await pg.tap('[data-sheet-back]');await pg.wait_for_timeout(900);ok('back closes it',await pg.evaluate("!document.querySelector('.x-dio')"));print(errs or 'no page errors');await c.close()
+        if want('tide'):
+            c,pg,drag,box,errs=await fresh();await pg.evaluate(TIDE);await pg.wait_for_timeout(2500);r=await box('.x-dio-stage');a=await W(pg,'[data-r=temp]');ok('opens at now',(await W(pg,'[data-r=when]')).startswith('10:30'),a)
+            await drag((300,r[1]+200),(170,r[1]+204),10,200);await pg.wait_for_timeout(1500);x=await W(pg,'[data-r=temp]');ok('level falls while the tide goes out',int(x[:-2])<int(a[:-2]),[a,x]);await pg.evaluate("document.querySelector('.x-ex:nth-child(4)').scrollIntoView({block:'center'})");await pg.tap('.x-ex:nth-child(4)');await pg.wait_for_timeout(1800);x=[await W(pg,'[data-r=when]'),await W(pg,'[data-r=temp]'),await W(pg,'.x-ex:nth-child(4)>strong')];ok('tapping high tide lands on its official height',x[1]==x[2],x);print(errs or 'no page errors');await c.close()
+        print('passed',n[0],'failed',n[1]);await b.close()
+asyncio.run(main())

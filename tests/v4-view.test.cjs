@@ -10,7 +10,7 @@ const vm=require('node:vm');
 const path=require('node:path');
 const {env,source,fixed}=require('./helpers/ui-env.cjs');
 
-const V4=['icons3d','view','today','calendar','sheet','pay','more','setup','dialog','wxsheets','finder','weather','ribbon','panels']; // orrery.js and board.js are WebGL only
+const V4=['icons3d','view','today','calendar','sheet','pay','more','setup','dialog','diorama','wxsheets','finder','weather','ribbon','panels']; // orrery.js and board.js are WebGL only
 const v4Source=name=>fs.readFileSync(path.join(__dirname,'../v4',name+'.js'),'utf8');
 const dispatcher=source.slice(source.indexOf('function handle('),source.indexOf('let wxData=null',source.indexOf('function handle(')));
 const ACTIONS=new Set([...dispatcher.matchAll(/case\s*["']([A-Za-z]+)["']\s*:/g)].map(m=>m[1]));
@@ -168,6 +168,7 @@ test('weather shows the official township source, and falls back to estimated ra
   assert.ok(h.includes('預估雨量'));assert.ok(h.includes('1.2mm'));assert.ok(!/>0%</.test(h));
   // hourly sheet for the same data
   c.wxDetailShow=true;const sheet=c.wxDetailHtml();assert.ok(sheet.startsWith('<div class="wx-detail"'));assert.ok(sheet.includes('預估 1.2 mm'));assert.equal((sheet.match(/class="v4-hrow[ "]/g)||[]).length-1,6,'18:00–23:00, the hours of that day present in the data');
+  assert.equal((sheet.match(/class="x-slot[ "]/g)||[]).length,24,'one scroll stop per hour, missing hours included');assert.equal((sheet.match(/x-slot[^>]*>(?:<b[^>]*>[^<]*<\/b>)?<span><\/span><em>—<\/em>/g)||[]).length,18,'hours without a forecast stay blank instead of showing 0%');assert.ok(sheet.includes('data-dio="wx"'));
   // no data at all: an explicit empty state with a retry, not an empty page
   c.wxData=null;const empty=c.screen('weather');assert.ok(empty.includes('v4-wxempty'));assert.ok(empty.includes('data-a="wxR"'));
 });

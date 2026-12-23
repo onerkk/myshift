@@ -1,0 +1,91 @@
+/* My Shift 444 — 立體長廊（逐時天氣、潮汐）與其他面板的版面。新名稱一律 x- 開頭。 */
+html body.v4 .wx-detail .v4-wxsheet .x-dio{margin:0 -16px;position:relative}
+html body.v4 .x-dio-stage{position:relative;height:386px;overflow:hidden;background:linear-gradient(#17326b,#7fa6cf 56%,#0b1a38)}
+html body.v4 .x-dio-cv{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;transition:opacity .5s}
+html body.v4 .x-dio.ready .x-dio-cv{opacity:1}
+html body.v4 .x-dio-stage::before{content:"";position:absolute;z-index:1;inset:0 0 auto;height:170px;background:radial-gradient(150px 120px at 16% 38%,#04102a80,#04102a40 50%,transparent 82%);pointer-events:none}
+html body.v4 .x-dio-stage::after{content:"";position:absolute;z-index:1;left:0;right:0;bottom:0;height:92px;background:linear-gradient(#0a1836,#071127);box-shadow:inset 0 1px 0 #ffffff4d,0 -10px 22px -8px #000a;pointer-events:none}
+html body.v4 .x-dio-read{position:absolute;z-index:2;left:18px;top:12px;color:#fff;text-shadow:0 1px 3px #020a1ecc,0 2px 14px #020a1e99;pointer-events:none}
+html body.v4 .x-dio-read p{display:flex;align-items:center;gap:8px;margin:0;font:800 1.02rem/1.2 var(--v4-num);letter-spacing:.01em;color:#fff}
+html body.v4 .x-dio-read em{padding:3px 9px;border-radius:99px;font:750 .74rem/1.2 "Noto Sans TC",sans-serif;color:#071428;background:var(--s,#8fd3ff);text-shadow:none}
+html body.v4 .x-dio-read strong{display:block;margin:2px 0 0;font:800 3.5rem/1 var(--v4-num);letter-spacing:-.03em;color:#fff}
+html body.v4 .x-dio-read strong small{font-size:.5em;font-weight:700;letter-spacing:0;vertical-align:.62em;margin-left:1px}
+html body.v4 .x-dio-tide .x-dio-read strong small{vertical-align:baseline;font-size:.36em;margin-left:5px;opacity:.9}
+html body.v4 .x-dio-read>span{display:flex;align-items:center;flex-wrap:wrap;gap:2px 7px;font-size:.92rem;font-weight:700;line-height:1.4;color:#f2f8ff}
+html body.v4 .x-dio-read>span small{font-size:.86rem;font-weight:600;color:#dbeaff}
+html body.v4 .x-dio-read>span i{width:0;height:0;border:5.5px solid transparent}html body.v4 .x-dio-read>span i.up{border-bottom:9px solid #ffd483;margin-top:-6px}html body.v4 .x-dio-read>span i.dn{border-top:9px solid #8fdcff;margin-bottom:-6px}
+html body.v4 .x-dio-icon{position:absolute;z-index:2;right:14px;top:10px;pointer-events:none;filter:drop-shadow(0 8px 12px #02081a8c)}
+/* 中央的指針固定不動，時間從底下滑過 */
+html body.v4 .x-dio-pin{position:absolute;z-index:3;left:50%;bottom:92px;width:0;height:calc(var(--y,150px) - 92px);pointer-events:none}
+html body.v4 .x-dio-pin::before{content:"";position:absolute;left:-1px;bottom:0;top:0;width:2px;background:linear-gradient(#fff,#ffffff59);box-shadow:0 0 8px #fff9}
+html body.v4 .x-dio-pin i{position:absolute;left:-8px;top:-8px;width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 38% 32%,#fff,#ffd27a 46%,#f08a2c);border:2px solid #fff;box-shadow:0 0 0 4px #ffffff3d,0 3px 10px #000a}
+html body.v4 .x-dio-tide .x-dio-pin{display:none}
+html body.v4 .x-dio-track{position:absolute;z-index:4;inset:0;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;outline:none;cursor:grab;-webkit-tap-highlight-color:transparent}
+html body.v4 .x-dio-tide .x-dio-track{scroll-snap-type:none}
+html body.v4 .x-dio-track::-webkit-scrollbar{display:none}
+html body.v4 .x-dio-track:focus-visible{box-shadow:inset 0 0 0 3px #ffd48c}
+html body.v4 .x-dio-rail{position:relative;display:flex;width:max-content;height:100%;padding:0 calc(var(--sw,100vw)/2 - 30px)}
+html body.v4 .x-slot{position:relative;flex:none;width:60px;height:100%;scroll-snap-align:center;scroll-snap-stop:normal;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:1px;padding-bottom:7px;color:#e4eefc;text-align:center}
+html body.v4 .x-slot>b{position:absolute;left:0;right:0;font:800 1.02rem/1 var(--v4-num);color:#fff;text-shadow:0 0 5px #031027,0 1px 2px #031027,0 0 12px #031027b3}
+html body.v4 .x-slot>span{height:35px;display:grid;place-items:center}
+html body.v4 .x-slot>em{font:750 .86rem/1.15 var(--v4-num);font-style:normal;color:#a9c4e8}
+html body.v4 .x-slot>em.wet{color:#7fc6ff;font-weight:850}
+html body.v4 .x-slot>s{font:700 .84rem/1 var(--v4-num);text-decoration:none;color:#c6d6ee;padding:4px 9px;border-radius:99px;transition:background .18s,color .18s}
+html body.v4 .x-slot.on>s{color:var(--s)}
+html body.v4 .x-slot.sel>s{background:#fff;color:#0a1a38}
+html body.v4 .x-slot.past>:is(span,em,s){opacity:.62}html body.v4 .x-slot.past.sel>s{opacity:1}
+html body.v4 .x-now,html body.v4 .x-flag{position:absolute;left:calc(var(--sw,100vw)/2 + var(--h)*60px);font-style:normal;pointer-events:none}
+html body.v4 .x-now{bottom:0;height:92px;width:0;border-left:2px solid #ff8d6a}
+html body.v4 .x-now s{position:absolute;left:0;top:0;transform:translateX(-50%);padding:3px 8px;border-radius:0 0 9px 9px;background:#ff8d6a;color:#260b02;font:800 .7rem/1.1 "Noto Sans TC",sans-serif;text-decoration:none;white-space:nowrap}
+html body.v4 .x-flag{transform:translate(-50%,calc(100% + 9px));display:grid;justify-items:center;padding:5px 9px 6px;border-radius:12px;background:#081a3ad9;border:1px solid #ffffff52;box-shadow:0 6px 14px -4px #000b;color:#fff;white-space:nowrap}
+html body.v4 .x-flag::after{content:"";position:absolute;left:50%;top:-6px;width:10px;height:10px;margin-left:-5px;transform:rotate(45deg);background:#081a3a;border:solid #ffffff52;border-width:1px 0 0 1px}
+html body.v4 .x-flag b{font:800 .98rem/1.1 var(--v4-num)}html body.v4 .x-flag small{font:700 .72rem/1.3 "Noto Sans TC",sans-serif;color:#ffd98f}html body.v4 .x-flag.lo small{color:#9fe0ff}
+/* 全天縮圖：點或拖就跳過去 */
+html body.v4 .x-dio-map{position:relative;display:grid;grid-template-columns:repeat(24,1fr);height:40px;padding:0;background:#071127;touch-action:pan-y;cursor:pointer;border-top:1px solid #ffffff1f}
+html body.v4 .x-dio-map i{position:relative;margin:0 0 17px;background:var(--k)}
+html body.v4 .x-dio-map i::before{content:"";position:absolute;left:.5px;right:.5px;bottom:0;height:calc(var(--p)*1%);background:linear-gradient(#c5e8ff,#3f8dff);opacity:.92}
+html body.v4 .x-dio-map i.on::after{content:"";position:absolute;left:0;right:0;bottom:-4px;height:4px;background:var(--s)}
+html body.v4 .x-dio-map s{position:absolute;left:2px;top:calc(100% + 4px);font:650 .68rem/1 var(--v4-num);text-decoration:none;color:#b8cbe8}
+html body.v4 .x-dio-map u{position:absolute;top:-3px;bottom:12px;width:24.6%;transform:translateX(-50%);border:2px solid #fff;border-radius:9px;box-shadow:0 0 0 1px #03102880,0 2px 9px #000a;pointer-events:none}
+html body.v4 .x-hfacts{display:grid;grid-template-columns:repeat(3,1fr);background:linear-gradient(#0b1c3d,#0a1733)}
+html body.v4 .x-hfacts>div{display:flex;align-items:center;gap:6px;min-width:0;padding:10px 4px 11px 10px}
+html body.v4 .x-hfacts>div+div{border-left:1px solid #ffffff1f}
+html body.v4 .x-hfacts small{display:block;font-size:.76rem;font-weight:650;line-height:1.3;color:#c3d5ef;white-space:nowrap}
+html body.v4 .x-hfacts b{display:block;font:800 1.28rem/1.15 var(--v4-num);color:#fff;white-space:nowrap}
+html body.v4 .x-hfacts b small{display:inline;margin-left:2px;font-size:.6em;font-weight:700}
+/* 這一天的重點 */
+html body.v4 .x-tells{display:grid;gap:8px;margin:12px 0 0}
+html body.v4 .wx-detail .v4-wxsheet .x-tell{display:flex;align-items:center;gap:11px;width:100%;min-height:62px;padding:8px 12px 8px 9px;border-radius:20px;text-align:left;color:#f3f8ff;background:linear-gradient(176deg,#27477ad1,#132548e6);border:1px solid #ffffff2e;box-shadow:inset 0 1px 0 #ffffff38,inset 0 -10px 18px #050d2238,0 10px 18px -12px #000b}
+html body.v4 .wx-detail .v4-wxsheet .x-tell.wet{background:linear-gradient(176deg,#1f5ba6e6,#12305ee6)}
+html body.v4 .wx-detail .v4-wxsheet .x-tell[class*=v4-s-]{background:linear-gradient(176deg,color-mix(in srgb,var(--s) 26%,#1d3a69),#132548e6)}
+html body.v4 .x-tell:active{transform:scale(.985)}
+html body.v4 .x-tell>span{flex:1;min-width:0}html body.v4 .x-tell strong{display:block;font-size:.98rem;font-weight:750;line-height:1.35;color:#fff;text-wrap:balance}html body.v4 .x-tell small{display:block;margin-top:1px;font-size:.84rem;font-weight:550;line-height:1.45;color:#cfe0f7}
+html body.v4 .x-tell>svg,html body.v4 .x-tell>.ui-icon{flex:none;opacity:.6}
+html body.v4 .x-raw{margin:12px 0 0;border-radius:20px;background:#ffffff12;border:1px solid #ffffff26;overflow:hidden}
+html body.v4 .x-raw>summary{display:flex;align-items:center;justify-content:space-between;min-height:52px;padding:0 16px;font-size:.96rem;font-weight:700;color:#e8f1ff;list-style:none;cursor:pointer}
+html body.v4 .x-raw>summary::-webkit-details-marker{display:none}html body.v4 .x-raw>summary svg{transition:transform .25s;transform:rotate(90deg)}html body.v4 .x-raw[open]>summary svg{transform:rotate(-90deg)}
+html body.v4 .x-raw>.v4-hgrid{margin:0 8px 10px!important}
+/* 日期列：直接看到天氣與高低溫 */
+html body.v4 .wx-detail .v4-wxsheet .v4-daytabs{gap:7px!important;margin-bottom:10px!important}
+html body.v4 .wx-detail .v4-wxsheet .v4-daytabs .detail-day-tab{min-width:64px;gap:1px;padding:7px 7px 8px!important}
+html body.v4 .detail-day-tab>span{font-size:.86rem;font-weight:800;line-height:1.25}html body.v4 .detail-day-tab>b{display:flex;gap:4px;align-items:baseline;font:800 .9rem/1.2 var(--v4-num)}html body.v4 .detail-day-tab>b em{font-style:normal;font-weight:650;font-size:.86em;opacity:.72}
+html body.v4 .wx-detail .v4-daytabs .detail-day-tab small{font-size:.74rem!important}
+html body.v4 .x-span7{display:block;width:34px;height:22px;margin:3px 0;border-radius:5px;position:relative;overflow:hidden;background:#ffffff1f}html body.v4 .x-span7::before{content:"";position:absolute;left:0;right:0;bottom:0;height:var(--v);background:linear-gradient(#bfeaff,#2d86d8);border-top:1.5px solid #fff}
+/* 潮汐 */
+html body.v4 .v4-wxsheet .v4-sheet-head h2{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px}
+html body.v4 .x-phase{padding:4px 11px;border-radius:99px;font:750 .86rem/1.3 "Noto Sans TC",sans-serif;font-style:normal;color:#06213a;background:#8fdcff}html body.v4 .x-phase:is(.rising,.high){color:#331b00;background:#ffd58a}
+html body.v4 .x-exs{display:grid!important;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 0!important}
+html body.v4 .wx-detail .v4-wxsheet .x-ex{position:relative;display:grid!important;grid-template-columns:auto 1fr auto;align-items:center;gap:2px 9px;min-height:74px;padding:10px 11px!important;border-radius:20px!important;text-align:left;color:#fff;background:linear-gradient(176deg,#27477ad1,#132548e6)!important;border:1px solid #ffffff2e!important;box-shadow:inset 0 1px 0 #ffffff38,0 10px 18px -12px #000b!important;opacity:1!important}
+html body.v4 .x-ex>i{width:9px;height:40px;border-radius:9px;background:linear-gradient(#ffe0a1,#f0982e);grid-row:1/3}html body.v4 .x-ex.lo>i{background:linear-gradient(#bfeaff,#2c80d6)}
+html body.v4 .x-ex>span small{display:block;font-size:.78rem;font-weight:700;color:#ffdb9c;line-height:1.3}html body.v4 .x-ex.lo>span small{color:#a6e1ff}html body.v4 .x-ex>span b{font:800 1.3rem/1.1 var(--v4-num);color:#fff}
+html body.v4 .x-ex>strong{font:750 1rem/1 var(--v4-num);color:#e9f2ff;white-space:nowrap}html body.v4 .x-ex>strong small{margin-left:2px;font-size:.72em;opacity:.8}
+html body.v4 .x-ex>em{grid-column:2/4;font-style:normal;font-size:.8rem;font-weight:600;color:#cfe0f7;white-space:nowrap}
+html body.v4 .wx-detail .v4-wxsheet .x-ex.past{background:linear-gradient(176deg,#1b335cd1,#101e3ce6)!important}html body.v4 .x-ex.past>*{opacity:.72}
+html body.v4 .wx-detail .v4-wxsheet .x-ex.next{border-color:#ffffff9e!important;box-shadow:inset 0 1px 0 #ffffff66,0 0 0 3px #ffffff1f,0 10px 18px -12px #000b!important}
+html body.v4 .x-spanline{display:flex;align-items:center;gap:11px;margin:10px 0 0;padding:6px 4px}html body.v4 .x-spanline strong{display:block;font-size:.98rem;font-weight:750;color:#fff}html body.v4 .x-spanline small{font-size:.84rem;color:#cfe0f7}
+html body.v4 .x-lv{position:absolute;z-index:2;left:0;padding:0 6px 1px 10px;font:750 .74rem/1 var(--v4-num);font-style:normal;color:#dff2ff;text-shadow:0 1px 3px #000c;transform:translateY(-3px);pointer-events:none}html body.v4 .x-lv.zero{color:#ffe09a}
+/* 標題列壓成一行，把高度讓給場景 */
+html body.v4 .wx-detail .v4-wxsheet .v4-sheet-head>div{display:flex;flex-direction:row-reverse;align-items:baseline;justify-content:space-between;gap:10px;width:100%}
+html body.v4 .wx-detail .v4-wxsheet .v4-sheet-head{margin:9px 0 8px!important;padding:0!important}
+html body.v4 .wx-detail .v4-wxsheet .v4-sheet-head p{margin:0!important;font-size:.8rem;font-weight:600;text-align:right;color:#bcd6f5;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}html body.v4 .wx-detail .v4-wxsheet .v4-sheet-head h2{flex:none;margin:0!important;font-size:1.32rem!important}
+@media(max-width:345px){html body.v4 .wx-detail .v4-wxsheet .v4-sheet-head p{font-size:.7rem}html body.v4 .v4-wxsheet.tide .v4-sheet-head p{display:none}}

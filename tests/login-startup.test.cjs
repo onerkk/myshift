@@ -398,19 +398,19 @@ test('an existing worker replacement still activates the release with one reload
 
 test('all effect and dependency scripts download in parallel with their original execution order',()=>{
   const scripts=[...html.matchAll(/<script\s+([^>]*src="([^"]+)"[^>]*)>/g)];
-  assert.equal(scripts.length,34);scripts.forEach(s=>assert.match(s[1],/\bdefer\b/));
+  assert.equal(scripts.length,35);scripts.forEach(s=>assert.match(s[1],/\bdefer\b/));
   assert.deepEqual(scripts.map(s=>s[2].split('/').at(-1).split('?')[0]),[
     'firebase-app-compat.js','firebase-auth-compat.js','firebase-firestore-compat.js','weather-data.js','payroll.js',
     'nature-context.js','nature-taiwan.js','sky-gl.js','nature-effects.js','nature-audio.js','config-sync.js','schedule-experience.js','share-calendar.js','navigation-ui.js','app.js','ui-effects.js',
     // v4 view layer: must load after app.js (it overrides the view functions) and weather.js last (it owns rCal).
-    'icons3d.js','orrery.js','view.js','today.js','calendar.js','board.js','sheet.js','pay.js','more.js','setup.js','tour.js','dialog.js','wxsheets.js','landmark-stage.js','finder.js','weather.js','ribbon.js','panels.js'
+    'icons3d.js','orrery.js','view.js','today.js','calendar.js','board.js','sheet.js','pay.js','more.js','setup.js','tour.js','dialog.js','diorama.js','wxsheets.js','landmark-stage.js','finder.js','weather.js','ribbon.js','panels.js'
   ]);
   scripts.forEach(s=>assert.ok(html.indexOf(s[0])<html.indexOf('</head>')));
   const styles=[...html.matchAll(/<link rel="stylesheet" href="\.\/([^"?]+)/g)].map(m=>m[1]);
   assert.deepEqual(styles,[
     'styles.css','studio-v308.css','nature-ui.css','calendar-ui.css','immersive-ui.css','share-calendar.css',
     'atelier-ui.css','observatory-ui.css','immersive-v341.css','daylight-v345.css','refine-v349.css','v4/skin.css',
-    'v4/studio.css','v4/calendar-studio.css','v4/details-studio.css','v4/panels-studio.css','v4/pages-studio.css'
+    'v4/studio.css','v4/calendar-studio.css','v4/details-studio.css','v4/panels-studio.css','v4/pages-studio.css','v4/diorama.css'
   ]);
 });
 
@@ -428,5 +428,5 @@ test('no unstyled application render or splash dismissal occurs before all full 
   vm.runInContext(slice('function _doRender(){','function rType(){'),c);c._doRender();assert.equal(c._renderRAF,null);
   assert.ok(html.indexOf('myshiftShellStartedAt=')<html.indexOf('<link rel="stylesheet"'));
   const links=[...html.matchAll(/<link rel="stylesheet"[^>]+>/g)];
-  assert.equal(links.length,17);links.forEach(l=>{assert.match(l[0],/media="print"/);assert.match(l[0],/onload="myshiftStyleLoaded\(this\)"/)});
+  assert.equal(links.length,18);links.forEach(l=>{assert.match(l[0],/media="print"/);assert.match(l[0],/onload="myshiftStyleLoaded\(this\)"/)});
 });

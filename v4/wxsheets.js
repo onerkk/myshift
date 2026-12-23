@@ -1,15 +1,10 @@
-/* MyShift v4 — 逐時天氣彈窗、潮汐明細彈窗
-   資料與判斷同原 wxDetailHtml／tideDetailHtml；.wx-detail／.wx-detail-sheet 類名保留（導覽模組與捲動鎖定依賴）。
-   新增：當日氣溫曲線、上班時段標示、目前這一小時標示、潮位高度條。選地點對話框由原函式建立，樣式在 skin.css。 */
+/* MyShift v4 — 逐時天氣、潮汐明細
+   上半部是立體長廊（diorama.js）：左右滑＝時間往前往後，大數字跟著中間那一小時走；下面是這一天的重點，點哪一列就飛到那一小時。
+   完整 24 小時數字收在「逐時數字表」。資料與判斷沿用原 wxDetailHtml／tideDetailHtml；.wx-detail／.wx-detail-sheet 類名保留（導覽模組與捲動鎖定依賴）。 */
 (function(){
 'use strict';
-const two=n=>String(n).padStart(2,'0');
-function onShift(ms){
-  const dt=new Date(ms);
-  for(let k=-1;k<=0;k++){const b=new Date(dt.getFullYear(),dt.getMonth(),dt.getDate()+k),r=getShiftWorkRule(b.getFullYear(),b.getMonth()+1,b.getDate());
-    if(r.isWork){const st=b.getTime()+r.startMinute*6e4;if(ms>=st&&ms<st+r.shiftHours*36e5)return true}}
-  return false;
-}
+const DIO=(typeof window!=='undefined'?window:globalThis).MyShiftDiorama,two=n=>String(n).padStart(2,'0');
+const obj=(name,size)=>typeof UI3D!=='undefined'?UI3D.icon(name,size):'',onShift=ms=>!!DIO.shiftAt(ms),SK={'早':'early','中':'mid','晚':'night'};
 // Browser back and day changes recreate the tab strip. Keep its active date in view,
 // independent of the main vertical scroll position.
 function tabs(html,zh){
@@ -21,19 +16,40 @@ function tabs(html,zh){
   });
   return `<div class="detail-day-tabs v4-daytabs" role="group" aria-label="${zh?'選擇日期':'Pilih tanggal'}">${html}</div>`;
 }
-window.jumpWeatherHour=function(which){
-  const root=document.querySelector('#mr .v4-wxsheet');
-  const row=root?.querySelector(which==='now'?'.v4-hrow.now':'.v4-hrow.on');
-  if(!row)return;
-  const pinned=['.sheet-returnbar','.v4-hrow.head'].reduce((n,key)=>n+(root.querySelector(key)?.offsetHeight||0),0);
-  root.scrollTo({top:root.scrollTop+row.getBoundingClientRect().top-root.getBoundingClientRect().top-pinned-8,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
-};
 
+/* 縮圖列用的天色：由當地太陽高度決定 */
+function skyTone(ms){
+  const q=typeof NatureEffects!=='undefined'?NatureEffects.solarPosition(ms,wxData&&wxData.lat,wxData&&wxData.lon):null,h=new Date(ms).getHours(),e=q?q.elevation:(h>=6&&h<18?35:-25);
+  const T=[[-14,[16,26,66]],[-4,[74,66,126]],[2,[228,138,96]],[14,[120,178,226]],[45,[74,152,226]]];if(e<=T[0][0])return T[0][1];for(let i=1;i<T.length;i++)if(e<=T[i][0]){const a=T[i-1],b=T[i],t=(e-a[0])/(b[0]-a[0]);return a[1].map((v,k)=>Math.round(v+(b[1][k]-v)*t))}return T[4][1];
+}
+const mapCells=(list,h1)=>Array.from({length:24},(_,h)=>{const p=list.find(q=>q.h===h),ms=h1+h*36e5,s=DIO.shiftAt(ms);return`<i class="${s?'v4-s-'+SK[s]+' on':''}" style="--k:rgb(${skyTone(ms)});--p:${p&&p.pop!==null&&p.pop!==undefined?p.pop:0}">${h%6===0?`<s>${two(h)}</s>`:''}</i>`}).join('');
+/* 連續的小時併成一段：[起, 迄(含)] */
+function runs(list,ok){const o=[];for(const p of list)if(ok(p)){const l=o[o.length-1];if(l&&l.b===p.h-1&&l.s===p.shift){l.b=p.h;l.v.push(p)}else o.push({a:p.h,b:p.h,s:p.shift,v:[p]})}return o}
+const range=v=>{const q=v.map(p=>p.temp).filter(x=>x!==null);if(!q.length)return'';const a=Math.round(Math.min(...q)),b=Math.round(Math.max(...q));return a===b?a+'°':a+'–'+b+'°'},best=(v,k)=>v.reduce((m,p)=>p[k]!==null&&(m===null||p[k]>m[k])?p:m,null);
+const hh=h=>two(h)+':00',row=(go,icon,title,text,cls='')=>`<button type="button" class="x-tell ${cls}" data-dio-go="${go}">${obj(icon,44)}<span><strong>${title}</strong><small>${text}</small></span>${uiIcon('chevron',15)}</button>`;
+/* 這一天的重點：上班時段、雨、冷熱、風。只從逐時預報整理，沒有資料就不寫 */
+function tellsWx(list,zh,isToday){
+  const o=[],nowH=isToday?new Date().getHours():-1,pct=p=>p?Math.round(p.pop)+'%':'';
+  for(const r of runs(list,p=>p.shift)){const w=best(r.v,'pop'),mm=r.v.reduce((n,p)=>n+(p.mm||0),0);o.push(row(Math.max(r.a,r.b>=nowH?Math.max(nowH,r.a):r.a),UI3D.shift(r.s),`${zh?r.s+'班':'Jam kerja'} ${hh(r.a)}–${r.b===23?'24:00':hh(r.b+1)}`,[range(r.v),w?(zh?'降雨最高 ':'hujan maks ')+pct(w):mm?(zh?'預估雨量 ':'hujan ')+mm.toFixed(1)+' mm':''].filter(Boolean).join(' · '),'v4-s-'+SK[r.s]))}
+  const wet=runs(list.map(p=>({...p,shift:''})),p=>p.pop!==null&&p.pop>=40),top=best(list,'pop'),mm=list.reduce((n,p)=>n+(p.mm||0),0);
+  if(wet.length){const w=best(wet.flatMap(r=>r.v),'pop');o.push(row(w.h,'umbrella',zh?'可能下雨的時段':'Jam berpeluang hujan',wet.slice(0,3).map(r=>`${hh(r.a)}–${r.b===23?'24:00':hh(r.b+1)}`).join(zh?'、':', ')+` · ${zh?'最高 ':'maks '}${pct(w)}`,'wet'))}
+  else if(top)o.push(row(top.h,'umbrella',zh?'降雨機率整天都低於 40%':'Peluang hujan di bawah 40%',`${zh?'最高 ':'Maks '}${pct(top)}（${hh(top.h)}）`));
+  else if(list.some(p=>p.mm!==null)){const w=best(list,'mm');o.push(row(w.h,'umbrella',zh?'沒有降雨機率，只有預估雨量':'Hanya perkiraan curah hujan',`${zh?'整天約 ':'Sehari '}${mm.toFixed(1)} mm`))}
+  const hot=best(list,'temp'),cold=list.reduce((m,p)=>p.temp!==null&&(m===null||p.temp<m.temp)?p:m,null);
+  if(hot&&cold)o.push(row(hot.h,hot.temp>=33?'wheat':cold.temp<=12?'wcold':'sun',zh?`最熱 ${Math.round(hot.temp)}°、最冷 ${Math.round(cold.temp)}°`:`Maks ${Math.round(hot.temp)}°, min ${Math.round(cold.temp)}°`,`${zh?'最熱在 ':'Terpanas '}${hh(hot.h)}${zh?'，最冷在 ':', terdingin '}${hh(cold.h)}`));
+  const g=best(list,'gust');if(g)o.push(row(g.h,'wind',zh?`陣風最大 ${Math.round(g.gust)} km/h`:`Angin maks ${Math.round(g.gust)} km/h`,`${hh(g.h)}${zh?' 最強':' terkuat'}`));
+  return o.join('');
+}
+const facts=(a)=>`<div class="x-hfacts">${a.map(q=>`<div>${obj(q[0],36)}<span><small data-r="${q[1]}t">${q[2]}</small><b data-r="${q[1]}">—</b></span></div>`).join('')}</div>`;
+const stage=(kind,date,start,label,max,slots,zh,extra='',attr='',over='')=>`<div class="x-dio x-dio-${kind}" data-dio="${kind}" data-date="${date}" data-start="${start}"${attr}><div class="x-dio-stage"><div class="x-dio-read" aria-hidden="true"><p data-r="when"></p><strong data-r="temp"></strong><span data-r="desc"></span></div><div class="x-dio-icon" data-r="icon" aria-hidden="true"></div>
+   ${over}<div class="x-dio-pin" aria-hidden="true"><i></i></div><div class="x-dio-track" tabindex="0" role="slider" aria-label="${label}" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="0"><div class="x-dio-rail">${slots}${extra}</div></div></div>`;
+
+window.jumpWeatherHour=function(which){const n=document.querySelector(which==='now'?'#mr .x-now':'#mr .x-slot.on');if(n)DIO.go(which==='now'?new Date().getHours():Number(n.dataset.h))};
 window.wxDetailHtml=function(){
   if(!wxDetailShow||!wxData)return'';
   const zh=lang==='zh',desc=zh?WXZ:WXD,day=wxData.days[wxDetailDay];if(!day)return'';
   const today=day.date,windowH=Number(wxData._popWindowH)||null,nowKey=_nowHourKey();
-  let rows='';const temps=[];let anyShift=false,hasNow=false;
+  let rows='';let anyShift=false,hasNow=false;
   for(let h=0;h<24;h++){
     const k=today+'T'+two(h)+':00',i=wxData.hTime.indexOf(k);if(i<0)continue;
     const tv=wxData.hTemp&&WeatherData.num(wxData.hTemp[i])!==null?Math.round(Number(wxData.hTemp[i])):null;
@@ -42,43 +58,21 @@ window.wxDetailHtml=function(){
     const wind=wxData.hGust&&WeatherData.num(wxData.hGust[i])!==null?Math.round(Number(wxData.hGust[i])):null;
     const hum=wxData.hHum&&WeatherData.num(wxData.hHum[i])!==null?Math.round(Number(wxData.hHum[i])):null;
     const mmv=wxData.hRain?WeatherData.num(wxData.hRain[i]):null;const code=WeatherData.num(wxData.hCode?.[i]),on=onShift(new Date(k).getTime()),isNow=String(nowKey).slice(0,13)===k.slice(0,13);
-    if(tv!==null)temps.push({h,t:tv});if(on)anyShift=true;if(isNow)hasNow=true;
+    if(on)anyShift=true;if(isNow)hasNow=true;
     rows+=`<div class="v4-hrow${on?' on':''}${isNow?' now':''}${pop!==null&&pop>=70?' wet2':pop!==null&&pop>=40?' wet':''}" role="row"><span class="h" role="cell">${isNow?(zh?'現在':'Kini'):two(h)+':00'}</span><span class="w" role="cell" title="${esc(desc[code]||'')}">${code===null?'':studioWeatherIcon(code,18)}<b>${tv===null?'--':tv+'°'}</b></span><span class="p wx-pop-cell" role="cell">${pop===null?(mmv!==null?`<em class="mm">${zh?'預估 ':''}${mmv>=10?Math.round(mmv):mmv.toFixed(1)} mm</em>`:'<em>--</em>'):`<i><u style="width:${Math.max(3,pop)}%"></u></i><b class="wx-pop-value">${pop}%</b>${popBadge?`<small class="wx-pop-badge ${src==='cwa'?'official':'model'}">${popBadge}</small>`:''}`}</span><span class="g" role="cell">${wind===null?'--':wind+'<small>km/h</small>'}</span><span class="u" role="cell">${hum===null?'--':hum+'<small>%</small>'}</span></div>`;
   }
-  let curve='';
-  if(temps.length>=4){
-    const W=320,H=90,px=10,mn=Math.min(...temps.map(x=>x.t)),mx=Math.max(...temps.map(x=>x.t)),sp=Math.max(1,mx-mn),X=h=>px+h/23*(W-px*2),Y=t=>14+(mx-t)/sp*(H-50);
-    // Missing hourly forecasts leave a break in both the curve and its shaded area.
-    const runs=[];
-    temps.forEach((v,i)=>{
-      if(!i||v.h!==temps[i-1].h+1)runs.push([]);
-      runs[runs.length-1].push([X(v.h),Y(v.t)]);
-    });
-    const paths=runs.map(pts=>{
-      const x=pts[0][0].toFixed(1),y=pts[0][1].toFixed(1);
-      if(pts.length===1)return `<circle cx="${x}" cy="${y}" r="2" fill="#ffd27a"/>`;
-      let path=`M ${x} ${y}`;
-      for(let i=1;i<pts.length;i++){
-        const a=pts[i-1],b=pts[i],m=((a[0]+b[0])/2).toFixed(1);
-        path+=` C ${m} ${a[1].toFixed(1)}, ${m} ${b[1].toFixed(1)}, ${b[0].toFixed(1)} ${b[1].toFixed(1)}`;
-      }
-      return `<path d="${path} L ${pts[pts.length-1][0].toFixed(1)} ${H-20} L ${x} ${H-20} Z" fill="url(#v4tc)"/><path d="${path}" fill="none" stroke="#ffd27a" stroke-width="2.2" stroke-linecap="round"/>`;
-    }).join('');
-    const hi=temps.reduce((a,b)=>b.t>a.t?b:a),lo=temps.reduce((a,b)=>b.t<a.t?b:a);
-    curve=`<div class="v4-tcurve"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${zh?`當日氣溫 ${mn}–${mx}°C`:`Suhu ${mn}–${mx}°C`}"><defs><linearGradient id="v4tc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd27a" stop-opacity=".34"/><stop offset="1" stop-color="#ffd27a" stop-opacity="0"/></linearGradient></defs>${paths}<circle cx="${X(hi.h).toFixed(1)}" cy="${Y(hi.t).toFixed(1)}" r="3.4" fill="#ff9c6e"/><text x="${Math.min(W-14,Math.max(14,X(hi.h))).toFixed(1)}" y="${(Y(hi.t)-6).toFixed(1)}" text-anchor="middle" class="hi">${hi.t}°</text><circle cx="${X(lo.h).toFixed(1)}" cy="${Y(lo.t).toFixed(1)}" r="3.4" fill="#8fd3ff"/><text x="${Math.min(W-14,Math.max(14,X(lo.h))).toFixed(1)}" y="${(Y(lo.t)+14).toFixed(1)}" text-anchor="middle" class="lo">${lo.t}°</text>${[0,6,12,18].map(h=>`<text x="${X(h).toFixed(1)}" y="${H-2}" text-anchor="${h===0?'start':'middle'}">${two(h)}</text>`).join('')}</svg></div>`;
-  }
-  const dayTabs=wxData.days.map((d,i)=>{const dt=new Date(d.date+'T00:00:00');return `<button type="button" class="detail-day-tab${i===wxDetailDay?' active':''}" aria-pressed="${i===wxDetailDay}" aria-label="${esc(d.date)}" onclick="wxDetailDay=${i};render();event.stopPropagation()">${d.date===nowKey.slice(0,10)?(zh?'今天':'Hari ini'):t('wk')[dt.getDay()]}<small>${dt.getMonth()+1}/${dt.getDate()}</small></button>`}).join('');
+  const dayTabs=wxData.days.map((d,i)=>{const dt=new Date(d.date+'T00:00:00');return `<button type="button" class="detail-day-tab${i===wxDetailDay?' active':''}" aria-pressed="${i===wxDetailDay}" aria-label="${esc(d.date)}" onclick="wxDetailDay=${i};render();event.stopPropagation()"><span>${d.date===nowKey.slice(0,10)?(zh?'今天':'Hari ini'):(zh?'週':'')+t('wk')[dt.getDay()]}</span>${typeof UI3D!=='undefined'&&WeatherData.num(d.code)!==null?UI3D.icon(UI3D.weather(d.code,false),30):''}<b>${WeatherData.num(d.hi)??'—'}°<em>${WeatherData.num(d.lo)??'—'}°</em></b><small>${dt.getMonth()+1}/${dt.getDate()}</small></button>`}).join('');
   const hasCwa=Array.isArray(wxData.hPopSource)&&wxData.hPopSource.some((v,i)=>v==='cwa'&&String(wxData.hTime[i]||'').startsWith(today));
   const sourceNote=hasCwa?(zh?`降雨機率採中央氣象署${wxData._cwaScope==='county'?'縣市':'鄉鎮'}預報原始${windowH?windowH+' 小時':'區間'}值；雨量站只顯示實況，不會改寫預報。`:`Peluang hujan mengikuti interval CWA. Hasil pengamatan stasiun tidak mengubah prakiraan.`):(zh?`本日 CWA 降雨機率暫無資料，採 ${esc(wxData.source||'Open-Meteo')} 模式；未提供的機率保持空白，不視為 0%。`:`Peluang hujan CWA belum tersedia. Model ${esc(wxData.source||'Open-Meteo')} digunakan. Kolom kosong berarti data belum tersedia.`);
   const place=(wxData.place&&wxData.place.display)||_gpsPlaceText(),updated=_wxTimeLabel(wxData.sourceTime||wxData.updatedAt);
-  return `<div class="wx-detail" onclick="closeWxDetail()"><div class="wx-detail-sheet v4-wxsheet" onclick="event.stopPropagation()"><header class="v4-sheet-head"><div><p>${esc(place||'GPS')} · ${zh?'更新':'Diperbarui'} ${esc(updated)}</p><h2 class="wx-detail-title">${zh?'逐時天氣與降雨區間':'Cuaca per jam dan hujan'}</h2></div><span class="v4-wxsheet-range">${WeatherData.num(day.lo)??'—'}°<i></i>${WeatherData.num(day.hi)??'—'}°</span></header>
-   ${tabs(dayTabs,zh)}${curve}
-   ${hasNow||anyShift?`<div class="hour-jump">
-      ${hasNow?`<button type="button" onclick="jumpWeatherHour('now')">${studioIcon('clock',15)}${zh?'目前時段':'Jam ini'}</button>`:''}
-      ${anyShift?`<button type="button" onclick="jumpWeatherHour('work')">${studioIcon('event',15)}${zh?'首個上班時段':'Jam kerja pertama'}</button>`:''}
-    </div>`:''}
-   <div class="v4-hgrid" role="table" aria-label="${zh?'逐時預報':'Per jam'}"><div class="v4-hrow head" role="row"><span role="columnheader">${zh?'時間':'Jam'}</span><span role="columnheader">${zh?'天氣':'Cuaca'}</span><span role="columnheader">${zh?'降雨區間':'Hujan'}</span><span role="columnheader">${zh?'陣風':'Angin'}</span><span role="columnheader">${zh?'濕度':'Lembap'}</span></div>${rows||`<p class="v4-empty">${zh?'這一天沒有逐時資料。':'Tidak ada data per jam.'}</p>`}</div>
-   ${anyShift?`<p class="v4-wxsheet-key"><i></i>${zh?'綠色底＝你的上班時段':'Hijau = jam kerja Anda'}</p>`:''}
+  const list=DIO.hoursOf(wxData,today),sc=DIO.scaleOf(list),isToday=today===nowKey.slice(0,10),nh=new Date().getHours(),first=list.find(p=>p.shift),start=isToday?nh:first?first.h:12,h0=new Date(today+'T00:00').getTime();
+  const slots=Array.from({length:24},(_,h)=>{const p=list.find(q=>q.h===h);return `<div class="x-slot${p&&p.shift?' on v4-s-'+SK[p.shift]:''}${isToday&&h<nh?' past':''}" data-h="${h}">${p&&p.temp!==null?`<b style="bottom:${(DIO.BASE+DIO.yOf(sc,p.temp)*DIO.S+7).toFixed(1)}px">${Math.round(p.temp)}°</b>`:''}<span>${p&&p.code!==null&&typeof UI3D!=='undefined'?UI3D.icon(UI3D.weather(p.code,UI3D.nightAt(p.ms)),32):''}</span><em${p&&p.pop!==null&&p.pop>=40?' class="wet"':''}>${!p?'—':p.pop!==null?Math.round(p.pop)+'%':p.mm!==null?(p.mm>=10?Math.round(p.mm):p.mm.toFixed(1))+'mm':'—'}</em><s>${two(h)}</s></div>`}).join('');
+  return `<div class="wx-detail" onclick="closeWxDetail()"><div class="wx-detail-sheet v4-wxsheet" onclick="event.stopPropagation()"><header class="v4-sheet-head"><div><p>${esc(place||'GPS')} · ${zh?'更新':'Diperbarui'} ${esc(updated)}</p><h2 class="wx-detail-title">${zh?'逐時天氣':'Cuaca per jam'}</h2></div></header>
+   ${tabs(dayTabs,zh)}
+   ${list.length?`${stage('wx',today,start,zh?'選擇時刻，左右滑動':'Geser untuk memilih jam',23,slots,zh,isToday?`<i class="x-now" style="--h:${(nh+new Date().getMinutes()/60).toFixed(2)}"><s>${zh?'現在':'Kini'}</s></i>`:'')}
+    <div class="x-dio-map" aria-hidden="true">${mapCells(list,h0)}<u></u></div>${facts([['umbrella','pop',zh?'降雨機率':'Hujan'],['wind','wind',zh?'陣風':'Angin'],['drop','hum',zh?'濕度':'Lembap']])}</div>
+    <div class="x-tells">${tellsWx(list,zh,isToday)}</div>`:`<p class="v4-empty">${zh?'這一天沒有逐時資料。':'Tidak ada data per jam.'}</p>`}
+   <details class="x-raw"><summary>${zh?'逐時數字表':'Tabel per jam'}${uiIcon('chevron',15)}</summary><div class="v4-hgrid" role="table" aria-label="${zh?'逐時預報':'Per jam'}"><div class="v4-hrow head" role="row"><span role="columnheader">${zh?'時間':'Jam'}</span><span role="columnheader">${zh?'天氣':'Cuaca'}</span><span role="columnheader">${zh?'降雨':'Hujan'}</span><span role="columnheader">${zh?'陣風':'Angin'}</span><span role="columnheader">${zh?'濕度':'Lembap'}</span></div>${rows||`<p class="v4-empty">${zh?'這一天沒有逐時資料。':'Tidak ada data per jam.'}</p>`}</div>${anyShift?`<p class="v4-wxsheet-key"><i></i>${zh?'綠色底＝你的上班時段':'Hijau = jam kerja Anda'}</p>`:''}</details>
    <p class="wx-source-note v4-note">${sourceNote}</p>
    <div class="v4-wxsheet-rain">${rainObsHtml()}</div>
    <button class="modal-done v4-btn primary wide" onclick="closeWxDetail()">${t('done')}</button></div></div>`;
@@ -88,13 +82,20 @@ window.tideDetailHtml=function(){
   if(!tideDetailShow||!tideData||!tideData.tides)return'';
   const zh=lang==='zh',wk=t('wk'),byDate={};
   tideData.tides.forEach(x=>{if(!byDate[x.date])byDate[x.date]=[];byDate[x.date].push(x)});
-  const dates=Object.keys(byDate).sort().slice(0,7),selDate=typeof tideDetailDay==='string'?tideDetailDay:dates[0];
-  const items=(byDate[selDate]||[]).slice().sort((a,b)=>a.time.localeCompare(b.time));
-  const hs=items.map(x=>WeatherData.num(x.height)).filter(Number.isFinite),mn=Math.min(...hs,0),mx=Math.max(...hs,1),sp=Math.max(1,mx-mn),now=Date.now();
-  const rows=items.map(item=>{const isHi=item.type==='滿潮',h=WeatherData.num(item.height),past=new Date(item.time).getTime()<now;
-    return `<div class="v4-trow ${isHi?'hi':'lo'}${past?' past':''}"><b class="tm">${item.time.slice(11,16)}</b><span class="ty">${isHi?'▲ '+(zh?'滿潮':'Pasang'):'▼ '+(zh?'乾潮':'Surut')}</span><i class="bar"><u style="width:${Number.isFinite(h)?Math.max(6,(h-mn)/sp*100).toFixed(1):0}%"></u></i><b class="ht">${h??'—'}<small>cm</small></b></div>`}).join('');
-  const dayTabs=dates.map((d,i)=>{const dt=new Date(d+'T00:00:00');return `<button type="button" class="detail-day-tab${d===selDate?' active':''}" aria-pressed="${d===selDate}" aria-label="${esc(d)}" onclick="tideDetailDay='${d}';render();event.stopPropagation()">${d===_nowHourKey().slice(0,10)?(zh?'今天':'Hari ini'):wk[dt.getDay()]}<small>${dt.getMonth()+1}/${dt.getDate()}</small></button>`}).join('');
-  return `<div class="wx-detail" onclick="closeTideDetail()"><div class="wx-detail-sheet v4-wxsheet tide" onclick="event.stopPropagation()"><header class="v4-sheet-head"><div><p>${zh?'中央氣象署潮位預報':'Prakiraan CWA'}</p><h2 class="wx-detail-title">${esc(tideData.station)} ${zh?'潮汐詳情':'Detail Pasang Surut'}</h2></div></header>${tabs(dayTabs,zh)}<div class="v4-trows">${rows||`<p class="v4-empty">${zh?'這一天沒有潮汐資料。':'Tidak ada data.'}</p>`}</div><p class="v4-note">${zh?'資料來源：中央氣象署 · 潮位：相對臺灣高程系統(cm)':'Sumber: CWA Taiwan'}</p><button class="modal-done v4-btn primary wide" onclick="closeTideDetail()">${t('done')}</button></div></div>`;
+  const dates=Object.keys(byDate).sort().slice(0,7),selDate=typeof tideDetailDay==='string'?tideDetailDay:dates[0],ev=DIO.tideEvents(tideData),all=ev.filter(e=>dates.includes(e.date)).map(e=>e.h);
+  const items=(byDate[selDate]||[]).slice().sort((a,b)=>a.time.localeCompare(b.time)),now=Date.now(),today=_nowHourKey().slice(0,10),h0=new Date(selDate+'T00:00').getTime(),lo=all.length?Math.min(...all):0,hi=all.length?Math.max(...all):1;
+  const day=ev.filter(e=>e.date===selDate),spanOf=d=>{const v=ev.filter(e=>e.date===d).map(e=>e.h);return v.length>1?Math.max(...v)-Math.min(...v):null},sp=spanOf(selDate),rank=sp===null?0:1+dates.map(spanOf).filter(v=>v!==null&&v>sp).length,k=.92/Math.max(40,hi-lo),yb=cm=>(DIO.BASE+(.92+(cm-lo)*k)*DIO.S).toFixed(1);
+  const rows=day.map(e=>{const past=e.ms<now,m=Math.round((e.ms-now)/6e4),q=((e.ms-h0)/36e5).toFixed(2);
+    return `<button type="button" class="x-ex v4-trow ${e.hi?'hi':'lo'}${past?' past':''}${!past&&!day.some(z=>z.ms>=now&&z.ms<e.ms)&&selDate===today?' next':''}" data-dio-go="${q}"><i></i><span><small>${e.hi?(zh?'滿潮':'Pasang'):(zh?'乾潮':'Surut')}</small><b>${e.time}</b></span><strong>${e.h}<small>cm</small></strong>${selDate===today?`<em>${past?(zh?'已過':'Lewat'):m>=60?`${Math.floor(m/60)}${zh?' 小時 ':'j '}${m%60}${zh?' 分後':'m'}`:`${m}${zh?' 分後':'m'}`}</em>`:''}</button>`}).join('');
+  const dayTabs=dates.map(d=>{const dt=new Date(d+'T00:00:00'),v=spanOf(d);return `<button type="button" class="detail-day-tab${d===selDate?' active':''}" aria-pressed="${d===selDate}" aria-label="${esc(d)}" onclick="tideDetailDay='${d}';render();event.stopPropagation()"><span>${d===today?(zh?'今天':'Hari ini'):(zh?'週':'')+wk[dt.getDay()]}</span><i class="x-span7" style="--v:${v===null?0:(v/Math.max(1,hi-lo)*100).toFixed(0)}%"></i><small>${dt.getMonth()+1}/${dt.getDate()}</small></button>`}).join('');
+  const wx=typeof wxData!=='undefined'&&wxData?DIO.hoursOf(wxData,selDate):[],lv=[-100,-50,0,50,100,150,200].filter(c=>c>=lo-8&&c<=hi).map(c=>`<i class="x-lv${c===0?' zero':''}" style="bottom:${yb(c)}px">${c>0?'+':''}${c}</i>`).join('');
+  const slots=Array.from({length:25},(_,h)=>{const s=h<24?DIO.shiftAt(h0+h*36e5):'';const p=wx.find(q=>q.h===h);return `<div class="x-slot${s?' on v4-s-'+SK[s]:''}" data-h="${h}"><span>${p&&p.code!==null&&typeof UI3D!=='undefined'?UI3D.icon(UI3D.weather(p.code,UI3D.nightAt(p.ms)),32):''}</span><em${p&&p.pop!==null&&p.pop>=40?' class="wet"':''}>${p&&p.pop!==null?Math.round(p.pop)+'%':''}</em><s>${two(h%24)}</s></div>`}).join('');
+  const flags=day.map(e=>`<i class="x-flag ${e.hi?'hi':'lo'}" style="--h:${((e.ms-h0)/36e5).toFixed(3)};bottom:${yb(e.h)}px"><b>${e.time}</b><small>${e.hi?(zh?'滿潮':'Pasang'):(zh?'乾潮':'Surut')} ${e.h}</small></i>`).join('')+(selDate===today?`<i class="x-now" style="--h:${((now-h0)/36e5).toFixed(2)}"><s>${zh?'現在':'Kini'}</s></i>`:'');
+  const start=selDate===today?((now-h0)/36e5).toFixed(2):day.length?((day[0].ms-h0)/36e5).toFixed(2):12,phase=selDate===today&&typeof tidePhaseInfo==='function'?tidePhaseInfo():null;
+  return `<div class="wx-detail" onclick="closeTideDetail()"><div class="wx-detail-sheet v4-wxsheet tide" onclick="event.stopPropagation()"><header class="v4-sheet-head"><div><p>${zh?'中央氣象署潮位預報':'Prakiraan CWA'}</p><h2 class="wx-detail-title">${esc(tideData.station)} ${zh?'潮汐':'Pasang surut'}${phase?`<em class="x-phase ${phase.key}">${phase.state}</em>`:''}</h2></div></header>${tabs(dayTabs,zh)}
+   ${day.length?`${stage('tide',selDate,start,zh?'選擇時刻，左右滑動':'Geser untuk memilih jam',24,slots,zh,flags,` data-lo="${lo}" data-hi="${hi}"`,lv)}</div>
+   <div class="x-exs v4-trows">${rows}</div>${sp===null?'':`<p class="x-spanline">${obj('wave',40)}<span><strong>${zh?`這天潮差 ${sp} 公分`:`Beda pasang ${sp} cm`}</strong><small>${rank===1?(zh?`這 ${dates.length} 天裡最大`:`Terbesar dalam ${dates.length} hari`):rank===dates.length?(zh?`這 ${dates.length} 天裡最小`:`Terkecil dalam ${dates.length} hari`):zh?`這 ${dates.length} 天裡第 ${rank} 大`:`Peringkat ${rank} dari ${dates.length} hari`}</small></span></p>`}`:`<p class="v4-empty">${zh?'這一天沒有潮汐資料。':'Tidak ada data.'}</p>`}
+   <p class="v4-note">${zh?'滿潮、乾潮的時間與高度是中央氣象署預報，以臺灣高程系統為基準；兩者之間的水位是餘弦推估，海邊活動請以現場為準。船、蚵架與天空只是示意。':'Waktu dan tinggi pasang/surut dari CWA (datum Taiwan). Nilai di antaranya adalah perkiraan kurva; perhatikan kondisi nyata di laut.'}</p><button class="modal-done v4-btn primary wide" onclick="closeTideDetail()">${t('done')}</button></div></div>`;
 };
 if(typeof render==='function')render();
 })();
