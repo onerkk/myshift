@@ -30,7 +30,7 @@ function open(o){
 }
 function openAL(){
   const zh=lang==='zh',cur=getAL(),range=alYRange(curALY()),used=cur.total>0?Math.max(0,cur.total-alRem()):0;
-  open({icon:studioIcon('leave',26),title:zh?'設定年度特休':'Atur cuti tahunan',ok:zh?'儲存':'Simpan',
+  open({icon:typeof UI3D!=='undefined'?UI3D.icon('annual',64):studioIcon('leave',26),title:zh?'設定年度特休':'Atur cuti tahunan',ok:zh?'儲存':'Simpan',
     body:`<p class="v4-dlg-range">${range}</p>${cur.total>0?`<div class="v4-dlg-stats"><div><b>${cur.total}</b><span>${zh?'目前總時數':'Total'}</span></div><div><b>${used}</b><span>${zh?'已使用':'Terpakai'}</span></div><div><b>${alRem()}</b><span>${zh?'剩餘':'Sisa'}</span></div></div>`:''}<label class="v4-field"><span>${zh?'特休總時數（小時）':'Total jam cuti'}</span><input type="number" id="v4AlTotal" min="0" step="0.5" inputmode="decimal" value="${cur.total||''}" placeholder="0"></label><p class="v4-dlg-note">${zh?'儲存後會以這個數字重新起算：這個年度已排的特休時數紀錄會清除，剩餘＝輸入的數字。':'Setelah disimpan, hitungan dimulai ulang: catatan cuti tahun ini dihapus, sisa = angka yang dimasukkan.'}</p>`,
     onOk(d){
       const raw=d.querySelector('#v4AlTotal').value,total=parseFloat(raw);
@@ -45,7 +45,7 @@ function openAL(){
 }
 function openReset(){
   const zh=lang==='zh',locked=!!S.lockedRt;
-  open({danger:true,icon:uiIcon('refresh',26),title:zh?'重新設定輪班？':'Atur ulang shift?',ok:zh?'重新設定':'Atur ulang',
+  open({danger:true,icon:typeof UI3D!=='undefined'?UI3D.icon('swap',64):uiIcon('refresh',26),title:zh?'重新設定輪班？':'Atur ulang shift?',ok:zh?'重新設定':'Atur ulang',
     body:`<p class="v4-dlg-note strong">${locked?(zh?'會回到「今天上什麼班？」重新對齊輪班位置；班制維持不變。':'Kembali ke langkah posisi shift; pola tetap.'):(zh?'會清除目前的班制與輪班位置，回到一開始的選擇畫面。':'Pola dan posisi shift saat ini dihapus dan kembali ke layar awal.')}</p><p class="v4-dlg-note">${zh?'請假、事項、備註、薪資設定不受影響。':'Cuti, agenda, catatan dan data gaji tidak berubah.'}</p>`,
     onOk(){
       const el=document.createElement('button');el.dataset.a='reset';

@@ -68,3 +68,21 @@ test('Gaps and stale hourly series never label another date or hour as now',()=>
   assert.equal(tomorrow.hourlyStripHtml(wx),'');
   assert.equal(tomorrow.uiPrecipChartHtml(wx),'');
 });
+
+test('The leave bar only edits the two real fields and keeps at least half an hour',()=>{
+  const code=read('panels');
+  // the draggable bar must not carry its own copy of the value: it writes the selects and fires their change handler
+  assert.match(code,/A\.value=String\(S\);B\.value=String\(E\);A\.dispatchEvent\(new Event\('change',\{bubbles:true\}\)\)/);
+  assert.match(code,/S=Math\.min\(Math\.max\(0,v\),E-30\)/);assert.match(code,/E=Math\.max\(Math\.min\(full,v\),S\+30\)/);
+  assert.match(read('sheet'),/class="x-span" data-span="\$\{rule\.regularMinutes\},\$\{full\},\$\{rule\.startMinute\}"/);
+});
+test('Yearly statistics count every day once and follow a changed shift',()=>{
+  const c=ui('21T18:25:00');
+  Object.assign(c,{S:{statsYr:2026},TY:2026,TM:12,AL:{2025:{total:80}},ALD:{'2026-03-02':8,'2025-12-20':4},rot:()=>({h:12}),fbUser:null,dim:(y,m)=>new Date(y,m,0).getDate(),
+    gs:(y,m,d)=>d%4===0?'休':d%2?'早':'晚',getActualOTForDay:()=>4,t:()=>'完成'});
+  vm.runInContext(read('panels'),c);const h=c.rStats(),txt=h.replace(/<[^>]+>/g,' ');
+  let work=0,off=0;for(let m=1;m<=12;m++)for(let d=1;d<=c.dim(2026,m);d++)d%4===0?off++:work++;
+  assert.match(txt,new RegExp(work+'\\s+天出勤'));assert.match(txt,new RegExp((work*12).toLocaleString('en-US')+' h 總工時'));assert.match(txt,new RegExp((work*4).toLocaleString('en-US')+' h 加班'));
+  assert.equal((h.match(/data-stat="/g)||[]).length,12);assert.equal((h.match(/data-of="\d+"(?! hidden)/g)||[]).length,1,'one month is open');
+  assert.match(txt,/剩 72 h/,'only leave inside 12\/26–12\/25 counts');assert.doesNotMatch(h,/NaN|undefined/);
+});

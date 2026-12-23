@@ -27,19 +27,23 @@ window.experienceJumpDay=function(section){
   const field=node.querySelector('select,input');
   if(field)jumpTimer=setTimeout(()=>{if(field.isConnected&&!sheet.querySelector('input:focus,select:focus,textarea:focus'))field.focus({preventScroll:true})},reduce?0:360);
 };
-// Angular extent is minutes / 1440. The ring wraps through midnight and separates overtime.
-function shiftDial(rule){
-  const start=rule.startMinute/4,reg=rule.regularMinutes/4,total=reg+rule.overtimeMinutes/4;
-  return `<span class="shift-dial" aria-hidden="true" style="--from:${start}deg;--normal:${reg}deg;--total:${total}deg"><span>${rule.isWork?rule.shiftHours+'<small>h</small>':studioIcon('vacation',22)}</span></span>`;
-}
 window.uiDaySheetNavigationHtml=function(){
   const zh=lang==='zh';
   return `<nav class="day-sheet-nav v4-sheet-nav" aria-label="${zh?'日期操作捷徑':'Pintasan tanggal'}">${[['leave',zh?'請假':'Cuti'],['shift',zh?'調班':'Ubah shift'],['events',zh?'事項':'Agenda']].map(([id,label])=>`<button data-dest="${id}" onclick="experienceJumpDay('${id}')">${obj({leave:'leave',shift:'swap',events:'note'}[id],24,id==='shift'?uiIcon('refresh',15):studioIcon(id==='leave'?'leave':'event',15))}<span>${label}</span></button>`).join('')}<button class="day-nav-close" data-a="close" aria-label="${zh?'關閉日期視窗':'Tutup detail tanggal'}">×</button></nav>`;
 };
+/* 日期標題本身就是日期選擇器：左右換天，點日期開月曆 */
 window.uiDaySheetDateControlHtml=function(y,m,d){
-  const zh=lang==='zh';
-  return `<div class="v4-stepper"><button class="prev" onclick="experienceMoveDay(-1)" aria-label="${zh?'前一天':'Hari sebelumnya'}">${uiIcon('chevron',18)}</button><label><span>${zh?'操作日期':'Tanggal yang dipilih'}</span><input type="date" value="${ek(y,m,d)}" aria-label="${zh?'選擇請假與事項日期':'Pilih tanggal cuti dan agenda'}" onchange="experienceChooseDay(this.value)"></label><button onclick="experienceMoveDay(1)" aria-label="${zh?'後一天':'Hari berikutnya'}">${uiIcon('chevron',18)}</button></div>`;
+  const zh=lang==='zh',WK=t('wk'),dt=new Date(y,m-1,d),n=Math.round((dt-new Date(TY,TM-1,TD))/864e5);
+  const near=n===0?(zh?'今天':'Hari ini'):n===1?(zh?'明天':'Besok'):n===-1?(zh?'昨天':'Kemarin'):zh?(n>0?`${n} 天後`:`${-n} 天前`):(n>0?`${n} hari lagi`:`${-n} hari lalu`);
+  return `<header class="v4-stepper x-dayhead"><button class="prev" onclick="experienceMoveDay(-1)" aria-label="${zh?'前一天':'Hari sebelumnya'}">${uiIcon('chevron',18)}</button><label><small>${near} · ${y}</small><h2 class="modal-title" id="day-dialog-title">${zh?`${m}月${d}日 週${WK[dt.getDay()]}`:`${WK[dt.getDay()]}, ${d}/${m}`}</h2><input type="date" value="${ek(y,m,d)}" aria-label="${zh?'選擇請假與事項日期':'Pilih tanggal cuti dan agenda'}" onclick="try{this.showPicker()}catch(e){}" onchange="experienceChooseDay(this.value)"></label><button onclick="experienceMoveDay(1)" aria-label="${zh?'後一天':'Hari berikutnya'}">${uiIcon('chevron',18)}</button></header>`;
 };
+/* 當天主視覺：班別立體物件套在 24 小時環上，旁邊是時間與天氣 */
+function dayHero(y,m,d,s,rule,time,hol){
+  const zh=lang==='zh',key=ek(y,m,d),start=rule.startMinute/4,reg=rule.regularMinutes/4,total=reg+rule.overtimeMinutes/4;
+  const wx=typeof wxData!=='undefined'&&wxData&&!_wxStale()&&Array.isArray(wxData.days)?wxData.days.find(f=>String(f.date).slice(0,10)===`${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`):null;
+  const spin=typeof UI3D!=='undefined'?UI3D.spin(UI3D.shift(s)):studioIcon('clock',40);
+  return `<section class="modal-shift x-dayhero"><span class="x-ring${rule.isWork?'':' off'}" aria-hidden="true" style="--from:${start}deg;--normal:${reg}deg;--total:${total}deg">${spin}</span><div class="x-dayinfo"><div class="shift-band-title"><b class="modal-shift-name">${sf(s)}</b>${SHIFT_OV[key]?`<span class="v4-chip tone-adjusted">${zh?'已調班':'Shift diubah'}</span>`:''}</div>${rule.isWork?`<strong class="shift-band-time">${time.range}</strong><small class="shift-band-hours"><span>${zh?'正常':'Normal'} ${rule.regularMinutes/60}h</span>${rule.overtimeMinutes?`<span>${zh?'加班':'Lembur'} ${rule.overtimeMinutes/60}h</span>`:''}</small>`:`<small>${s==='休'?(zh?'不需出勤':'Tidak perlu bekerja'):(zh?'尚未排班':'Belum ada shift')}</small>`}${wx||hol?`<div class="x-dayextra">${wx&&typeof UI3D!=='undefined'?`<span>${UI3D.icon(UI3D.weather(wx.code,false),30)}${Math.round(wx.hi)}°<small>${Math.round(wx.lo)}°</small></span>`:''}${hol?(window.MyShiftDay?MyShiftDay.chip({icon:typeof UI3D!=='undefined'?UI3D.holiday(hol):'',tone:'holiday',label:hol}):`<span class="v4-chip tone-holiday">${esc(hol)}</span>`):''}</div>`:''}</div></section>`;
+}
 window.calendarDaySummaryHtml=function(y,m,d){
   const day=calendarDayInfo(y,m,d),zh=lang==='zh';
   const run=calendarHolidayRuns(y,m).find(r=>r.dates.includes(day.key));
@@ -86,6 +90,7 @@ window.modalLeaveHtml=function(y,m,d){
       <h3 class="leave-entry-title">${obj('leave',30,studioIcon('leave',17))}${zh?'新增請假':'Tambah cuti'}<small>${date}</small></h3>
       <label class="v4-field"><span>${zh?'假別':'Jenis cuti'}</span><select id="leaveTypeSel" aria-label="${zh?'假別':'Jenis cuti'}" onchange="updateLeaveTimeOptions('${date}')">${getLeaveTypes().map(lt=>`<option value="${esc(lt.id)}">${esc(zh?lt.name:(lt.nameId||lt.name))}</option>`).join('')}</select></label>
       <p class="leave-shift-hint v4-hint">${zh?`班別 ${formatShiftOffset(rule,0)}–${formatShiftOffset(rule,full)} · 正常 ${rule.regularMinutes/60}h${rule.overtimeMinutes?`＋加班 ${rule.overtimeMinutes/60}h`:''}`:`Shift ${formatShiftOffset(rule,0)}–${formatShiftOffset(rule,full)} · Normal ${rule.regularMinutes/60}h${rule.overtimeMinutes?` + lembur ${rule.overtimeMinutes/60}h`:''}`}</p>
+      <div class="x-span" data-span="${rule.regularMinutes},${full},${rule.startMinute}"></div>
       <div class="v4-field-row"><label class="v4-field" for="leaveStartSel"><span>${zh?'開始':'Mulai'}</span><select id="leaveStartSel" onchange="updateLeaveTimePreview('${date}')"></select></label><label class="v4-field" for="leaveEndSel"><span>${zh?'結束':'Selesai'}</span><select id="leaveEndSel" onchange="updateLeaveTimePreview('${date}')"></select></label></div>
       <div class="v4-presets"><button onclick="setLeavePreset('${date}','full')">${zh?`全班 ${rule.shiftHours}h`:`Penuh ${rule.shiftHours}h`}</button><button onclick="setLeavePreset('${date}','regular')">${zh?`正常 ${rule.regularMinutes/60}h`:`Normal ${rule.regularMinutes/60}h`}</button>${rule.overtimeMinutes?`<button onclick="setLeavePreset('${date}','overtime')">${zh?'只不加班':'Tanpa lembur'}</button>`:''}</div>
       <div id="leaveDraftImpact" class="leave-draft-impact" role="status" aria-live="polite" aria-atomic="true" hidden><span id="leaveDraftLabel"></span><strong id="leaveDraftMoney"></strong></div>
@@ -108,10 +113,9 @@ window.adminEvModalHtml=function(y,m,d){
   return `<section class="v4-card v4-admin"><h3>👑 ${zh?'管理員：單位事項':'Admin: Agenda unit'}</h3><div class="v4-admin-evs">${ADMIN_EV.map(type=>{const active=aevs.includes(type);return `<button class="v4-btn ${active?'danger':'ghost'}" onclick="${active?`removeAdminEvBtn('${date}','${type}')`:`addAdminEvBtn('${date}','${type}')`}">${EE[type]} ${active?(zh?'取消':'Batal'):(zh?'設定':'Set')} ${en(type)}</button>`}).join('')}</div></section>`;
 };
 window.rMod=function(){
-  const zh=lang==='zh',{y,m,d}=S.modal,key=ek(y,m,d),s=gs(y,m,d),hol=gh(y,m,d),ev=EVS[key]||[],dw=new Date(y,m-1,d).getDay(),WK=t('wk');
-  const rule=getShiftWorkRule(y,m,d),time=studioShiftTime(rule),isToday=y===TY&&m===TM&&d===TD;
+  const zh=lang==='zh',{y,m,d}=S.modal,key=ek(y,m,d),s=gs(y,m,d),hol=gh(y,m,d),ev=EVS[key]||[];
+  const rule=getShiftWorkRule(y,m,d),time=studioShiftTime(rule);
   const evR=EI.filter(id=>!ADMIN_EV.includes(id)).map(id=>{const a=ev.includes(id);return `<button class="ev-item v4-ev${a?' on':''}" data-a="tev" data-eid="${id}" aria-pressed="${a}"><span class="v4-ev-emoji">${typeof UI3D!=='undefined'?UI3D.icon(UI3D.event({id}),34):EE[id]}</span><span class="v4-ev-name">${en(id)}</span><i class="v4-ev-check">${a?'✓':''}</i></button>`}).join('');
-  const ds=zh?`${m}月${d}日 週${WK[dw]}`:`${WK[dw]}, ${d}/${m}/${y}`;
   const hours=(sel,max=12)=>{let o='';for(let h=0.5;h<=max;h+=0.5)o+=`<option value="${h}"${h===sel?' selected':''}>${h} ${t('hr')}</option>`;return o};
   let alP='';if(ev.includes('annualL'))alP=`<section class="v4-card v4-pick"><label class="v4-field"><span>🌴 ${t('alPick')}（${t('alRem')}: ${alRem()}${t('hr')}）</span><select id="alSel" data-a="alh">${hours(ALD[key]||0)}</select></label></section>`;
   let custP='';if(ev.includes('custom'))custP=`<section class="v4-card v4-pick"><label class="v4-field"><span>📝 ${zh?'備註內容':'Isi catatan'}</span><input type="text" id="custIn" value="${esc(NOTES[key]||'')}" placeholder="${zh?'輸入備註...':'Tulis catatan...'}" maxlength="50" oninput="NOTES['${key}']=this.value;sNotes()"></label></section>`;
@@ -121,11 +125,8 @@ window.rMod=function(){
   }
   let leaveHtml;try{leaveHtml=modalLeaveHtml(y,m,d)}catch(e){leaveHtml='<p class="v4-card v4-err">Leave error: '+esc(e.message)+'</p>'}
   return `<div class="modal-bg" data-a="close"><div class="modal-sheet v4-sheet v4-s-${sk(s)}" role="dialog" aria-modal="true" aria-labelledby="day-dialog-title" onclick="event.stopPropagation()"><div class="modal-handle"></div>`
-   +`<header class="v4-sheet-head"><div><p>${isToday?(zh?'今天':'Hari ini'):y}</p><h2 class="modal-title" id="day-dialog-title">${ds}</h2></div>${hol?(window.MyShiftDay?MyShiftDay.chip({icon:typeof UI3D!=='undefined'?UI3D.holiday(hol):'',tone:'holiday',label:hol}):`<span class="v4-chip tone-holiday">🎌 ${esc(hol)}</span>`):''}</header>`
-   +`<div class="modal-shift v4-shiftband">${shiftDial(rule)}
-     <div><div class="shift-band-title"><b class="modal-shift-name">${sf(s)}</b>${SHIFT_OV[key]?`<span class="v4-chip tone-adjusted">${zh?'已調班':'Shift diubah'}</span>`:''}</div>
-     ${rule.isWork?`<strong class="shift-band-time">${time.range}</strong><small class="shift-band-hours"><span>${zh?'正常':'Normal'} ${rule.regularMinutes/60}h</span>${rule.overtimeMinutes?`<span>${zh?'加班':'Lembur'} ${rule.overtimeMinutes/60}h</span>`:''}</small>`:`<small>${s==='休'?(zh?'不需出勤':'Tidak perlu bekerja'):(zh?'尚未排班':'Belum ada shift')}</small>`}</div></div>`
-   +uiDaySheetDateControlHtml(y,m,d)+uiDaySheetNavigationHtml()+calendarDaySummaryHtml(y,m,d)+shiftAdjHtml(y,m,d)+leaveHtml+adminEvModalHtml(y,m,d)
+   +uiDaySheetDateControlHtml(y,m,d)+dayHero(y,m,d,s,rule,time,hol)
+   +uiDaySheetNavigationHtml()+calendarDaySummaryHtml(y,m,d)+shiftAdjHtml(y,m,d)+leaveHtml+adminEvModalHtml(y,m,d)
    +`<h3 class="modal-section v4-sheet-sec" id="day-event-section">${t('mark')}</h3><div class="ev-list v4-evs">${evR}</div>${alP}${tyP}${custP}${S.showLunar?`<div class="v4-lunar">${lunarModalBlock(y,m,d)}</div>`:''}`
    +`<button class="modal-done v4-btn primary wide" data-a="close">${t('done')}</button></div></div>`;
 };
