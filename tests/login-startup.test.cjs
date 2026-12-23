@@ -342,7 +342,7 @@ test('release integrity includes every stylesheet, effect module and local offic
 });
 
 test('a complete upgrade reuses verified styles and activates only after all required downloads finish',async()=>{
-  const e=worker(),assets=shellEntries(),old=new Map([[origin+assets.find(a=>a.path.startsWith('studio-v308.css')).path,new Response(fs.readFileSync(path.join(__dirname,'../studio-v308.css')))]]);
+  const e=worker(),assets=shellEntries(),old=new Map([[origin+assets.find(a=>a.path.startsWith('base.css')).path,new Response(fs.readFileSync(path.join(__dirname,'../base.css')))]]);
   e.stores.set('myshift-v326-login-fast',old);const install=e.dispatch('install');
   await new Promise(r=>setImmediate(r));
   for(let n=0;e.network.length<assets.length-1&&n<100;n++)await new Promise(r=>setImmediate(r));
@@ -408,8 +408,7 @@ test('all effect and dependency scripts download in parallel with their original
   scripts.forEach(s=>assert.ok(html.indexOf(s[0])<html.indexOf('</head>')));
   const styles=[...html.matchAll(/<link rel="stylesheet" href="\.\/([^"?]+)/g)].map(m=>m[1]);
   assert.deepEqual(styles,[
-    'styles.css','studio-v308.css','nature-ui.css','calendar-ui.css','immersive-ui.css','share-calendar.css',
-    'atelier-ui.css','observatory-ui.css','immersive-v341.css','daylight-v345.css','refine-v349.css','v4/skin.css',
+    'base.css','v4/skin.css',
     'v4/studio.css','v4/calendar-studio.css','v4/details-studio.css','v4/panels-studio.css','v4/pages-studio.css','v4/diorama.css'
   ]);
 });
@@ -428,5 +427,5 @@ test('no unstyled application render or splash dismissal occurs before all full 
   vm.runInContext(slice('function _doRender(){','function rType(){'),c);c._doRender();assert.equal(c._renderRAF,null);
   assert.ok(html.indexOf('myshiftShellStartedAt=')<html.indexOf('<link rel="stylesheet"'));
   const links=[...html.matchAll(/<link rel="stylesheet"[^>]+>/g)];
-  assert.equal(links.length,18);links.forEach(l=>{assert.match(l[0],/media="print"/);assert.match(l[0],/onload="myshiftStyleLoaded\(this\)"/)});
+  assert.equal(links.length,8);links.forEach(l=>{assert.match(l[0],/media="print"/);assert.match(l[0],/onload="myshiftStyleLoaded\(this\)"/)});
 });

@@ -7,6 +7,16 @@
 (function(root){
   'use strict';
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rand=(a,b)=>a+Math.random()*(b-a),TAU=Math.PI*2;
+  /* 頁面被面板或對話框蓋住時，背景、特效、地球、月曆台都不必再畫；全站共用這一個判斷，關閉時送出同一個事件讓大家接著動 */
+  const COVER='#mr .modal-bg,.wx-detail,dialog[open]';
+  root.MyShiftCovered=()=>typeof document!=='undefined'&&!!(document.querySelector&&document.querySelector(COVER));
+  if(typeof document!=='undefined'&&document.addEventListener&&root.MutationObserver){
+    let was=false,held=[];const check=()=>{const now=root.MyShiftCovered();
+      if(now&&document.getAnimations){const app=document.getElementById('app');for(const a of document.getAnimations()){const t=a.effect&&a.effect.target;if(t&&a.playState==='running'&&app&&app.contains(t)&&a.effect.getTiming().iterations===Infinity){a.pause();held.push(a)}}}
+      if(was&&!now){for(const a of held)try{a.play()}catch(e){}held=[];document.dispatchEvent(new Event('myshift:panorama-end'))}was=now};
+    const watch=()=>{const mr=document.getElementById('mr'),o=new root.MutationObserver(check);if(mr)o.observe(mr,{childList:true});o.observe(document.body,{childList:true});document.addEventListener('close',()=>setTimeout(check,0),true)};
+    if(document.body)watch();else document.addEventListener('DOMContentLoaded',watch);
+  }
   const known=v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v));
   function classify(code,temp,wind){
     if(!known(code))return 'none';
@@ -749,7 +759,7 @@
       else{budget.high=Math.max(0,budget.high-1)}
     }
     function tick(now){
-      raf=0;if(document.hidden||document.querySelector(".ls-viewer[open],.shift-finder[open]")||reduced.matches||!['weather','animals','seasonal'].some(allowed))return;
+      raf=0;if(document.hidden||root.MyShiftCovered()&&!preview||reduced.matches||!['weather','animals','seasonal'].some(allowed))return;
       // Compositor cost (backdrop blur, GPU) is invisible to script timing; watch the real frame interval too.
       if(last){const gap=now-last;if(gap<1000){realFrame.ema+=(gap-realFrame.ema)*.05;if(realFrame.ema>48){if(++realFrame.slow>90){realFrame.slow=0;realFrame.ema=33;const order=['subtle','balanced','rich'],idx=order.indexOf(effLevel());if(idx>0){sessionLevel=order[idx-1];resize()}}}else realFrame.slow=Math.max(0,realFrame.slow-2)}}
       const elapsed=last?Math.min((now-last)/1000,.08):0;last=now;accum+=elapsed;
@@ -759,7 +769,7 @@
     }
     function resume(){
       if(raf)cancelAnimationFrame(raf);raf=0;last=0;if(!canvas)return;
-      if(document.hidden||document.querySelector(".ls-viewer[open],.shift-finder[open]")){
+      if(document.hidden||root.MyShiftCovered()&&!preview){
         if(root.WxSfx&&root.WxSfx.refresh)root.WxSfx.refresh();
         return;
       }

@@ -14,7 +14,7 @@
 /* ── compact sky, shared by all five pages ──
    The date is already the glowing block and the day stage, so the header carries place and weather instead. */
 html body.v4.studio .app-shell[data-screen] .v4-top{min-height:calc(55px + var(--safe-top));padding:calc(6px + var(--safe-top)) var(--margin) 3px;pointer-events:none}
-html body.v4.studio .app-shell[data-screen] .v4-top :is(.v4-back,.v4-round){pointer-events:auto}
+html body.v4.studio .app-shell[data-screen] .v4-top .v4-back,html body.v4.studio .app-shell[data-screen] .v4-top .v4-round{pointer-events:auto}
 html body.v4.studio .app-shell[data-screen] .v4-top .v4-date{visibility:hidden}
 html body.v4.studio .app-shell[data-screen] .v4-top .v4-back{width:44px;max-width:44px;padding:0;justify-content:center}
 html body.v4.studio .app-shell[data-screen] .v4-top .v4-back span{display:none}
@@ -67,7 +67,7 @@ body.v4 .cal-bar .v4-msum-grid i{grid-row:1;width:8px;height:8px;align-self:cent
 body.v4 .cal-bar .v4-msum-grid span{grid-row:1;font-size:.76rem;font-weight:650;line-height:1.25;color:color-mix(in srgb,var(--s) 72%,#fff)}
 body.v4 .cal-bar .v4-msum-grid strong{grid-column:1/-1;font:780 1.12rem/1.1 var(--v4-num);color:#fff}
 body.v4 .cal-bar .v4-msum-grid button[aria-pressed=true]{background:linear-gradient(165deg,color-mix(in srgb,var(--s) 74%,#fff),color-mix(in srgb,var(--s) 74%,#14233f));border-color:color-mix(in srgb,var(--s) 60%,#fff);box-shadow:0 0 16px color-mix(in srgb,var(--s) 60%,transparent),inset 0 1px #fff9}
-body.v4 .cal-bar .v4-msum-grid button[aria-pressed=true] :is(span,strong){color:#0a1a33}
+body.v4 .cal-bar .v4-msum-grid button[aria-pressed=true] span,body.v4 .cal-bar .v4-msum-grid button[aria-pressed=true] strong{color:#0a1a33}
 body.v4 .cal-bar .v4-msum-grid button[aria-pressed=true] i{background:#0a1a33;box-shadow:none}
 body.v4 .v4-month[data-cal-mode] .cal-bar .v4-switch{display:grid;grid-template-columns:repeat(3,42px)!important;gap:2px;margin:0;padding:3px;border-radius:15px;border:var(--cal-rim);background:#050f24c7;box-shadow:inset 0 2px 7px #02091985,0 1px #e1ebff1f}
 body.v4 .v4-month[data-cal-mode] .v4-switch button{display:grid;justify-items:center;align-content:center;gap:0;min-width:0;min-height:38px;padding:0;border:1px solid transparent;border-radius:12px;background:none;color:#c4d8ee!important;font-size:.7rem;font-weight:650;line-height:1.2;box-shadow:none}
@@ -77,7 +77,7 @@ body.v4 .v4-month[data-cal-mode] .v4-switch [aria-pressed=true] .i3{filter:drop-
 html:lang(id) body.v4 .cal-bar .v4-msum-grid span{font-size:.7rem}
 
 /* ── board ── */
-body.v4 .v4-month :is(.cal-content,.v4-grid){overflow:visible!important}
+body.v4 .v4-month .cal-content,body.v4 .v4-month .v4-grid{overflow:visible!important}
 body.v4 .v4-month .cal-content{margin:0;min-width:0}
 body.v4 .v4-month .v4-grid{margin:0;padding:0;user-select:none;-webkit-user-select:none}
 body.v4 .v4-month .v4-wk{position:static;display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:0;padding:5px 12px 0;background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
@@ -107,13 +107,13 @@ html body.v4 .cal-board .v4-cell .c-num.dated{font-size:clamp(.84rem,4.2cqi,1.1r
 html body.v4 .cal-board .v4-cell .c-tags{display:inline;color:inherit;font:inherit;font-size:.86em;opacity:.85}
 html body.v4 .cal-board .v4-cell .c-shift{grid-area:s;align-self:end;color:color-mix(in srgb,var(--s) 62%,#fff);font-size:clamp(.94rem,4.6cqi,1.16rem);font-weight:720;line-height:1.15;letter-spacing:0;white-space:nowrap;text-shadow:0 1px 2px #000b}
 html:lang(id) body.v4 .cal-board .v4-cell .c-shift{font-size:clamp(.66rem,3.4cqi,.92rem);letter-spacing:-.03em}
-html body.v4 .cal-board .v4-cell.adj :is(.c-num,.c-shift){color:#b4c4da;opacity:.86}
+html body.v4 .cal-board .v4-cell.adj .c-num,html body.v4 .cal-board .v4-cell.adj .c-shift{color:#b4c4da;opacity:.86}
 html body.v4 .cal-board .v4-cell.adj .c-ico{opacity:.7;align-content:end!important}
 html body.v4 .cal-board .v4-cell.adj .c-ico>*:not(:first-child){display:none}
 html body.v4 .cal-board .c-ico{grid-area:i;display:grid;align-content:space-between;justify-items:end;gap:1px;height:100%;min-width:0;margin-right:-1px;filter:drop-shadow(0 2px 2px #0009)}
 html body.v4 .cal-board .c-ico.n1:not(.more){align-content:start}
 html body.v4 .cal-board .c-ico b{min-width:17px;padding:1px 3px;border-radius:6px;background:#071329d9;color:#ffe3ad;font:700 .68rem/1.25 var(--v4-num);text-align:center}
-html body.v4 .cal-board .v4-cell.today :is(.c-num,.c-shift,.lun-mini,.c-tags){color:#2b1a05!important;opacity:1;text-shadow:0 1px #fff6d47a}
+html body.v4 .cal-board .v4-cell.today .c-num,html body.v4 .cal-board .v4-cell.today .c-shift,html body.v4 .cal-board .v4-cell.today .lun-mini,html body.v4 .cal-board .v4-cell.today .c-tags{color:#2b1a05!important;opacity:1;text-shadow:0 1px #fff6d47a}
 html body.v4 .cal-board:not([data-gl]) .v4-cell.today{background:linear-gradient(160deg,#ffe9b9,#efbb6c)!important}
 html body.v4 .cal-board:not([data-gl]) .v4-cell.sel{outline:2px solid #fff;box-shadow:0 0 0 4px color-mix(in srgb,var(--s) 50%,transparent),0 8px 16px #000a}
 html body.v4 .cal-board:not([data-gl]) .v4-cell.marked{outline:2px solid var(--s)}
@@ -221,7 +221,7 @@ body.v4 .tl-date{position:relative;display:grid;justify-items:center;align-conte
 body.v4 .tl-date b{font:780 1.16rem/1.1 var(--v4-num)}
 body.v4 .tl-date small{font-size:.72rem;line-height:1.2;color:#dbe8f7}
 body.v4 .tl-row.today .tl-date{background:linear-gradient(160deg,#ffe9b9,#e9ad5a);border-color:#fff3d0}
-body.v4 .tl-row.today .tl-date :is(b,small){color:#2b1a05}
+body.v4 .tl-row.today .tl-date b,body.v4 .tl-row.today .tl-date small{color:#2b1a05}
 body.v4 .tl-row.past{opacity:.66}
 body.v4 .tl-body{display:flex;flex-wrap:wrap;align-items:center;gap:5px;min-height:46px;min-width:0}
 body.v4 .tl-body>em{font-style:normal;font-size:.86rem;font-weight:700;color:color-mix(in srgb,var(--s) 60%,#fff);margin-right:3px}
@@ -241,7 +241,7 @@ body.v4 .v4-month .v4-aday-date{display:grid;justify-items:center;width:44px;gap
 body.v4 .v4-month .v4-aday-date strong{font:800 1.42rem/1.1 var(--v4-num);color:#fff}
 body.v4 .v4-month .v4-aday-date small{font-size:.78rem;color:#dbe8f7}
 body.v4 .v4-month .v4-aday.today{border-color:#ffd48d;box-shadow:inset 0 1px #fff3,0 0 18px -4px #ffbf51a6}
-body.v4 .v4-month .v4-aday.today .v4-aday-date :is(strong,small){color:#ffda98}
+body.v4 .v4-month .v4-aday.today .v4-aday-date strong,body.v4 .v4-month .v4-aday.today .v4-aday-date small{color:#ffda98}
 body.v4 .v4-month .v4-aday-body{display:grid;gap:5px;min-width:0}
 body.v4 .v4-month .v4-aday-head{display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap}
 body.v4 .v4-month .v4-aday-head b{font-size:1.02rem}
@@ -291,7 +291,7 @@ body.v4 dialog.cal-picker[open]{
 body.v4 dialog.cal-picker::backdrop{background:#02081daa;backdrop-filter:blur(8px)}
 body.v4 .cal-picker header,body.v4 .cal-picker .cp-year{display:flex;align-items:center;justify-content:space-between;gap:12px}
 body.v4 .cal-picker h2{margin:0;font-size:1.18rem;color:white}
-body.v4 .cal-picker :is(button,select),body.v4 .shift-finder .find-modes button{
+body.v4 .cal-picker button,body.v4 .cal-picker select{
   min-width:44px;min-height:44px;padding:5px;border-radius:14px;border:1px solid #d4edff24;
   background:linear-gradient(150deg,#e5f3ff20,#97cbff0a);box-shadow:inset 0 1px #ffffff25,0 2px 4px #01091e65;
   color:#eaf6ff;cursor:pointer;font-size:1rem;font-weight:600;line-height:1.2
@@ -308,14 +308,13 @@ body.v4 .cal-picker button:disabled{opacity:.5}
 body.v4 .cal-picker .cp-month{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
 body.v4 .cal-picker .cp-month button{min-height:48px}
 body.v4 .cal-picker .cp-month [aria-current=date]{border-color:#ffda98;color:#ffda98}
-body.v4 .cal-picker [aria-pressed=true],body.v4 .shift-finder .find-modes [aria-pressed=true]{
+body.v4 .cal-picker [aria-pressed=true]{
   color:#06182e;background:linear-gradient(155deg,#e3f8ff,#94d2fc 75%);
   box-shadow:inset 0 1px 1px #fff9,inset 0 -2px #456e9852,0 2px 8px #020c2699;border-color:#d1efff
 }
 body.v4 .cal-picker .cp-month [aria-pressed=true][aria-current=date]{color:#382310;background:linear-gradient(#ffebc4,#f1c282)}
 body.v4 .cal-picker .cp-current{width:100%;margin-top:14px;color:#aadfff}
 body.v4 .cal-picker :focus-visible{outline:2px solid #def0ff;outline-offset:2px}
-body.v4 .shift-finder .find-modes button{font-size:.86rem;padding:5px 8px}
 body.v4 .shift-finder :is(header small,.find-status button){color:#a9dbff}
 body.v4 .shift-finder .find-row{
   background:radial-gradient(95% 160% at 8% 0,color-mix(in srgb,var(--s) 16%,transparent),transparent 73%),#b5d2ff0a;

@@ -515,7 +515,7 @@ void main(){
   function frame(t) {
     st.raf = 0;
     const el = st.host, gl = st.gl;
-    if (!el || !gl || !st.visible || document.hidden || document.querySelector('.shift-finder[open]')) return;
+    if (!el || !gl || !st.visible || document.hidden || !panorama && window.MyShiftCovered && window.MyShiftCovered()) return;
     const cw = st.canvas.clientWidth, ch = st.canvas.clientHeight;
     if (!cw || !ch) return;
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;

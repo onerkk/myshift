@@ -70,7 +70,7 @@ function loop(ts){
   if(document.hidden)return;
   const els=[...document.querySelectorAll('.spin3')].filter(el=>{const r=el.getBoundingClientRect();return r.bottom>0&&r.top<innerHeight&&r.width});
   if(!els.length)return;
-  if(ts-last>=32){
+  if(still()||ts-last>=32){ // 靜止模式只畫一次，不能被節流跳過
     last=ts;tilt.x+=(tilt.tx-tilt.x)*.12;
     for(const el of els){
       const s=state.get(el)||{};state.set(el,s);

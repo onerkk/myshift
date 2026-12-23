@@ -344,7 +344,7 @@ function draw(now){
     x.css=[tx,ty,k];x.el.style.transform=`translate(${tx.toFixed(2)}px,${ty.toFixed(2)}px) scale(${k.toFixed(4)})`;
   });
 }
-function blocked(){return document.hidden||!seen||!!document.querySelector('#mr .modal-bg,dialog[open]')||document.body.classList.contains('scene-theatre')}
+function blocked(){return document.hidden||!seen||!!(root.MyShiftCovered?root.MyShiftCovered():document.querySelector('#mr .modal-bg,dialog[open]'))||document.body.classList.contains('scene-theatre')}
 function loop(now){
   raf=0;if(!gl||!host||!host.isConnected||blocked())return;
   // A phone that cannot keep up loses resolution first, then the layers inside the glass, then idle motion.

@@ -10,3 +10,11 @@ test('a class styled for a panel is not reused by another view module',()=>{
   for(const f of pages){const s=read(f);for(const n of panel)if(new RegExp('(?<![\\w-])'+n+'(?![\\w-])').test(s))hit.push(f+' '+n)}
   assert.deepEqual(hit,[]);
 });
+
+test('selectors that force whole-page work stay out: :has() on inline style',()=>{
+  const bad=[];for(const f of fs.readdirSync(dir).filter(f=>f.endsWith('.css')))for(const m of read(f).replace(/\/\*[\s\S]*?\*\//g,'').matchAll(/(?:^|[},])([^{}@]*):has\([^)]*\[style/g))bad.push(f+': '+m[1].trim().slice(0,60));
+  assert.deepEqual(bad,[]);
+});
+test('every endless drawing loop asks the shared "covered" check',()=>{
+  const root=path.join(__dirname,'..');for(const f of ['nature-effects.js','v4/orrery.js','v4/board.js','v4/landmark-stage.js','v4/ribbon.js'])assert.match(fs.readFileSync(path.join(root,f),'utf8'),/MyShiftCovered/,f);
+});

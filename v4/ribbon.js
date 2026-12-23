@@ -71,7 +71,7 @@ function tell(){
   el.setAttribute('aria-valuetext',`${when} ${p.temp===null?'':Math.round(p.temp)+'°'} ${p.code===null?'':W2[p.code]||''} ${p.pop===null?'':(zh?'降雨 ':'hujan ')+p.pop+'%'}`);el.setAttribute('aria-valuenow',Math.round((p.ms-t0)/H));
   root.MyShiftOrrery&&MyShiftOrrery.preview&&MyShiftOrrery.preview(d);
 }
-function loop(now){raf=0;if(!el||!el.isConnected||document.hidden||!visible)return;const moving=target!==null;if(moving){const cur=sel??Date.now(),n=cur+(target-cur)*.26;if(Math.abs(target-n)<3e4){if(back===2){sel=null;target=null;back=0}else sel=target,target=null}else sel=n;tell()}
+function loop(now){raf=0;if(!el||!el.isConnected||document.hidden||!visible||root.MyShiftCovered&&root.MyShiftCovered())return;const moving=target!==null;if(moving){const cur=sel??Date.now(),n=cur+(target-cur)*.26;if(Math.abs(target-n)<3e4){if(back===2){sel=null;target=null;back=0}else sel=target,target=null}else sel=n;tell()}
   if(moving||now-last>=40){last=now;draw(now)}if(calm()&&!moving){return}raf=requestAnimationFrame(loop)}
 function kick(){if(el&&!raf&&!document.hidden)raf=requestAnimationFrame(loop)}
 let timer=0;
@@ -89,5 +89,5 @@ root.MyShiftRibbon={points,attach,to:ms=>go(ms),home:()=>go(Date.now(),true)};
 if(typeof document==='undefined'||!document.getElementById||typeof requestAnimationFrame!=='function')return;
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-hour]');if(b&&el){const ms=Number(b.dataset.hour);if(!Number.isFinite(ms))return;const h=el.closest('[data-sky]')||el;if(h.getBoundingClientRect().top<-60)h.scrollIntoView({block:'start',behavior:calm()?'auto':'smooth'});go(ms)}});
 const app=document.getElementById('app');if(app&&root.MutationObserver)new MutationObserver(attach).observe(app,{childList:true,subtree:true});
-root.addEventListener('resize',()=>{if(el&&setup()){draw(performance.now());kick()}});document.addEventListener('visibilitychange',kick);attach();
+root.addEventListener('resize',()=>{if(el&&setup()){draw(performance.now());kick()}});document.addEventListener('visibilitychange',kick);document.addEventListener('myshift:panorama-end',kick);attach();
 })(typeof window!=='undefined'?window:globalThis);

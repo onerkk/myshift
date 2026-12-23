@@ -174,7 +174,7 @@ var observer=window.IntersectionObserver?new IntersectionObserver(function(entri
   entries.forEach(function(e){if(e.target===slot){visible=e.isIntersecting;if(visible)kick()}});
 }):null;
 function loop(ts){
-  raf=0;if(!slot||!slot.isConnected||document.hidden||!visible||document.querySelector('.ls-viewer[open],.shift-finder[open]'))return;
+  raf=0;if(!slot||!slot.isConnected||document.hidden||!visible||(window.MyShiftCovered?window.MyShiftCovered():document.querySelector('dialog[open]')))return;
   var moving=dragging||scrub!==scrubTarget;
   if(reduce||ts-last>=(moving?15:33)){last=ts;draw(ts)}
   if(reduce&&!moving){clearTimeout(wake);wake=setTimeout(kick,30000);return}
