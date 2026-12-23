@@ -6,7 +6,7 @@
 'use strict';
 var VS='attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
 var FS=[
-'precision highp float;uniform sampler2D uLand;',
+'precision highp float;uniform sampler2D uDay,uLit;',
 'uniform vec2 uRes;uniform float uT,uHour,uNow,uMoon,uSway,uWork;uniform vec3 uShift,uCol;',
 'const float PI=3.14159265;const float R=1.4;float PXS;',
 'vec3 U=vec3(1.,0.,0.);vec3 V=vec3(0.,.588,.809);vec3 N=vec3(0.,-.809,.588);',
@@ -28,15 +28,15 @@ var FS=[
 // planet
 ' vec2 s0=sph(ro,rd,vec3(0.),.729);t[0]=s0.x;c[0]=vec4(0.);',
 ' if(t[0]>0.){vec3 p=ro+rd*t[0];vec3 n=normalize(p);float df=dot(n,L);float day=smoothstep(-.18,.3,df);',
-'  vec3 q=n;q.yz=rot(.40)*q.yz;q.xz=rot(2.09+uT*.019+(uHour-uNow)*.2618)*q.xz;',
-'  float land=texture2D(uLand,vec2(.5+atan(q.x,q.z)/(2.*PI),.5-asin(clamp(q.y,-1.,1.))/PI)).r;vec3 flow=q*7.6+vec3(uT*.018,0.,9.);flow.x+=sin(q.y*12.+flow.z*.3)*.36;flow.y+=sin(flow.x*.8+flow.z)*.24;float cl=smoothstep(.51,.72,fbm(flow)+.055*vn(flow*4.));',
-'  vec3 sea=mix(vec3(.008,.048,.22),vec3(.015,.365,.64),fbm(q*5.));vec3 gr=mix(vec3(.03,.16,.19),vec3(.16,.48,.39),fbm(q*6.+2.));',
-'  vec3 dayc=mix(sea,gr,land);dayc=mix(dayc,vec3(.96),max(cl*.85,smoothstep(.91,.985,abs(q.y))));',
-'  float spec=pow(max(dot(reflect(-L,n),-rd),0.),40.)*(1.-land)*(1.-cl);',
-'  dayc=dayc*(.25+1.05*max(df,0.))+spec*vec3(1.,.9,.7)*.7;',
-'  float city=land*step(.53,vn(q*17.))*pow(vn(q*115.),5.)*(1.-cl)*4.;vec3 night=mix(vec3(.025,.093,.19),vec3(.045,.18,.24),land)+city*vec3(1.,.72,.36)*.9;',
-'  night+=vec3(.16,.26,.38)*cl;vec3 col=mix(night,dayc,day);float fr=pow(1.-max(dot(n,-rd),0.),2.6);',
-'  col+=fr*mix(vec3(.32,.73,1.1),uCol,.24)*(.84+.65*day)+pow(fr,4.)*vec3(.61,.84,1.);c[0]=vec4(col,s0.y);}',
+'  vec3 q=n;q.yz=rot(.40)*q.yz;q.xz=rot(2.09+sin(uT*.07)*.17)*q.xz;', // 臺灣固定在正面，只輕輕擺動；晝夜由太陽在軌道上的位置決定
+'  vec2 g=vec2(.5+atan(q.x,q.z)/(2.*PI),.5-asin(clamp(q.y,-1.,1.))/PI);vec3 base=texture2D(uDay,g).rgb;base*=base;float lit=texture2D(uLit,g).r;float water=smoothstep(.02,.16,base.b-base.r);',
+'  vec3 flow=q*7.6+vec3(uT*.014,0.,9.);flow.x+=sin(q.y*12.+flow.z*.3)*.36;flow.y+=sin(flow.x*.8+flow.z)*.24;float cl=smoothstep(.53,.78,fbm(flow)+.055*vn(flow*4.));',
+'  float spec=pow(max(dot(reflect(-L,n),-rd),0.),34.)*water*(1.-cl);',
+'  vec3 dayc=mix(base*1.75,vec3(.98),cl*.80)*(.10+1.25*max(df,0.))+spec*vec3(1.,.88,.66)*.8;',
+'  vec3 night=base*vec3(.30,.46,.85)+vec3(.008,.026,.075)+(pow(lit,1.2)*vec3(1.,.62,.24)*3.2+lit*vec3(.5,.22,.05))*(1.-cl*.7)+vec3(.05,.085,.15)*cl;',
+'  vec3 col=mix(night,dayc,day)+vec3(.95,.38,.12)*exp(-pow((df-.03)/.10,2.))*.20;col=sqrt(max(col,0.));float fr=pow(1.-max(dot(n,-rd),0.),2.6);',
+'  float me=length(q-vec3(.7908,.3971,-.4658));float pulse=fract(uT*.4);col=mix(col,vec3(.55,1.,.78),smoothstep(.030,.018,me));col+=vec3(.38,1.,.68)*smoothstep(.012,.0,abs(me-.03-pulse*.15))*(1.-pulse)*.9;',
+'  col+=fr*mix(vec3(.32,.73,1.1),uCol,.24)*(.50+.55*day)+pow(fr,4.)*vec3(.61,.84,1.)*.8;c[0]=vec4(col,s0.y);}',
 // sun
 ' vec2 s1=sph(ro,rd,sunP,.135);t[1]=s1.x;c[1]=vec4(0.);',
 ' if(t[1]>0.){vec3 n=normalize(ro+rd*t[1]-sunP);float mu=max(dot(n,-rd),0.);float g=fbm(n*6.+uT*.15);',
@@ -96,21 +96,23 @@ function init(){
   gl.useProgram(prog);var b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
   var loc=gl.getAttribLocation(prog,'p');gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
   ['uRes','uT','uHour','uNow','uMoon','uSway','uWork','uShift','uCol'].forEach(function(n){U[n]=gl.getUniformLocation(prog,n)});
-  var context=gl,tex=gl.createTexture();
-  gl.bindTexture(gl.TEXTURE_2D,tex);
-  gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,1,1,0,gl.LUMINANCE,gl.UNSIGNED_BYTE,new Uint8Array([0]));
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
-  var coast=new Image();
-  coast.onload=function(){
-    if(gl!==context||!gl.isTexture(tex))return;
-    gl.bindTexture(gl.TEXTURE_2D,tex);
-    gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,gl.LUMINANCE,gl.UNSIGNED_BYTE,coast);
-    gl.generateMipmap(gl.TEXTURE_2D);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
-    kick();
-  };
-  coast.src='./images/atmosphere/land.png';
+  var context=gl;
+  // 真實地表（NASA Blue Marble）與夜間燈光（Black Marble）；載入前先用單色，不擋第一次繪製
+  [['uDay','earth-day',[10,46,88]],['uLit','earth-lights',[0,0,0]]].forEach(function(o,i){
+    var tex=gl.createTexture();gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,tex);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,1,1,0,gl.RGB,gl.UNSIGNED_BYTE,new Uint8Array(o[2]));
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+    gl.uniform1i(gl.getUniformLocation(prog,o[0]),i);
+    var img=new Image();
+    img.onload=function(){
+      if(gl!==context||!gl.isTexture(tex))return;
+      gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,tex);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,img);
+      var most=gl.getParameter(gl.MAX_TEXTURE_SIZE);if(img.width>most)return;
+      gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);kick();
+    };
+    img.src='./images/atmosphere/'+o[1]+'.webp?v=442';
+  });
   return true;
 }
 function moonPhase(d){if(window.NatureEffects?.moonPhase)return NatureEffects.moonPhase(d);var syn=29.530588853,ref=Date.UTC(2000,0,6,18,14);var p=((d-ref)/864e5)%syn;if(p<0)p+=syn;return p/syn}
@@ -132,7 +134,7 @@ function draw(ts){
   readout(now);
 }
 function readout(now){
-  var hero=slot?.closest('.v4-hero'), el=hero?.querySelector('.v4-orbit-readout');if(!el)return;
+  var hero=slot?.closest('[data-hero]'), el=hero?.querySelector('.v4-orbit-readout');if(!el)return;
   var active=Math.abs(dragging?scrub:scrubTarget)>.05;if(el.classList.contains('on')!==active){
     el.classList.toggle('on',active);
     const reset=hero.querySelector('[data-step="0"]');
@@ -187,7 +189,7 @@ function attach(){
   if(s!==slot&&observer){observer.disconnect();visible=true;if(s)observer.observe(s)}
   if(s && slot && slot!==s&&dragging){dragging=false;autoReset()}
   if(!s){if(slot)previewSky(null);slot=null;scrub=scrubTarget=0;dragging=false;clearTimeout(relTimer);return}
-  if(!init()){if(slot===s)return;slot=s;s.classList.add('no-gl');const btn=s.closest('.v4-hero')?.querySelector('[data-step="0"]');if(btn)btn.textContent=document.documentElement.lang==='id'?'Pratinjau per jam':'逐時預覽';
+  if(!init()){if(slot===s)return;slot=s;s.classList.add('no-gl');const btn=s.closest('[data-hero]')?.querySelector('[data-step="0"]');if(btn)btn.textContent=document.documentElement.lang==='id'?'Pratinjau per jam':'逐時預覽';
     s.style.setProperty('--hand',nowHour()*15+'deg');
     readout(nowHour());return}
   if(canvas.parentNode!==s)s.insertBefore(canvas,s.firstChild);
@@ -202,7 +204,7 @@ function autoReset(){
 function release(){if(!dragging)return;dragging=false;autoReset()}
 canvas.addEventListener('lostpointercapture',release);canvas.addEventListener('pointerup',release);canvas.addEventListener('pointercancel',release);
 document.addEventListener('click',function(e){
-  var btn=e.target.closest?.('.orbit-clock [data-step]');
+  var btn=e.target.closest?.('[data-hero] [data-step]');
   if(!btn||!slot)return;
   clearTimeout(relTimer);
   var step=Number(btn.dataset.step);
@@ -217,6 +219,6 @@ document.addEventListener('myshift:panorama-end',kick);
 var app=document.getElementById('app');
 if(app&&window.MutationObserver)new MutationObserver(attach).observe(app,{childList:true,subtree:true});
 window.addEventListener('resize',kick);
-window.MyShiftOrrery={attach:attach,setScrub:function(h){scrubTarget=h;scrub=h;kick()},state:function(){return{gl:!!gl,dead:dead,scrub:scrub,attached:!!(slot&&slot.isConnected)}}};
+window.MyShiftOrrery={attach:attach,preview:previewSky,setScrub:function(h){scrubTarget=h;scrub=h;kick()},state:function(){return{gl:!!gl,dead:dead,scrub:scrub,attached:!!(slot&&slot.isConnected)}}};
 attach();
 })();

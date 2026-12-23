@@ -10,7 +10,7 @@ const vm=require('node:vm');
 const path=require('node:path');
 const {env,source,fixed}=require('./helpers/ui-env.cjs');
 
-const V4=['icons3d','view','calendar','sheet','pay','more','setup','dialog','wxsheets','finder','weather']; // orrery.js and board.js are WebGL only
+const V4=['icons3d','view','today','calendar','sheet','pay','more','setup','dialog','wxsheets','finder','weather','ribbon']; // orrery.js and board.js are WebGL only
 const v4Source=name=>fs.readFileSync(path.join(__dirname,'../v4',name+'.js'),'utf8');
 const dispatcher=source.slice(source.indexOf('function handle('),source.indexOf('let wxData=null',source.indexOf('function handle(')));
 const ACTIONS=new Set([...dispatcher.matchAll(/case\s*["']([A-Za-z]+)["']\s*:/g)].map(m=>m[1]));
@@ -73,8 +73,8 @@ test('today keeps every fact the original hero showed, and the orrery gets the r
   assert.match(slot,/data-shift="早"/);assert.match(slot,/data-work="1"/);assert.match(slot,/data-start="480"/);assert.match(slot,/data-reg="480"/);assert.match(slot,/data-ot="240"/);
   for(const text of ['早班','班次進度','08:00','20:00','正常班制 8h','排定加班 4h','班表歸屬日','今日行程'])assert.ok(h.includes(text),text);
   assert.match(h,/role="progressbar"[^>]*aria-valuenow="\d+"/);
-  // four quick actions, same targets as before
-  const dock=h.match(/class="v4-root v4-dock"[\s\S]*?<\/div>/)[0];
+  // the four original quick actions plus the shift finder
+  const dock=h.match(/class="v4-root x-tools"[\s\S]*?<\/div>/)[0];assert.match(dock,/data-find/);
   assert.match(dock,/experienceOpenDay\('leave'\)/);assert.match(dock,/experienceOpenDay\('shift'\)/);assert.match(dock,/data-a="share"/);assert.match(dock,/data-a="stats"/);
   // seven days, first is today
   const days=[...h.matchAll(/class="v4-day [^"]*"[^>]*data-y="(\d+)" data-m="(\d+)" data-d="(\d+)"/g)];

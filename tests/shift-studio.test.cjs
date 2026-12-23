@@ -4,11 +4,13 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
 const adapter=require('../weather-data.js');
-const studio=fs.readFileSync(path.join(__dirname,'../v4/weather.js'),'utf8');
+const read=name=>fs.readFileSync(path.join(__dirname,'../v4/'+name+'.js'),'utf8');
+const studio=read('weather'),today=read('today'),ribbon=read('ribbon');
 function ui(at){
   const now=Date.parse('2026-12-'+at+'+08:00');
   class Clock extends Date {static now(){return now}constructor(...args){super(...(args.length?args:[now]))}}
   const ctx={Date:Clock,lang:'zh',S:{step:'cal'},window:null,WeatherData:adapter,UI_TAB:'today',
+    esc:s=>String(s),gs:()=>'晚',compass:()=>'',_wxTimeLabel:()=>'',WXZ:{},WXD:{},NatureEffects:{solarPosition:()=>({elevation:20})},
     _wxStale:()=>false,_normalPop:x=>x,_popSourceLabel:s=>s,_popSourceAt:()=> 'CWA',
     studioShiftLabel:()=> '晚班',studioShiftTime:()=>({range:'20:00–翌日 08:00'}),studioIcon:()=>'',uiIcon:()=>'',
     getShiftWorkRule:(y,m,d)=>({isWork:y===2026&&m===12&&d===21,shift:'晚',startMinute:1200,regularMinutes:480,shiftHours:12}),
@@ -16,21 +18,22 @@ function ui(at){
   ctx.window=ctx;vm.createContext(ctx);
   const experience=fs.readFileSync(path.join(__dirname,'../schedule-experience.js'),'utf8');
   vm.runInContext(experience.slice(experience.indexOf('function experienceShiftTimeline('),experience.indexOf('function experienceRestRun(')),ctx);
-  vm.runInContext(studio.replace('function forecastProfile(points,zh){','window.hourlyStripHtml=hourlyStripHtml;window.forecastProfile=forecastProfile;function forecastProfile(points,zh){'),ctx);
+  vm.runInContext(experience.slice(experience.indexOf('function experienceWeatherAt('),experience.indexOf('\n}',experience.indexOf('function experienceWeatherAt('))+2),ctx);
+  vm.runInContext(today,ctx);vm.runInContext(ribbon,ctx);
+  vm.runInContext(studio.replace('function hourlyStripHtml(d){','window.hourlyStripHtml=hourlyStripHtml;function hourlyStripHtml(d){'),ctx);
   return ctx;
 }
 test('A night shift matches tomorrow at 03:00, not this morning or the hour after clock-out',()=>{
-  const c=ui('21T18:25:00');
-  assert.match(c.rainWarnHtml(),/晚班出門帶雨具/);
-  assert.match(c.rainWarnHtml(),/74%/);
-  c.wxData.hPrec[3]=0;assert.equal(c.rainWarnHtml(),'');
-  c.wxData.hPrec[2]=40;assert.match(c.rainWarnHtml(),/40%/);
-  c._wxStale=()=>true;assert.equal(c.rainWarnHtml(),'');
+  const c=ui('21T18:25:00'),big=()=>(c.uiShiftWeatherHtml().match(/<b>(\d+)<small>%/)||[])[1];
+  assert.match(c.uiShiftWeatherHtml(),/出門帶雨具/);assert.equal(big(),'74');
+  c.wxData.hPrec[3]=0;assert.match(c.uiShiftWeatherHtml(),/不太需要帶傘/);assert.equal(big(),'20','98% before and 92% after the shift never become the headline');
+  c.wxData.hPrec[2]=40;assert.equal(big(),'40');assert.match(c.uiShiftWeatherHtml(),/出門帶雨具/);
+  c._wxStale=()=>true;assert.doesNotMatch(c.uiShiftWeatherHtml(),/出門帶雨具|不太需要帶傘/);
 });
 test('At 02:00 a previous night shift is active, after the risky hour it is no longer warned',()=>{
-  assert.match(ui('22T02:00:00').rainWarnHtml(),/下班留意降雨/);
-  assert.equal(ui('22T04:00:00').rainWarnHtml(),'');
-  assert.equal(ui('22T08:00:00').rainWarnHtml(),'');
+  assert.match(ui('22T02:00:00').uiShiftWeatherHtml(),/下班留意降雨/);
+  assert.doesNotMatch(ui('22T04:00:00').uiShiftWeatherHtml(),/下班留意降雨/);
+  assert.equal(ui('22T08:00:00').uiShiftWeatherHtml(),'','no scheduled shift left');
 });
 test('Open-Meteo precipitation and peak gust are aligned once to shift hours, leaving instantaneous temperatures in place',()=>{
   const wx={provider:'open-meteo',hTime:['2026-12-21T23:00','2026-12-22T00:00','2026-12-22T01:00','2026-12-22T03:00'],
@@ -42,14 +45,14 @@ test('Open-Meteo precipitation and peak gust are aligned once to shift hours, le
   const other={provider:'met-no',hTime:wx.hTime,hPrecModel:[0,20,10,null]};
   adapter.alignOpenHours(other);assert.deepEqual(other.hPrecModel,[0,20,10,null]);
 });
-test('Forecast line breaks at missing data, handles constant temperatures and a cold night without guessing',()=>{
+test('The 24-hour ribbon keeps missing values missing, drops past hours and marks the real shift',()=>{
   const c=ui('21T18:25:00');
-  c.points=[0,null,0,0].map((temp,i)=>({ms:Date.now()+i*36e5,dt:new Date(),temp,on:i===2}));
-  const svg=vm.runInContext('forecastProfile(points,true)',c);
-  assert.match(svg,/逐時氣溫 0–0°C/);
-  assert.match(svg,/class="trace" d=" M[^"]+ M/);
-  assert.doesNotMatch(svg,/NaN|Infinity|undefined/);
-  c.points[0].temp=null;assert.equal(vm.runInContext('forecastProfile(points,true)',c),'');
+  const wx={lat:23.3,lon:120.3,hTime:['2026-12-21T17:00','2026-12-21T18:00','2026-12-21T19:00','2026-12-21T20:00','2026-12-22T07:00','2026-12-22T08:00','2026-12-23T09:00'],hTemp:[39,21,null,0,'',5,9],hPrec:[98,40,null,0,10,20,30]};
+  const p=JSON.parse(JSON.stringify(c.MyShiftRibbon.points(wx,Date.parse('2026-12-21T18:25:00+08:00'))));
+  assert.deepEqual(p.map(q=>q.temp),[21,null,0,null,5],'no zero is invented and nothing beyond 24 hours is shown');
+  assert.deepEqual(p.map(q=>q.pop),[40,null,0,10,20]);
+  assert.deepEqual(p.map(q=>!!q.shift),[false,false,true,true,false],'20:00 to 08:00 is the shift');
+  assert.equal(c.MyShiftRibbon.points(null).length,0);
 });
 
 test('Gaps and stale hourly series never label another date or hour as now',()=>{

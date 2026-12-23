@@ -29,7 +29,10 @@ if(typeof module!=='undefined'&&module.exports){module.exports={indexDays,filter
 const pref='myshift.compact';
 function setView(value){
   document.documentElement.toggleAttribute('data-compact',value);
-  document.querySelectorAll('[data-density]').forEach(btn=>btn.setAttribute('aria-pressed',String(value)));
+  document.querySelectorAll('[data-density]').forEach(btn=>{
+    if(btn.getAttribute('role')==='switch'){btn.setAttribute('aria-checked',String(value));btn.querySelector('.x-knob')?.classList.toggle('on',value)}
+    else btn.setAttribute('aria-pressed',String(value));
+  });
 }
 try{setView(localStorage.getItem(pref)==='1')}catch{}
 function open(){

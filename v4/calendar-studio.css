@@ -11,27 +11,27 @@
 .spin3[data-spin=sunset]>i{background-image:url(../images/ui3d/spin-sunset.webp)}
 .sr{position:absolute!important;width:1px!important;height:1px!important;margin:-1px!important;padding:0!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important}
 
-/* ── compact sky on the roster page ──
+/* ── compact sky, shared by all five pages ──
    The date is already the glowing block and the day stage, so the header carries place and weather instead. */
-html body.v4.studio .app-shell[data-screen=calendar] .v4-top{min-height:calc(55px + var(--safe-top));padding:calc(6px + var(--safe-top)) var(--margin) 3px;pointer-events:none}
-html body.v4.studio .app-shell[data-screen=calendar] .v4-top :is(.v4-back,.v4-round){pointer-events:auto}
-html body.v4.studio .app-shell[data-screen=calendar] .v4-top .v4-date{visibility:hidden}
-html body.v4.studio .app-shell[data-screen=calendar] .v4-top .v4-back{width:44px;max-width:44px;padding:0;justify-content:center}
-html body.v4.studio .app-shell[data-screen=calendar] .v4-top .v4-back span{display:none}
-html body.v4.studio .app-shell[data-screen][data-screen=calendar] .sky-deck .local-sky{--cap-top:calc(6px + var(--safe-top));height:calc(188px + var(--safe-top));min-height:0;margin-top:calc(-55px - var(--safe-top));margin-bottom:-118px;mask-image:linear-gradient(#000 55%,transparent);-webkit-mask-image:linear-gradient(#000 55%,transparent)}
-html body.v4.studio .app-shell[data-screen=calendar] .sky-deck .local-sky .sky-caption{top:var(--cap-top);bottom:auto;left:calc(var(--margin) + 2px);display:grid;grid-template-columns:minmax(0,1fr);gap:0;max-width:calc(100% - 190px);height:46px;min-height:0;padding:0;margin:0}
-html body.v4.studio .app-shell[data-screen=calendar] .sky-deck:has(.has-back) .local-sky .sky-caption{left:calc(var(--margin) + 53px);max-width:calc(100% - 242px)}
-html body.v4.studio .app-shell[data-screen=calendar] .local-sky .ls-now{order:-1;gap:6px;min-height:27px;padding:0;white-space:nowrap}
-html body.v4.studio .app-shell[data-screen=calendar] .local-sky .ls-now b{font-size:1.5rem}
-html body.v4.studio .app-shell[data-screen=calendar] .local-sky .ls-now em{font-size:.86rem;overflow:hidden;text-overflow:ellipsis}
-html body.v4.studio .app-shell[data-screen=calendar] .local-sky .sky-caption>small,
-html body.v4.studio .app-shell[data-screen=calendar] .local-sky .sky-bottom{display:none!important}
-html body.v4.studio .app-shell[data-screen=calendar] .local-sky .ls-place{min-height:20px;padding:0;gap:3px}
-html body.v4.studio .app-shell[data-screen=calendar] .local-sky .ls-place svg:first-child{width:14px;height:14px}
-html body.v4.studio .app-shell[data-screen=calendar] .local-sky .ls-place strong{font-size:.84rem;font-weight:650;white-space:nowrap}
-html body.v4.studio .app-shell[data-screen=calendar] .sky-deck .local-sky .scene-site{top:calc(50px + var(--safe-top));bottom:auto;right:var(--margin)}
-html body.v4.studio .app-shell[data-screen=calendar] .local-sky .site-credit{min-height:22px;padding:0 2px;font-size:.7rem;font-weight:600;border:0;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;text-shadow:0 1px 5px #020a1c,0 0 2px #020a1c}
-html body.v4.studio .app-shell[data-screen=calendar] .app-main{gap:12px!important;padding-top:3px!important}
+html body.v4.studio .app-shell[data-screen] .v4-top{min-height:calc(55px + var(--safe-top));padding:calc(6px + var(--safe-top)) var(--margin) 3px;pointer-events:none}
+html body.v4.studio .app-shell[data-screen] .v4-top :is(.v4-back,.v4-round){pointer-events:auto}
+html body.v4.studio .app-shell[data-screen] .v4-top .v4-date{visibility:hidden}
+html body.v4.studio .app-shell[data-screen] .v4-top .v4-back{width:44px;max-width:44px;padding:0;justify-content:center}
+html body.v4.studio .app-shell[data-screen] .v4-top .v4-back span{display:none}
+html body.v4.studio .app-shell[data-screen][data-screen] .sky-deck .local-sky{--cap-top:calc(6px + var(--safe-top));height:calc(188px + var(--safe-top));min-height:0;margin-top:calc(-55px - var(--safe-top));margin-bottom:-118px;mask-image:linear-gradient(#000 55%,transparent);-webkit-mask-image:linear-gradient(#000 55%,transparent)}
+html body.v4.studio .app-shell[data-screen] .sky-deck .local-sky .sky-caption{top:var(--cap-top);bottom:auto;left:calc(var(--margin) + 2px);display:grid;grid-template-columns:minmax(0,1fr);gap:0;max-width:calc(100% - 190px);height:46px;min-height:0;padding:0;margin:0}
+html body.v4.studio .app-shell[data-screen] .sky-deck:has(.has-back) .local-sky .sky-caption{left:calc(var(--margin) + 53px);max-width:calc(100% - 242px)}
+html body.v4.studio .app-shell[data-screen] .local-sky .ls-now{order:-1;gap:6px;min-height:27px;padding:0;white-space:nowrap}
+html body.v4.studio .app-shell[data-screen] .local-sky .ls-now b{font-size:1.5rem}
+html body.v4.studio .app-shell[data-screen] .local-sky .ls-now em{font-size:.86rem;overflow:hidden;text-overflow:ellipsis}
+html body.v4.studio .app-shell[data-screen] .local-sky .sky-caption>small,
+html body.v4.studio .app-shell[data-screen] .local-sky .sky-bottom{display:none!important}
+html body.v4.studio .app-shell[data-screen] .local-sky .ls-place{min-height:20px;padding:0;gap:3px}
+html body.v4.studio .app-shell[data-screen] .local-sky .ls-place svg:first-child{width:14px;height:14px}
+html body.v4.studio .app-shell[data-screen] .local-sky .ls-place strong{font-size:.84rem;font-weight:650;white-space:nowrap}
+html body.v4.studio .app-shell[data-screen] .sky-deck .local-sky .scene-site{top:calc(50px + var(--safe-top));bottom:auto;right:var(--margin)}
+html body.v4.studio .app-shell[data-screen] .local-sky .site-credit{min-height:22px;padding:0 2px;font-size:.7rem;font-weight:600;border:0;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;text-shadow:0 1px 5px #020a1c,0 0 2px #020a1c}
+html body.v4.studio .app-shell[data-screen] .app-main{gap:12px!important;padding-top:3px!important}
 @media(max-width:760px){html body.v4.studio .app-shell[data-screen=calendar] .app-main{overflow-x:clip;overflow-y:visible}}
 
 /* ── month frame ── */

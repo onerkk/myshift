@@ -13,11 +13,6 @@ function onShift(ms){
   return false;
 }
 
-/* 各頁共用抬頭（薪資／天氣／更多） */
-window.uiScreenHeading=function(title,sub,action){
-  return `<div class="v4-root v4-pagehead"><span class="page-instrument" aria-hidden="true">${obj({pay:'wallet',weather:'wpartd',more:'grid'}[UI_TAB]||'cal',50,uiIcon(UI_TAB==='more'?'settings':UI_TAB,24))}</span><div><h1>${title}</h1>${sub?`<p>${sub}</p>`:''}</div>${action||''}</div>`;
-};
-
 window._wxStatusHtml=function(){
   const zh=lang==='zh',d=wxData,stale=_wxStale(),offline=navigator.onLine===false;
   const status=_wxLoading?(zh?'更新中…':'Memperbarui…'):offline?(zh?'離線・顯示上次資料':'Offline · data tersimpan'):_wxErrorCode?(zh?'更新未成功・稍後自動重試':'Pembaruan gagal · dicoba otomatis'):stale?(zh?'資料較舊・等候更新':'Data lama · menunggu pembaruan'):(zh?'開啟時每 5 分鐘更新':'Diperbarui setiap 5 menit saat terbuka');
@@ -40,45 +35,11 @@ function hourlyStripHtml(d){
     if(on)any=true;
     points.push({ms,temp,pop,on,dt});
     const dayMark=lastDate!==''&&dk!==lastDate?`<span class="v4-dmark">${dt.getMonth()+1}/${dk}</span>`:'';lastDate=dk;
-    items.push(`<div class="v4-hr${on?' on':''}${isNow?' now':''}${pop!==null&&pop>=70?' wet2':pop!==null&&pop>=40?' wet':''}" role="listitem" aria-label="${two(dt.getHours())}:00 ${temp!==null?Math.round(temp)+'°C':''} ${pop!==null?(zh?'降雨 ':'Hujan ')+pop+'%':''}${on?(zh?' 上班時段':' jam kerja'):''}"><small>${isNow?(zh?'現在':'Kini'):two(dt.getHours())}${dayMark}</small><i>${code!==null?studioWeatherIcon(code,22,typeof UI3D!=='undefined'&&UI3D.nightAt(ms,d)):'·'}</i><b>${temp!==null?Math.round(temp)+'°':'—'}</b><span class="pop"><u style="height:${pop===null?0:Math.max(4,pop)}%"></u></span><em${pop===null&&mm!==null?' class="mm"':''}>${pop===null?(mm!==null?(mm>=10?Math.round(mm):mm.toFixed(1))+'mm':'—'):pop+'%'}</em></div>`);
+    items.push(`<div data-hour="${ms}" class="v4-hr${on?' on':''}${isNow?' now':''}${pop!==null&&pop>=70?' wet2':pop!==null&&pop>=40?' wet':''}" role="listitem" aria-label="${two(dt.getHours())}:00 ${temp!==null?Math.round(temp)+'°C':''} ${pop!==null?(zh?'降雨 ':'Hujan ')+pop+'%':''}${on?(zh?' 上班時段':' jam kerja'):''}"><small>${isNow?(zh?'現在':'Kini'):two(dt.getHours())}${dayMark}</small><i>${code!==null?studioWeatherIcon(code,22,typeof UI3D!=='undefined'&&UI3D.nightAt(ms,d)):'·'}</i><b>${temp!==null?Math.round(temp)+'°':'—'}</b><span class="pop"><u style="height:${pop===null?0:Math.max(4,pop)}%"></u></span><em${pop===null&&mm!==null?' class="mm"':''}>${pop===null?(mm!==null?(mm>=10?Math.round(mm):mm.toFixed(1))+'mm':'—'):pop+'%'}</em></div>`);
   }
   if(items.length<3)return'';
   const noPop=!points.some(pt=>pt.pop!==null),popSrc=noPop?'':_popSourceLabel(_popSourceAt(d,start),zh);
-  return `<div class="v4-root v4-slab v4-hourly"><div class="v4-sec-head tight"><div><h2>${zh?'未來 24 小時':'24 jam ke depan'}</h2><p>${noPop?(zh?'氣溫・天氣・預估雨量（降雨機率暫時取不到）':'Suhu · cuaca · perkiraan curah hujan'):(zh?'氣溫・天氣・降雨機率':'Suhu · cuaca · peluang hujan')+(popSrc?' · '+popSrc:'')}</p></div>${any?`<span class="v4-key"><i></i>${zh?'你的上班時段':'Jam kerja Anda'}</span>`:''}</div>${forecastProfile(points,zh)}<div class="v4-hrs" role="list">${items.join('')}</div></div>`;
-}
-
-// Derive the curve from dated hours. Do not bridge holes or invent a zero.
-function forecastProfile(points,zh){
-  const valid=points.filter(pt=>pt.temp!==null);
-  if(valid.length<3)return '';
-  const values=valid.map(pt=>pt.temp),lo=Math.min(...values),hi=Math.max(...values);
-  const start=points[0].ms,span=points.at(-1).ms-start;
-  if(span<=0)return '';
-  const x=pt=>+(14+308*(pt.ms-start)/span).toFixed(1);
-  const y=pt=>+(hi===lo?44:64-38*(pt.temp-lo)/(hi-lo)).toFixed(1);
-  const labels=new Set([valid[0],valid.at(-1)]);
-  for(const target of [hi,lo]){
-    const pt=valid.find(p=>p.temp===target);
-    if(hi!==lo&&[...labels].every(other=>Math.abs(x(other)-x(pt))>39))labels.add(pt);
-  }
-  const marks=points.map((pt,i)=>{
-    if(!pt.on)return '';
-    const left=Math.max(6,x(pt)-154*3600000/span),right=Math.min(330,x(pt)+154*3600000/span);
-    return `<rect x="${left}" y="6" width="${Math.max(0,right-left).toFixed(1)}" height="74" fill="#78dec7" opacity=".106"/>`;
-  }).join('');
-  let stroke='',area='',last;
-  for(const pt of valid){
-    const gap=!last||pt.ms-last.ms>3600000;
-    if(gap&&last)area+=' L'+x(last)+' 80 Z';
-    const xy=x(pt)+' '+y(pt);
-    area+=(gap?' M'+x(pt)+' 80':'')+' L'+xy;
-    stroke+=(gap?' M':' L')+xy;
-    last=pt;
-  }
-  area+=' L'+x(last)+' 80 Z';
-  const stamps=points.filter((pt,i)=>i===0||i===points.length-1||(pt.dt.getHours()%6===0&&x(pt)>48&&x(pt)<290));
-  const dots=[...labels].map(p=>`<circle cx="${x(p)}" cy="${y(p)}" r="3" stroke="#fff3cd" stroke-width="1.5" fill="#d89558"/><text x="${x(p)}" y="${y(p)-8}">${Math.round(p.temp)}°</text>`).join('');
-  return `<svg class="forecast-profile" viewBox="0 0 336 101" role="img" aria-label="${zh?'逐時氣溫':'Suhu per jam'} ${Math.round(lo)}–${Math.round(hi)}°C"><defs><linearGradient id="heat-trace" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#ffda93" stop-opacity=".32"/><stop offset="1" stop-color="#ffda93" stop-opacity="0"/></linearGradient></defs>${marks}<path class="marks" d="M6 25H330 M6 52H330 M6 80H330"/><path fill="url(#heat-trace)" d="${area}"/><path class="trace" d="${stroke}"/>${dots}${stamps.map(p=>`<text class="hour" x="${x(p)}" y="96">${two(p.dt.getHours())}${zh?'時':''}</text>`).join('')}</svg>`;
+  return `<section class="v4-root x-card x-hours24"><div class="x-head"><h2>${zh?'逐時':'Per jam'}</h2><small>${noPop?(zh?'降雨機率暫時取不到，改列預估雨量':'Peluang hujan belum tersedia'):popSrc}</small></div><div class="v4-hrs" role="list">${items.join('')}</div>${any?`<p class="x-key"><i></i>${zh?'你的上班時段':'Jam kerja Anda'}</p>`:''}</section>`;
 }
 
 window.uiPrecipChartHtml=function(d){
@@ -110,26 +71,6 @@ window.rainObsHtml=function(){
   return `<div class="v4-root v4-slab v4-rain st-${state}">${`<div class="v4-sec-head"><span class="v4-sec-ic">${obj(state==='raining'?'wrain':'drop',40,studioIcon(state==='raining'?'rain':'location',19))}</span><div><h2>${zh?'即時雨量站':'Live rain station'}</h2><p>${trust}</p></div><span class="v4-badge${m.local?' ok':''}">${m.local?(zh?'本地實測':'Lokal'):(zh?'測站參考':'Ref')}</span></div>`}<div class="v4-rain-place"><b>${station}</b>${town?`<span>${town}</span>`:''}<small>${dist?`${zh?'距離':'Jarak'} ${dist} · `:''}${obs}</small></div><div class="v4-rain-grid">${values.map(([label,value])=>`<div><span>${label}</span><strong>${_rainMm(value)}</strong><small>mm</small></div>`).join('')}</div></div>`;
 };
 
-window.rainWarnHtml=function(){
-  const zh=lang==='zh',_dbg=(typeof location!=='undefined'&&location.search.indexOf('raindbg=1')>=0);
-  if(!wxData||_wxStale()||!wxData.hPrec||S.step!=='cal')return _dbg?_rainDbgBox('wxData/hPrec 未就緒或非月曆頁'):'';
-  // Match the selected shift itself, including midnight and custom start minutes.
-  const tl=experienceShiftTimeline(),row=tl.row;
-  if(!row||tl.phase==='finished'||!Array.isArray(wxData.hTime))return '';
-  const from=Math.max(Date.now(),row.start.getTime()),to=row.end.getTime();
-  let mx=0,mxSource='none';
-  wxData.hTime.forEach((stamp,i)=>{
-    const ms=Date.parse(stamp);
-    if(!Number.isFinite(ms)||ms>=to||ms+36e5<=from)return;
-    const v=_normalPop(wxData.hPrec[i]);
-    if(v!==null&&v>mx){mx=v;mxSource=_popSourceAt(wxData,i)}
-  });
-  if(mx<40)return '';
-  const sn=studioShiftLabel(row.shift),tr=studioShiftTime(row.rule).range,src=_popSourceLabel(mxSource,zh);
-  const tip=tl.phase==='running'?(zh?'下班留意降雨':'Waspadai hujan'):(zh?'出門帶雨具':'Bawa payung');
-  return `<div class="v4-root v4-slab v4-umbrella${mx>=70?' high':''}"><span class="v4-sec-ic">${obj('umbrella',44,studioIcon('rain',20))}</span><div><strong>${zh?`${sn}${tip}`:`${sn} · ${tip}`}</strong><span>${tr} · ${zh?'最高降雨機率':'Kemungkinan hujan'} ${mx}% · ${src}</span></div><b>${mx}<small>%</small></b></div>`;
-};
-
 window.wxAlertHtml=function(){
   if(S.step!=='cal')return'';
   const alerts=evaluateWxAlerts();if(!alerts.length)return'';const zh=lang==='zh';
@@ -149,14 +90,10 @@ window.wxHtml=function(){
   const d=wxData,now=_wxCurrentView(d),wk=t('wk'),desc=zh?WXZ:WXD,updated=_wxTimeLabel(now.sourceTime||d.sourceTime||d.updatedAt);
   const idx=now.hourIndex??_wxHourIndex(),at=a=>idx>=0&&a?num(a[idx]):null;
   const hum=now.humidity??at(d.hHum),wind=now.wind??at(d.hWind),gust=now.gust??num(d.gust)??at(d.hGust),cloud=now.cloud??num(d.currentCloud)??at(d.hCloud);
-  const metrics=[[zh?'濕度':'Lembap',hum,'%'],[zh?'風速':'Angin',wind,'km/h'],[zh?'陣風':'Hembusan',gust,'km/h'],[zh?'雲量':'Awan',cloud,'%']].filter(x=>x[1]!==null);
-  const dir=wind===0?null:now.windDirection??at(d.hWindDir);
+    const dir=wind===0?null:now.windDirection??at(d.hWindDir);
   const sunNow=(()=>{try{return NatureEffects.solarPosition(Date.now(),num(d.lat),num(d.lon))}catch{return null}})();
   const isNight=sunNow?sunNow.elevation<-4:(new Date().getHours()<6||new Date().getHours()>=18);
   const wc=num(now.code),kind=wc===null?"unknown":wc>=95?"storm":(wc>=51&&wc<=67)||(wc>=80&&wc<=82)?"rain":wc===45||wc===48?"fog":wc>=68&&wc<=86?"snow":wc===3?"cloud":wc===1||wc===2?"partly":"clear";
-  const orb=isNight?'<i class="w3-moon"></i>':'<i class="w3-sun"><u></u></i>';
-  const puff='<i class="w3-cloud"><u></u><u></u><u></u></i>';
-  const glyph=kind!=="unknown"&&typeof UI3D!=='undefined'?`<span class="v4-w3d modelled k-${kind}${isNight?' night':''}" aria-hidden="true">${UI3D.icon(UI3D.weather(wc,isNight),124)}</span>`:kind==="unknown"?"":`<span class="v4-w3d k-${kind}${isNight?' night':''}" aria-hidden="true">${kind==='clear'?orb:kind==='partly'?orb+puff:kind==='fog'?puff+'<i class="w3-fog"><u></u><u></u><u></u></i>':puff+'<i class="w3-cloud back"><u></u><u></u><u></u></i>'}${kind==='rain'||kind==='storm'?'<i class="w3-rain">'+'<u></u>'.repeat(7)+'</i>':''}${kind==='snow'?'<i class="w3-snow">'+'<u></u>'.repeat(6)+'</i>':''}${kind==='storm'?'<i class="w3-bolt"></i>':''}</span>`;
   // 儀表：濕度／雲量是環形、風速是指向實際風去向的羅盤、陣風是蒲福風級條
   const beaufort=v=>[1,6,12,20,29,39,50,62,75,89,103,118].findIndex(x=>v<x)<0?12:[1,6,12,20,29,39,50,62,75,89,103,118].findIndex(x=>v<x);
   const ring=(v,kind)=>`<svg class="v4-gauge-ring" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="18" class="trk"/><circle cx="22" cy="22" r="18" class="val ${kind}" style="stroke-dasharray:${(Math.max(0,Math.min(100,v))/100*113.1).toFixed(1)} 113.1"/></svg>`;
@@ -168,15 +105,32 @@ window.wxHtml=function(){
     return `<div class="v4-gauge g-gust"><span class="v4-gustbar" aria-hidden="true">${Array.from({length:8},(_,j)=>`<i class="${j<Math.min(8,Math.ceil(bf*8/12))?'on':''}${j>=5?' hi':''}"></i>`).join('')}</span><span class="v4-gauge-v"><b>${val}<small>${u}</small></b></span><span class="v4-gauge-l">${label} · ${zh?bf+' 級':'Bf '+bf}</span></div>`;
   };
   const todayKey=_nowHourKey().slice(0,10),lows=d.days.map(f=>num(f.lo)).filter(v=>v!==null),highs=d.days.map(f=>num(f.hi)).filter(v=>v!==null),mn=Math.min(...lows),mx=Math.max(...highs),span=Math.max(1,mx-mn);
-  const fc=d.days.map((f,i)=>{const dt=new Date(f.date+'T12:00:00'),dw=dt.getDay(),today=f.date===todayKey,lo=num(f.lo),hi=num(f.hi),ok=lo!==null&&hi!==null;
-    return `<button class="v4-fday${today?' today':''}${dw===0||dw===6?' we':''}" aria-label="${f.date} ${esc(desc[f.code]||'')} ${f.lo}–${f.hi}°C" onclick="wxDetailShow=true;wxDetailDay=${i};render();event.stopPropagation()"><span class="d"><b>${today?(zh?'今天':'Hari ini'):(zh?'週':'')+wk[dw]}</b><small>${dt.getMonth()+1}/${dt.getDate()}</small></span><i>${studioWeatherIcon(f.code,24)}</i><em class="t">${esc(desc[f.code]||'')}</em><small class="lo">${f.lo}°</small><span class="bar"><u style="left:${ok?((lo-mn)/span*100).toFixed(1):0}%;width:${ok?Math.max(6,(hi-lo)/span*100).toFixed(1):0}%"></u></span><strong class="hi">${f.hi}°</strong></button>`}).join('');
+  const wet=key=>{let m=null;(d.hTime||[]).forEach((s,k)=>{if(String(s).slice(0,10)!==key)return;const v=d.hPrec?_normalPop(d.hPrec[k]):null;if(v!==null&&(m===null||v>m))m=v});return m};
+  const fc=d.days.map((f,i)=>{const dt=new Date(f.date+'T12:00:00'),dw=dt.getDay(),today=f.date===todayKey,lo=num(f.lo),hi=num(f.hi),ok=lo!==null&&hi!==null,s=gs(dt.getFullYear(),dt.getMonth()+1,dt.getDate()),pp=wet(f.date),key={'早':'early','中':'mid','晚':'night','休':'off'}[s]||'none';
+    return `<button class="v4-fday x-fday v4-s-${key}${today?' today':''}${dw===0||dw===6?' we':''}" aria-label="${f.date} ${esc(studioShiftLabel(s))} ${esc(desc[f.code]||'')} ${f.lo}–${f.hi}°C${pp!==null?` ${zh?'降雨':'hujan'} ${pp}%`:''}" onclick="wxDetailShow=true;wxDetailDay=${i};render();event.stopPropagation()"><span class="d"><b>${today?(zh?'今天':'Kini'):(zh?'週':'')+wk[dw]}</b><small>${dt.getMonth()+1}/${dt.getDate()}</small></span><i class="ic">${typeof UI3D!=='undefined'?UI3D.icon(UI3D.weather(f.code,false),38):studioWeatherIcon(f.code,24)}</i><span class="t"><b>${esc(desc[f.code]||'')}</b><small><u>${s==='休'?(zh?'休':'Libur'):esc(uiShiftShort(s)||'')}</u>${pp!==null?`${zh?'雨':'hujan'} ${pp}%`:''}</small></span><small class="lo">${ok?Math.round(lo)+'°':'—'}</small><span class="bar"><u style="left:${ok?((lo-mn)/span*100).toFixed(1):0}%;width:${ok?Math.max(8,(hi-lo)/span*100).toFixed(1):0}%"></u></span><strong class="hi">${ok?Math.round(hi)+'°':'—'}</strong></button>`}).join('');
   const sourceLink=d.provider==='met-no'?'https://www.met.no/en':'https://open-meteo.com/';
-  return `<div class="v4-root v4-slab v4-wxnow" aria-busy="${_wxLoading}"><button class="v4-wxnow-main" onclick="showWxDetail()"><span class="v4-wxnow-copy"><small>${_wxStale()?(zh?'上次天氣資料':'Cuaca tersimpan'):(now.statusLabel||(zh?'目前模式預報':'Prakiraan saat ini'))}</small><strong>${now.temp??d.temp}<span>°C</span></strong><em>${esc(desc[now.code]||(zh?'天氣狀態待確認':'Condition unconfirmed'))}</em></span>${glyph}</button>${now.note?`<p class="v4-wxnow-note">${esc(now.note)}</p>`:''}${metrics.length?`<div class="v4-wxmetrics v4-gauges">${[[zh?'濕度':'Lembap',hum,'%'],[zh?'風速':'Angin',wind,'km/h'],[zh?'陣風':'Hembusan',gust,'km/h'],[zh?'雲量':'Awan',cloud,'%']].map((m,k)=>m[1]===null?'':gauge(m,k)).join('')}</div>`:''}<p class="v4-wxsrc"><b>${esc(now.sourceLabel)}</b><span>${zh?'溫度資料時間':'Temperature data'} ${updated}</span></p>${_wxStatusHtml()}</div>`
-   +hourlyStripHtml(d)+uiShiftWeatherHtml()+uiPrecipChartHtml(d)+rainObsHtml()
-   +`<div class="v4-root v4-slab v4-forecast"><div class="v4-sec-head tight"><div><h2>${zh?d.days.length+' 日預報':'Prakiraan '+d.days.length+' hari'}</h2><p>${zh?'點選查看逐時':'Ketuk untuk per jam'}</p></div></div><div class="v4-fdays">${fc}</div>${d.dayRangeEstimated?`<p class="v4-note">${zh?'備援高低溫取自可用預報時段；較遠日期未提供的逐時欄位保持空白。':'Suhu min/maks dari jam prakiraan tersedia; jam tanpa data tetap kosong.'}</p>`:''}<p class="v4-note v4-credit"><a href="${sourceLink}" target="_blank" rel="noopener noreferrer">${esc(d.source||'Open-Meteo')}</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a> · ${zh?'模式預報；降雨機率與實況分開顯示':'Model forecast; rain probability and observations are separate'}</p></div>`
-   +`<a class="v4-root v4-slab v4-radar" href="radar2.html"><span class="v4-radar-scope" aria-hidden="true"><i></i></span><span class="v4-radar-copy"><b>${zh?'即時雷達與降雨':'Radar & hujan langsung'}</b><small>${zh?'回波動畫 · 未來 4 小時雲流':'Animasi radar · arah awan 4 jam'}</small></span>${uiIcon('chevron',18)}</a>`
-   +tideHtml();
+  const popNow=d.hPrec&&idx>=0?_normalPop(d.hPrec[idx]):null,today=d.days.find(f=>f.date===todayKey)||d.days[0]||{},thumb=radarThumb(num(d.lat),num(d.lon));
+  const gauges=[[zh?'濕度':'Lembap',hum,'%'],[zh?'風速':'Angin',wind,'km/h'],[zh?'陣風':'Hembusan',gust,'km/h'],[zh?'雲量':'Awan',cloud,'%']].map((m,k)=>m[1]===null?'':gauge(m,k)).join('');
+  return `<section class="v4-root x-card x-sky" data-sky aria-busy="${_wxLoading}"><button class="x-sky-main" onclick="showWxDetail()"><span class="x-sky-tx"><small data-k="when">${_wxStale()?(zh?'上次天氣資料':'Cuaca tersimpan'):(now.statusLabel||(zh?'目前模式預報':'Prakiraan saat ini'))}</small><strong><span data-k="temp">${now.temp??d.temp}</span><i>°C</i></strong><em data-k="desc">${esc(desc[now.code]||(zh?'天氣狀態待確認':'Condition unconfirmed'))}</em></span><span class="x-sky-ic" data-k="icon">${kind!=='unknown'&&typeof UI3D!=='undefined'?UI3D.icon(UI3D.weather(wc,isNight),124):''}</span></button>
+    <dl class="x-facts"><div><dt>${zh?'今天':'Hari ini'}</dt><dd>${num(today.hi)!==null?Math.round(today.hi)+'°':'—'}<small>${num(today.lo)!==null?Math.round(today.lo)+'°':'—'}</small></dd></div><div><dt>${zh?'降雨':'Hujan'}</dt><dd data-k="pop">${popNow===null?'—':popNow+'%'}</dd></div><div><dt>${zh?'風速':'Angin'}</dt><dd data-k="wind">${wind===null?'—':Math.round(wind)+' km/h'}</dd></div><div><dt>${zh?'濕度':'Lembap'}</dt><dd data-k="hum">${hum===null?'—':Math.round(hum)+'%'}</dd></div></dl>
+    <div class="x-ribbon" data-ribbon role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="24" aria-valuenow="0" aria-valuetext="${zh?'現在':'Sekarang'}" aria-label="${zh?'拖動看接下來 24 小時的天氣':'Geser untuk melihat cuaca 24 jam'}"></div>
+    <p class="x-hint">${zh?'拖動看那一小時的天氣，背景會跟著變':'Geser: angka dan latar ikut berubah'}</p>${now.note?`<p class="v4-wxnow-note">${esc(now.note)}</p>`:''}</section>`
+   +uiShiftWeatherHtml()
+   +`<a class="v4-root x-card x-radar" href="radar2.html"><span class="x-radar-map" aria-hidden="true"><i class="x-radar-tilt"${thumb.pin}><img src="./images/radar3d/relief-mid.webp?v=441" alt="" loading="lazy">${thumb.url?`<img class="echo" src="${esc(thumb.url)}" alt="">`:''}<u></u></i></span><span class="x-radar-tx"><small>${thumb.time?`${zh?'雷達實測':'Radar'} ${thumb.time}`:(zh?'即時雷達':'Radar langsung')}</small><b>${zh?'幾分鐘後會下雨？':'Kapan akan hujan?'}</b><em>${zh?'打開立體雷達':'Buka radar 3D'}${uiIcon('chevron',15)}</em></span></a>`
+   +hourlyStripHtml(d)
+   +`<section class="v4-root x-card x-days"><div class="x-head"><h2>${zh?d.days.length+' 日預報':'Prakiraan '+d.days.length+' hari'}</h2><small>${zh?'點一天看逐時':'Ketuk untuk per jam'}</small></div>${fc}${d.dayRangeEstimated?`<p class="v4-note">${zh?'備援高低溫取自可用預報時段；較遠日期未提供的逐時欄位保持空白。':'Suhu min/maks dari jam prakiraan tersedia; jam tanpa data tetap kosong.'}</p>`:''}</section>`
+   +(gauges?`<section class="v4-root x-card x-dials"><div class="x-head"><h2>${zh?'現在的空氣':'Udara sekarang'}</h2><small>${esc(now.sourceLabel)}</small></div><div class="v4-gauges">${gauges}</div></section>`:'')
+   +rainObsHtml()+tideHtml()
+   +`<section class="v4-root x-card x-source">${_wxStatusHtml()}<p class="v4-credit"><b>${esc(now.sourceLabel)}</b> · ${zh?'溫度資料時間':'Temperature data'} ${updated}<br><a href="${sourceLink}" target="_blank" rel="noopener noreferrer">${esc(d.source||'Open-Meteo')}</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a> · ${zh?'模式預報；降雨機率與實況分開顯示':'Model forecast; rain probability and observations are separate'}</p></section>`;
 };
+/* 雷達縮圖：最新一張 RainViewer 實測疊在立體地形上。只在天氣頁需要時抓，10 分鐘內不重抓；失敗就只顯示地形 */
+const radar={url:'',at:0,time:'',busy:false};
+function radarThumb(lat,lon){
+  const n=64,ok=lat!==null&&lon!==null,x=ok?(lon+180)/360*n-53:-1,y=ok?(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2*n-27.125:-1,inside=x>0&&x<1&&y>0&&y<1;
+  if(inside&&!radar.busy&&Date.now()-radar.at>10*60000&&typeof fetch==='function'&&typeof document!=='undefined'&&!document.hidden&&navigator.onLine!==false&&UI_TAB==='weather'){radar.busy=true;radar.at=Date.now();
+    fetch('https://api.rainviewer.com/public/weather-maps.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{const f=j&&j.radar&&j.radar.past&&j.radar.past[j.radar.past.length-1];if(!f||!String(f.path).startsWith('/v2/radar/'))return;const dt=new Date(f.time*1000);radar.url=j.host+f.path+'/512/6/53/27/2/1_1.png';radar.time=two(dt.getHours())+':'+two(dt.getMinutes());if(UI_TAB==='weather')render()}).catch(()=>{}).finally(()=>{radar.busy=false})}
+  return{url:inside?radar.url:'',time:inside?radar.time:'',pin:inside?` style="--px:${(x*100).toFixed(1)}%;--py:${(y*100).toFixed(1)}%"`:' data-nopin'};
+}
 
 window.tideHtml=function(){
   const zh=lang==='zh';
@@ -302,17 +256,17 @@ window.rCal=function(){
   const zh=lang==='zh',opt=f=>typeof f==='function'?f():'';let content='';
   if(UI_TAB==='calendar')content=uiCalendarPageHtml();
   else if(UI_TAB==='pay'){
-    content=`${uiScreenHeading(zh?'薪資':'Gaji',zh?'工時、加班與每一筆明細':'Jam kerja, lembur dan rincian',`<button class="icon-action" data-a="salOpen" aria-label="${zh?'薪資設定':'Pengaturan gaji'}">${uiIcon('settings',20)}</button>`)}${salaryEstHtml(PAY_VIEW.y,PAY_VIEW.m)}${MyShiftV4.annualBar()}`;
+    content=`${salaryEstHtml(PAY_VIEW.y,PAY_VIEW.m)}${MyShiftV4.annualBar()}`;
   }else if(UI_TAB==='weather'){
-    content=`${uiScreenHeading(zh?'天氣':'Cuaca',zh?'預報、雨量與災防資訊':'Prakiraan, hujan dan peringatan',`<button class="icon-action" data-a="prefs" aria-label="${zh?'天氣與警報設定':'Pengaturan cuaca'}">${uiIcon('settings',20)}</button>`)}${opt(window.wxAlertHtml)}${rainWarnHtml()}${wxHtml()}${uiAtmosphereSceneHtml()}${opt(window.notifyCtaHtml)}`;
+    content=`${opt(window.wxAlertHtml)}${wxHtml()}<button type="button" class="v4-root x-card x-row x-solo" data-a="prefs">${obj('bell',44,uiIcon('bell',22))}<span><strong>${zh?'天氣與警報設定':'Pengaturan cuaca'}</strong><small>${zh?'選擇要提醒的災防與天氣項目':'Pilih peringatan yang ingin diterima'}</small></span>${uiIcon('chevron',16)}</button>${opt(window.notifyCtaHtml)}`;
   }else if(UI_TAB==='more'){
-    content=`${uiScreenHeading(zh?'更多':'Lainnya',zh?'常用工具與個人設定':'Alat dan pengaturan pribadi')}${fbBarHtml()}${uiMoreHtml(S.yr,S.mo)}<p class="app-version">${t('app')} · v441</p>`;
+    content=`${fbBarHtml()}${uiMoreHtml(S.yr,S.mo)}<p class="app-version">${t('app')} · v442</p>`;
   }else{
-    content=`${uiTodayHeroHtml()}${opt(window.wxAlertHtml)}${rainWarnHtml()}${uiQuickToolsHtml()}${uiWeekStripHtml()}${uiDayFocusHtml()}${uiShiftWeatherHtml()}<div class="today-insights">${uiWeatherPreviewHtml()}${uiPayPreviewHtml(TY,TM)}</div>${uiUpcomingEventsHtml(TY,TM)}${uiAtmosphereSceneHtml()}${opt(window.notifyCtaHtml)}`;
+    content=uiTodayPageHtml();
   }
   const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent),showI=(!!DP||isIOS)&&!S.instH;
   const install=showI?`<div class="v4-root v4-slab v4-install"><img src="${IMG.icon}" alt=""><span><b>${t('instT')}</b><small>${DP?t('instS'):t('instSi')}</small></span>${DP?`<button class="v4-btn primary" data-a="inst">${t('instB')}</button>`:''}<button class="v4-notice-x" data-a="hideI" aria-label="${zh?'關閉安裝提示':'Tutup saran instalasi'}">✕</button></div>`:'';
-  return `<div class="app-shell" data-screen="${UI_TAB}">${typeof MyShiftNavigation!=='undefined'?MyShiftNavigation.pageBar():''}<div class="sky-deck">${uiHeaderHtml()}${localSkyHtml()}${UI_TAB==='calendar'?'':opt(window.shiftToolbar)}</div><main class="app-main screen-${UI_TAB}" id="main-content">${content}${install}</main>${uiBottomNavHtml()}</div>`;
+  return `<div class="app-shell" data-screen="${UI_TAB}">${typeof MyShiftNavigation!=='undefined'?MyShiftNavigation.pageBar():''}<div class="sky-deck">${uiHeaderHtml()}${localSkyHtml()}</div><main class="app-main screen-${UI_TAB}" id="main-content">${content}${install}</main>${uiBottomNavHtml()}</div>`;
 };
 if(typeof render==='function')render();
 })();

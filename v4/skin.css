@@ -12,8 +12,8 @@ body.v4{
 body.v4 .v4-s-early{--s:var(--v4-early)}body.v4 .v4-s-mid{--s:var(--v4-mid)}body.v4 .v4-s-night{--s:var(--v4-night)}body.v4 .v4-s-off{--s:var(--v4-off)}body.v4 .v4-s-none{--s:var(--v4-none)}
 
 /* 舊版對 .app-main 直屬子元素的通用卡片樣式不套到新元件（新元件一律帶 v4-root） */
-html body.v4 .app-main>.v4-root{background:none!important;border:0!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;padding:0!important;margin:0 0 16px!important;border-radius:0!important;overflow:visible!important;transform:none!important;animation:none!important}
-html body.v4 .app-main>.v4-root::after,html body.v4 .app-main>.v4-root:not(.v4-hero)::before{display:none!important;content:none!important}
+html body.v4 .app-main>.v4-root:where(:not([class*=" x-"])){background:none!important;border:0!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;padding:0!important;margin:0 0 16px!important;border-radius:0!important;overflow:visible!important;transform:none!important;animation:none!important}
+html body.v4 .app-main>.v4-root:where(:not([class*=" x-"]))::after,html body.v4 .app-main>.v4-root:where(:not([class*=" x-"]))::before{display:none!important;content:none!important}
 html body.v4 .app-main>.v4-slab{background:var(--v4-glass)!important;border:1px solid var(--v4-line)!important;border-radius:var(--v4-r-slab)!important;-webkit-backdrop-filter:var(--v4-blur)!important;backdrop-filter:var(--v4-blur)!important;box-shadow:inset 0 1px 0 rgba(var(--v4-w),.14),0 20px 46px rgba(2,7,16,.32)!important;padding:16px!important;color:var(--v4-ink)}
 html body.v4 .app-main{padding-bottom:calc(128px + env(safe-area-inset-bottom,0px))!important}
 body.v4 [class^="v4-"],body.v4 [class^="v4-"] *{box-sizing:border-box}
