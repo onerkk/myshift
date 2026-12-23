@@ -4,21 +4,26 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="google" content="notranslate">
-<meta name="theme-color" content="#0f0f1a">
+<meta name="theme-color" content="#0a1a2c">
 <link rel="manifest" href="./manifest.json">
 <link rel="apple-touch-icon" href="./icon-192.png">
 <title>班表管理後台</title><script>(function(){var mode='auto';try{mode=localStorage.getItem('_appearance')||'auto'}catch(e){}var hour=new Date().getHours();document.documentElement.dataset.theme=mode==='light'||mode==='auto'&&hour>=5&&hour<19?'light':'dark'})();</script>
-<link rel="stylesheet" href="./admin.css?v=339-station">
+<link rel="preload" as="image" href="../images/ui3d/atlas.webp">
+<link rel="stylesheet" href="./admin.css?v=451">
 <script src="../vendor/firebase/10.12.0/firebase-app-compat.js"></script>
 <script src="../vendor/firebase/10.12.0/firebase-auth-compat.js"></script>
 <script src="../vendor/firebase/10.12.0/firebase-firestore-compat.js"></script>
 </head>
 <body translate="no">
-<nav class="admin-topnav" aria-label="返回班表">
-  <a href="../" style="display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border:1px solid #66806e;border-radius:12px;background:linear-gradient(145deg,#284a3c,#183027);box-shadow:inset 0 1px 0 #ffffff33,0 3px 0 #061c14;color:#e9f6e8;text-decoration:none;font-weight:700" onclick="try{const from=new URL(document.referrer),root=new URL('../',location.href);if(from.origin===root.origin&amp;&amp;(from.pathname===root.pathname||from.pathname===root.pathname+'index.html')&amp;&amp;history.length&gt;1){history.back();return false}}catch(e){}">‹ 返回班表</a>
-</nav>
 <div id="app"></div>
-<div id="toast" class="toast"></div>
-<script src="./admin.js?v=339-station"></script>
+<dialog id="sheet" aria-label="詳細資料"></dialog>
+<dialog id="ask" aria-label="確認"></dialog>
+<div id="toast" class="toast" role="status"></div>
+<script src="../v4/icons3d.js?v=451"></script>
+<script src="./roster.js?v=451"></script>
+<script src="./stage.js?v=451"></script>
+<script src="./scenes.js?v=451"></script>
+<script src="./admin.js?v=451"></script>
+<script src="./views.js?v=451"></script>
 </body>
 </html>
