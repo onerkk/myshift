@@ -10,7 +10,7 @@ const vm=require('node:vm');
 const path=require('node:path');
 const {env,source,fixed}=require('./helpers/ui-env.cjs');
 
-const V4=['view','calendar','sheet','pay','more','setup','dialog','wxsheets','finder','weather']; // orrery.js is WebGL only
+const V4=['icons3d','view','calendar','sheet','pay','more','setup','dialog','wxsheets','finder','weather']; // orrery.js and board.js are WebGL only
 const v4Source=name=>fs.readFileSync(path.join(__dirname,'../v4',name+'.js'),'utf8');
 const dispatcher=source.slice(source.indexOf('function handle('),source.indexOf('let wxData=null',source.indexOf('function handle(')));
 const ACTIONS=new Set([...dispatcher.matchAll(/case\s*["']([A-Za-z]+)["']\s*:/g)].map(m=>m[1]));

@@ -310,3 +310,38 @@ html:lang(id) body.studio .app-shell .shift-next b{font-size:.82rem}
  html body.studio .app-shell :is(button,a,summary):not(:disabled):hover{filter:brightness(1.12);cursor:pointer}
  html:not(.ui-still) body.studio .app-shell .v4-dock [data-depth]:hover{transform:perspective(560px) rotateX(var(--tilt-x,0deg)) rotateY(var(--tilt-y,0deg)) translateY(-2px)}
 }
+
+/* ── 440 · modelled objects in shared places ── */
+html body.studio .app-shell .v4-nav{padding:4px 6px;bottom:calc(7px + env(safe-area-inset-bottom));border-radius:24px}
+html body.studio .app-shell .v4-nav .v4-nav-item{min-height:54px;gap:1px;padding:3px 0 4px}
+html body.studio .v4-nav .v4-nav-item .v4-nav-ic{height:28px;filter:saturate(.7) brightness(.84) drop-shadow(0 2px 2px #040d1f);transition:transform .32s cubic-bezier(.2,1.6,.35,1),filter .2s}
+html body.studio .v4-nav .v4-nav-item.on .v4-nav-ic{filter:drop-shadow(0 4px 3px #0c274b80);transform:translateY(-5px) scale(1.2)}
+html body.studio .v4-nav .v4-nav-item .v4-nav-tx{font-size:.77rem;line-height:1.15}
+html:not(.ui-still) body.studio .v4-nav-item.moved .i3{animation:dock-land .46s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes dock-land{0%{transform:translateY(12px) scale(.6) rotate(-14deg)}60%{transform:translateY(-3px) scale(1.1) rotate(5deg)}}
+/* An object needs no box around it. */
+html body.v4.studio :is(.v4-sec-ic,.v4-insight-ic,.page-instrument,.v4-setrow-ic,.v4-notice-ic,.v4-tile-ic,.v4-alert-ic,.v4-payempty-ic,.v4-wxempty-ic,.ds-net-coin,.v4-feature-grid button>span,.ds-index button>span,.v4-dock button>span):has(>.i3){background:none!important;border:0!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;overflow:visible!important;filter:drop-shadow(0 5px 4px #000a1f8c)}
+html body.v4.studio .v4-sec-ic:has(>.i3){width:44px;height:44px;flex:none}
+html body.v4.studio .page-instrument:has(>.i3){width:54px;height:54px}
+html body.v4.studio .v4-setrow-ic:has(>.i3){width:42px;height:42px}
+html body.v4.studio .v4-insight-ic .i3-stage{display:grid!important;place-items:center;width:58px!important;height:58px!important}
+html body.v4.studio .v4-alert-ic:has(>.i3){width:54px;height:54px;display:grid;place-items:center}
+html body.v4.studio .app-main .v4-dock button{position:relative;display:grid;justify-items:center;align-content:center;gap:2px;min-height:84px;padding:6px 0;border:1px solid #cfe6ff38;border-radius:20px;background:linear-gradient(160deg,#4a6f9b8f,#1a315ac9 55%,#0b1936e6);box-shadow:inset 0 1px #ffffff4d,inset 0 -3px #00091f61,0 8px 14px -5px #000a1fb8}
+html body.v4.studio .app-main .v4-dock button>span{width:46px;height:46px}
+html body.v4.studio .app-main .v4-dock button>span .i3{transition:transform .3s cubic-bezier(.2,1.6,.4,1)}
+html body.v4.studio .app-main .v4-dock button:active .i3{transform:translateY(-5px) scale(1.12) rotate(-6deg)}
+html body.v4.studio .v4-w3d.modelled{display:grid;place-items:center;width:128px;height:128px;margin:-10px -4px -14px 0;animation:none;filter:drop-shadow(0 12px 10px #000a1fa6)}
+html body.v4.studio .v4-ev-emoji:has(.i3){background:none;border:0;box-shadow:none}
+html body.v4.studio .v4-point-top .i3{margin:-4px 2px -4px -4px}
+@media(prefers-reduced-motion:no-preference){
+ @keyframes obj-float{50%{transform:translateY(-5px) rotate(1.6deg)}}
+ html:not(.ui-still) body.v4.studio :is(.v4-w3d.modelled,.page-instrument)>.i3{animation:obj-float 5.4s ease-in-out infinite}
+}
+html body.v4.studio .v4-day-tags .c-ico{display:grid;justify-items:center;gap:3px;filter:drop-shadow(0 3px 2px #0008)}
+html body.v4.studio .v4-day-tags .c-ico .i3{--is:23px!important}
+html body.v4.studio .v4-day-tags .c-ico b{padding:0 5px;border-radius:7px;background:#071329d9;color:#ffe3ad;font:700 .74rem/1.4 var(--v4-num)}
+html body.v4.studio .v4-adj-opts button .i3{width:var(--is)!important;height:var(--is)!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:url(../images/ui3d/atlas.webp) calc(var(--c)*-1*var(--is)) calc(var(--r)*-1*var(--is))/calc(var(--is)*10) auto no-repeat!important}
+html body.v4.studio .v4-adj-opts button .i3::before,html body.v4.studio .v4-adj-opts button .i3::after{content:none!important}
+html body.v4.studio .v4-adj-opts button{gap:3px;padding-block:8px}
+html body.v4.studio .v4-ev{gap:9px}
+html body.v4.studio .v4-fday .t{white-space:normal;overflow:visible;text-overflow:clip;width:2.3em;font-size:.8rem;line-height:1.25}
