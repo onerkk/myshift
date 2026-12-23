@@ -244,8 +244,3 @@ html body.v4 .x-lvrow>div{flex:1;min-width:0}html body.v4 #mr .x-lvrow p{display
 html body.v4 .x-lvbar{position:relative;height:7px;margin:7px 0 2px;border-radius:9px;background:#ffffff24}html body.v4 .x-lvbar u{position:absolute;top:0;bottom:0;border-radius:9px;background:linear-gradient(color-mix(in srgb,var(--c) 60%,#fff),var(--c))}
 html body.v4 .x-lvnone{display:grid;justify-items:center;gap:8px;padding:18px 0 22px;text-align:center}html body.v4 #mr .x-lvnone p,html body.v4 #mr p.x-lvnone{margin:0!important;font-size:.96rem!important;color:#dcebff!important}
 html body.v4 #mr .x-lvnote{margin:12px 3px!important;font-size:.84rem!important;line-height:1.6!important;color:#bcd2ef!important}
-/* ── 效能：底色已經 90% 以上不透明的面，不再做背景模糊（背後的天空一直在動，每一格都要重算，手機最吃力）。
-   仍然透明的小圓鈕保留玻璃效果；面板打開後底下已停畫，外框改用較深的底色。 ── */
-html body.v4.studio .app-shell .app-main>.v4-root,html body.v4.studio .app-shell .app-main>*>.v4-root,html body.v4.studio .app-shell .v4-nav,html body.v4.studio .app-shell .v4-slab,html body.v4.studio .x-week,html body.v4.studio .x-list,html body.v4.studio .x-card,html body.v4.studio .x-duo>button,html body.v4 #mr .modal-bg>.modal-sheet,html body.v4 .wx-detail>.wx-detail-sheet,html body.v4 .sheet-returnbar,html body.v4 .wx-detail{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
-html body.v4 .wx-detail{background:#050f24d1!important}
-html body.v4.studio .app-shell .v4-nav{background:linear-gradient(168deg,#24395a,#0c1a32 48%,#152844)!important}

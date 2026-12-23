@@ -295,3 +295,8 @@ html body.v4.studio .x-span p b,html body.v4.studio .x-span p em{white-space:now
 html body.v4.studio .v4-sheet .v4-leave-form .v4-field-row{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;gap:9px!important}
 html body.v4.studio .v4-dlg-ic{background:none!important;border:0!important;box-shadow:none!important}
 html body.v4.studio .v4-pay>.v4-paydisc{padding:9px 13px!important;border-radius:18px!important;background:#0b1836b8!important}
+/* ── 效能：底色已經 90% 以上不透明的面，不再做背景模糊（背後的天空一直在動，每一格都要重算，手機最吃力）。
+   仍然透明的小圓鈕保留玻璃效果；面板打開後底下已停畫，外框改用較深的底色。 ── */
+html body.v4.studio .app-shell .app-main>.v4-root,html body.v4.studio .app-shell .app-main>*>.v4-root,html body.v4.studio .app-shell .v4-nav,html body.v4.studio .app-shell .v4-slab,html body.v4.studio .x-week,html body.v4.studio .x-list,html body.v4.studio .x-card,html body.v4.studio .x-duo>button,html body.v4 #mr .modal-bg>.modal-sheet,html body.v4 .wx-detail>.wx-detail-sheet,html body.v4 .sheet-returnbar,html body.v4 .wx-detail{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html body.v4 .wx-detail{background:#050f24d1!important}
+html body.v4.studio .app-shell .v4-nav{background:linear-gradient(168deg,#24395a,#0c1a32 48%,#152844)!important}
