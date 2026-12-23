@@ -264,3 +264,16 @@ test('help: every answer opens something that exists, in both languages, and sea
   assert.ok(hit('桌布').length&&hit('夜點').length&&hit('cuti').length>1);assert.equal(hit('沒有這個詞xyz').length,0);
   for(const lang of ['zh','id']){c.lang=lang;const h=c.rHelp();for(const a of actionsIn(h))assert.ok(ACTIONS.has(a),a);assert.ok(h.includes('id="unitHelpChg"')&&h.includes('data-a="reset"')&&!/undefined/.test(h))}
 });
+
+test('leave overview: one person counts once a day, "no overtime" is not leave, and it stays admin only',()=>{
+  const rows=[{uid:'a',date:'2026-09-10',hours:4,leaveType:'sick',name:'甲',unit:'A'},{uid:'a',date:'2026-09-10',hours:4,leaveType:'annual',name:'甲',unit:'A'},{uid:'b',date:'2026-09-10',hours:0,leaveType:'no_overtime',name:'乙',unit:'B'},{uid:'c',date:'2026-09-11',hours:8,leaveType:'sick',name:'丙',unit:'A'}];
+  const c=v4env('zh',c=>{Object.assign(c,{admin:true,LEAVES_OV_DATA:rows,leavesOvYM:'2026-09',leavesOvLoading:false,leavesOvError:false,leavesOvUnitF:'',leavesOvTypeF:'',leavesOvSearch:'',loadLeavesOvData(){},isRegularLeave:l=>l.leaveType!=='no_overtime'})});
+  vm.runInContext(v4Source('leaves'),c,{filename:'v4/leaves.js'});
+  assert.equal(c.MyShiftLeaves.people(rows),2);let h=c.rLeavesOv();
+  for(const text of ['9 月請假','最多人請假','全部假別','id="leavesOvListBody"','id="leavesOvSearch"','data-a="closeLeavesOv"'])assert.ok(h.includes(text),text);
+  assert.equal((h.match(/class="c[ "]/g)||[]).length,30,'one column per day of September');
+  const box={};c._renderLeavesOvList(box);assert.equal((box.innerHTML.match(/class="x-lvrow"/g)||[]).length,4);assert.ok(box.innerHTML.includes('1 人請假'));
+  c.leavesOvUnitF='B';c._renderLeavesOvList(box);assert.equal((box.innerHTML.match(/class="x-lvrow"/g)||[]).length,1);assert.ok(box.innerHTML.includes('1 人不加班'));
+  c.leavesOvLoading=true;h=c.rLeavesOv();assert.ok(h.includes('載入中'));assert.ok(!/>0<s>/.test(h),'no zero is shown before the data arrives');
+  c.admin=false;assert.equal(c.rLeavesOv(),'');
+});
