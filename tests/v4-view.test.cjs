@@ -10,7 +10,7 @@ const vm=require('node:vm');
 const path=require('node:path');
 const {env,source,fixed}=require('./helpers/ui-env.cjs');
 
-const V4=['icons3d','view','today','calendar','sheet','pay','more','setup','dialog','diorama','wxsheets','finder','weather','ribbon','panels']; // orrery.js and board.js are WebGL only
+const V4=['icons3d','view','today','calendar','sheet','pay','more','setup','help','dialog','diorama','wxsheets','finder','salary','weather','ribbon','panels']; // orrery.js and board.js are WebGL only
 const v4Source=name=>fs.readFileSync(path.join(__dirname,'../v4',name+'.js'),'utf8');
 const dispatcher=source.slice(source.indexOf('function handle('),source.indexOf('let wxData=null',source.indexOf('function handle(')));
 const ACTIONS=new Set([...dispatcher.matchAll(/case\s*["']([A-Za-z]+)["']\s*:/g)].map(m=>m[1]));
@@ -244,4 +244,23 @@ test('a geotagged museum outside the bundled cities accepts the Wikimedia thumbn
   const result=await c.wikiSite(25.1,121.84,'zh');
   assert.equal(result.title,'黃金博物館');
   assert.equal(result.distance,1.4);
+});
+
+test('a cycle that repeats the same shift lists every possible position, and the chosen one is what gets saved',()=>{
+  // 早早休 早早休休: "早 day 1" exists twice. Taking the first would shift the whole roster by three days.
+  const cycle=['早','早','休','早','早','休','休'],c=v4env('zh',c=>{c.S.step='wiz';c.R={mix:{c:cycle,h:8}};c.S.rt='mix';c.cyc=()=>cycle;c.rW=(sh,day)=>'first:'+day;c.rO=()=>'first'});
+  Object.assign(c.S,{wT:'w',wS:'早',wN:null,wD:null});const h=c.rWiz(),pos=[...h.matchAll(/data-a="wwd" data-v="(\d)" data-pos="(\d)"/g)].map(m=>m[1]+'@'+m[2]);
+  assert.deepEqual(pos,['1@0','1@3','2@1','2@4']);assert.equal(c.rW('早',1),'first:1','nothing chosen: the original resolver answers');
+  const capture=c.listeners.filter(l=>l.type==='click');const btn={dataset:{pos:'3'}};capture.forEach(l=>{try{l.fn({target:{closest:q=>q==='.x-seq[data-pos]'?btn:null}})}catch(e){}});
+  assert.equal(c.rW('早',1),3,'the dispatcher receives the position that was tapped');
+  Object.assign(c.S,{wT:'o',wS:null,wN:'早',wD:null});assert.deepEqual([...c.rWiz().matchAll(/data-a="wod" data-v="(\d)" data-pos="(\d)"/g)].map(m=>m[1]+'@'+m[2]),['1@2','1@5','2@6']);
+});
+
+test('help: every answer opens something that exists, in both languages, and search covers both',()=>{
+  const c=v4env('zh'),H=c.MyShiftHelp;let n=0;
+  for(const [zh,id,list] of H.items)for(const q of list){n++;assert.ok(zh&&id&&q[1]&&q[2]&&q[3]&&q[4],q[1]);const go=q[5];if(!go)continue;assert.ok(q[6]&&q[7],q[1]+' has button text');
+    const [k,v]=go.split(':');if(k==='a')assert.ok(ACTIONS.has(v),go);else assert.ok(['tab','date','wx','loc','radar','find'].includes(k),go)}
+  assert.ok(n>=20);const hit=w=>H.items.flatMap(g=>g[2]).filter(q=>H.match(q,w)).map(q=>q[1]);
+  assert.ok(hit('桌布').length&&hit('夜點').length&&hit('cuti').length>1);assert.equal(hit('沒有這個詞xyz').length,0);
+  for(const lang of ['zh','id']){c.lang=lang;const h=c.rHelp();for(const a of actionsIn(h))assert.ok(ACTIONS.has(a),a);assert.ok(h.includes('id="unitHelpChg"')&&h.includes('data-a="reset"')&&!/undefined/.test(h))}
 });

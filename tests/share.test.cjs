@@ -45,3 +45,11 @@ test('word wrapping preserves whole words when possible and safely breaks overlo
   const original='這是一段完整的長備註ABCDEFGHIJKLMN';assert.equal(c.share.textLines(context,original,50).join(''),original);
   assert.ok(c.share.textLines(context,original,50).every(s=>context.measureText(s).width<=50));
 });
+test('the lock-screen wallpaper shows shifts and public holidays only, never leave, notes, counts or a fixed "today"',async()=>{
+  const text=[],grad={addColorStop(){}},ctx=new Proxy({},{get:(o,k)=>k in o?o[k]:k==='measureText'?s=>({width:String(s).length*20}):k==='fillText'?s=>text.push(String(s)):/^create/.test(String(k))?()=>grad:()=>{},set:(o,k,v)=>{o[k]=v;return true}});
+  const c=env();c.document={body:{},createElement:()=>({getContext:()=>ctx,setAttribute(){}})};
+  c.calendarDayInfo=(y,m,d)=>({shift:d%2?'晚':'休',today:d===30,leaveCount:7,holiday:d===25?'教師節':'',adjusted:d===6,events:d===6?[{id:'own-sick',own:true,hours:8,label:'本人 病假 8h',short:'病假 8h',tone:'own-leave'},{id:'custom',label:'私人備註',short:'私人備註',tone:'personal'}]:[]});
+  const cv=await c.share.renderWall(c.share.buildModel(2026,9),'orbit');assert.equal(cv.width,1440);assert.equal(cv.height,3120);
+  const all=text.join('|');assert.match(all,/9月/);assert.match(all,/晚班/);assert.match(all,/教師節/);for(let d=1;d<=30;d++)assert.ok(text.includes(String(d)),'day '+d);
+  assert.doesNotMatch(all,/病假|私人備註|調班|請假|今天|\b7\b.*人/);
+});

@@ -20,7 +20,8 @@ const MyShiftShare=(()=>{
   };
   const monthNames={zh:['一月','二月','三月','四月','五月','六月','七月','八月','九月','十月','十一月','十二月'],id:['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember']};
   const englishMonths=['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER'];
-  let active=null,job=0,imageUrl='',readyFile=null,readyKey='',drawingKey='',busy=false;
+  let active=null,job=0,imageUrl='',readyFile=null,readyKey='',drawingKey='',busy=false,readySize=null;
+  const formatOf=()=>S.shareFormat==='wall'?'wall':'poster';
   function shiftLabel(shift,language){return (language==='zh'?{早:'早班',晚:'晚班',中:'中班',休:'輪班休假'}:{早:'Pagi',晚:'Malam',中:'Siang',休:'Libur shift'})[shift]||(language==='zh'?'未排班':'Belum ada')}
   function buildModel(y,m){
     if(!Number.isInteger(y)||!Number.isInteger(m)||m<1||m>12||y<1900||y>9999)throw Error('Invalid calendar month');
@@ -31,7 +32,7 @@ const MyShiftShare=(()=>{
       for(const e of source.events||[])parts.push({label:String(e.label||e.short||''),short:String(e.short||e.label||''),tone:e.tone||'personal',own:!!e.own,hours:Number(e.hours)||0,id:e.id||''});
       if(source.adjusted)parts.push({label:zh?'已調班':'Shift diubah',short:zh?'已調班':'Diubah',tone:'adjusted'});
       // Copy presenters only: never export raw leave records, UIDs, reasons, or colleague names.
-      return{...date,key:source.key,shift:source.shift,today:!!source.today,leaveCount:source.leaveCount===null||source.leaveCount===undefined?null:source.leaveCount,parts};
+      return{...date,key:source.key,shift:source.shift,today:!!source.today,off:typeof isTWOff==='function'&&!!isTWOff(date.y,date.m,date.d),leaveCount:source.leaveCount===null||source.leaveCount===undefined?null:source.leaveCount,parts};
     });
     const days=cells.filter(day=>day.inMonth);
     const counts={早:0,晚:0,中:0,休:0,unknown:0};days.forEach(day=>counts[Object.hasOwn(counts,day.shift)?day.shift:'unknown']++);
@@ -72,6 +73,7 @@ const MyShiftShare=(()=>{
     c.beginPath();
     if(type==='晚'){c.arc(12,12,7.3,.45,5.1);c.bezierCurveTo(7,8,8,16,18.6,15.2)}
     else if(type==='休'){c.moveTo(4,19);c.lineTo(12,5);c.lineTo(20,19);c.closePath();c.moveTo(12,5);c.lineTo(12,19);c.moveTo(3,20);c.lineTo(21,20)}
+    else if(type==='mug'){c.moveTo(5,9);c.lineTo(5,16);c.bezierCurveTo(5,19,7,20,9,20);c.lineTo(12,20);c.bezierCurveTo(14,20,16,19,16,16);c.lineTo(16,9);c.closePath();c.moveTo(16,11);c.bezierCurveTo(20.5,10,20.5,17,16,16);c.moveTo(8.5,3);c.lineTo(8.5,6);c.moveTo(12.5,3);c.lineTo(12.5,6)}
     else if(type==='calendar'){c.roundRect(4,5,16,16,3);c.moveTo(8,3);c.lineTo(8,7);c.moveTo(16,3);c.lineTo(16,7);c.moveTo(4,10);c.lineTo(20,10);c.moveTo(8,15);c.lineTo(11,18);c.lineTo(16,13)}
     else if(type==='person'){c.arc(12,8,3.6,0,Math.PI*2);c.moveTo(5,20);c.bezierCurveTo(5,13,19,13,19,20)}
     else if(type==='clock'){c.arc(12,12,8,0,Math.PI*2);c.moveTo(12,7);c.lineTo(12,12);c.lineTo(15.5,14)}
@@ -232,6 +234,45 @@ const MyShiftShare=(()=>{
     c.textAlign='right';c.fillStyle=p.faint;c.font='500 16px '+font;c.fillText((zh?'匯出 ':'Dibuat ')+model.stamp,W-pad-4,stampY);c.textAlign='left';
     cv.setAttribute('data-share-theme',style);return cv;
   }
+  /* 手機桌布 1440×3120：上方留給鎖定畫面時鐘、下方留給捷徑；只放班別與節日，不放請假、備註與人數（鎖定畫面別人看得到），也不標今天（桌布不會跟著換日） */
+  async function renderWall(model,style='orbit'){
+    if(document.fonts)await Promise.race([document.fonts.ready,new Promise(resolve=>setTimeout(resolve,1800))]);
+    const W=1440,H=3120,p={...(themes[style]||themes.orbit),renderScale:1},orbit=style==='orbit',dark=orbit||style==='night',{zh}=model,cv=document.createElement('canvas'),c=cv.getContext('2d'),font=getComputedStyle(document.body).fontFamily||'system-ui, sans-serif';
+    if(!c)throw Error(zh?'瀏覽器無法繪製圖片':'Browser tidak dapat membuat gambar');cv.width=W;cv.height=H;c.textBaseline='alphabetic';let seed=model.m*977+7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+    const glow=(x,y,r,a,b)=>{const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,a);g.addColorStop(1,b);c.fillStyle=g;c.fillRect(0,0,W,H)};
+    const bg=c.createLinearGradient(0,0,0,H);for(const[t,k]of orbit?[[0,'#050b1f'],[.34,'#0f2450'],[.62,'#0c1c40'],[1,'#050a1c']]:style==='night'?[[0,'#06150f'],[.36,'#14392b'],[.68,'#0e271e'],[1,'#050f0b']]:[[0,'#dfe9dc'],[.34,'#f6f6ea'],[.7,'#e8eee2'],[1,'#cddacb']])bg.addColorStop(t,k);c.fillStyle=bg;c.fillRect(0,0,W,H);
+    if(orbit){
+      for(let i=0;i<420;i++){c.globalAlpha=.18+rnd()*.7;c.fillStyle=['#fff','#cfe3ff','#ffe9c8'][i%3];c.beginPath();c.arc(rnd()*W,rnd()*H*.9,.8+rnd()*rnd()*3.4,0,7);c.fill()}c.globalAlpha=1;
+      // 行星：受光面、大氣與環
+      const X=1130,Y=560,R=330;glow(X-120,Y-110,900,'#5cb7ff3d','#5cb7ff00');for(let i=0;i<4;i++){c.beginPath();c.ellipse(X,Y,R*(1.45+i*.26),R*(.42+i*.09),-.36,0,7);c.strokeStyle=['#8fdcff8c','#b7c8ff5e','#ffd79a4d','#8fdcff33'][i];c.lineWidth=[4,3,3,2][i];c.stroke()}
+      const g=c.createRadialGradient(X-140,Y-150,30,X,Y,R);g.addColorStop(0,'#d6f3ff');g.addColorStop(.28,'#5fb3ee');g.addColorStop(.62,'#1f4d9b');g.addColorStop(1,'#050d28');c.shadowColor='#6cc3ff99';c.shadowBlur=90;c.fillStyle=g;c.beginPath();c.arc(X,Y,R,0,7);c.fill();c.shadowBlur=0;
+      c.save();c.beginPath();c.arc(X,Y,R,0,7);c.clip();for(let i=0;i<26;i++){c.globalAlpha=.05+rnd()*.10;c.fillStyle=i%2?'#ffffff':'#0a2a66';c.beginPath();c.ellipse(X+(rnd()-.5)*R*1.3,Y+(rnd()-.5)*R*1.9,R*(.3+rnd()*.7),8+rnd()*26,-.36,0,7);c.fill()}c.globalAlpha=1;const sh=c.createLinearGradient(X-R*.5,Y-R*.6,X+R*.9,Y+R*.8);sh.addColorStop(.35,'#02081c00');sh.addColorStop(1,'#02081cee');c.fillStyle=sh;c.fillRect(X-R,Y-R,R*2,R*2);c.restore();
+      c.beginPath();c.ellipse(X,Y,R*1.45,R*.42,-.36,.12,2.72);c.strokeStyle='#d4f3ffd9';c.lineWidth=5;c.stroke();const sat=c.createRadialGradient(560,300,4,560,300,60);sat.addColorStop(0,'#fff4d6');sat.addColorStop(.3,'#ffcf80');sat.addColorStop(1,'#ffb84d00');c.fillStyle=sat;c.fillRect(480,220,160,160);
+    }else{
+      glow(1060,420,820,dark?'#e7d28a30':'#fff3bfcc',dark?'#e7d28a00':'#fff3bf00');const sun=c.createRadialGradient(1010,410,10,1060,460,230);sun.addColorStop(0,dark?'#f7edc4':'#fffdf0');sun.addColorStop(1,dark?'#c6ab64':'#f2cf83');c.fillStyle=sun;c.shadowColor=dark?'#ecd99680':'#f1c97399';c.shadowBlur=110;c.beginPath();c.arc(1060,460,210,0,7);c.fill();c.shadowBlur=0;
+      for(let k=0;k<3;k++){c.beginPath();c.moveTo(0,980);for(let x=0;x<=W;x+=24)c.lineTo(x,(690+k*88)-Math.sin(x*.0031+k*2.1+model.m)*78-Math.sin(x*.0093+k*4)*26);c.lineTo(W,1100);c.lineTo(0,1100);c.closePath();const hill=c.createLinearGradient(0,620+k*88,0,1080);hill.addColorStop(0,dark?['#2a5b46','#1d4736','#123527'][k]:['#bcd3bf','#9dbfa6','#7ba78b'][k]);hill.addColorStop(1,dark?'#12302400':'#eef2e300');c.fillStyle=hill;c.fill()}
+      for(let i=0;i<4;i++)seasonArt(c,model.m,-40+i*380,560,420,460,dark?'#e6d49c':'#2f6b50');
+    }
+    // 月份標題
+    const pad=64,six=model.rows===6,gap=13,cellW=(W-pad*2-gap*6)/7,cellH=six?212:244,titleY=1096;
+    c.fillStyle=p.ink;c.font=(zh?'800 150px ':'750 104px ')+font;const title=zh?model.m+'月':monthNames.id[model.m-1];c.fillText(title,pad+4,titleY);const tw=c.measureText(title).width;c.fillStyle=dark?p.heroGold:p.gold;c.font='600 60px '+font;spaced(c,4);c.fillText(String(model.y),pad+tw+34,titleY-6);spaced(c,0);
+    const ctx=[model.rotation,model.unit].filter(Boolean).join(' · ');if(ctx){c.font='600 34px '+font;c.textAlign='right';c.fillStyle=p.muted;c.fillText(clippedLines(c,ctx,W-pad*2-tw-260,1)[0],W-pad-4,titleY-8);c.textAlign='left'}
+    c.textAlign='center';c.font='700 34px '+font;model.weekdays.forEach((q,i)=>{c.fillStyle=i===0||i===6?p.weekend:p.muted;c.fillText(q,pad+i*(cellW+gap)+cellW/2,titleY+74)});c.textAlign='left';
+    const top=titleY+104;
+    for(let i=0;i<model.rows*7;i++){
+      const d=model.cells[i];if(!d.inMonth)continue;const x=pad+(i%7)*(cellW+gap),y=top+Math.floor(i/7)*(cellH+gap),k=p.shifts[d.shift]||p.shifts.unknown,rest=d.shift==='休',hol=d.parts.find(q=>q.tone==='holiday'),red=i%7===0||i%7===6||d.off;
+      c.save();c.shadowColor=dark?'#00000090':'#1a3f3140';c.shadowBlur=22;c.shadowOffsetY=10;c.fillStyle=k[0];round(c,x,y,cellW,cellH,34);c.fill();c.restore();
+      const g=c.createLinearGradient(x,y,x,y+cellH);if(rest){g.addColorStop(0,dark?'#ffffff1f':'#ffffffb0');g.addColorStop(1,dark?'#ffffff05':'#ffffff30')}else{g.addColorStop(0,k[1]+(dark?'8c':'73'));g.addColorStop(1,k[1]+(dark?'2e':'24'))}c.fillStyle=g;round(c,x,y,cellW,cellH,34);c.fill();
+      c.strokeStyle=rest?(dark?'#ffffff2e':'#ffffffd0'):k[1]+'b0';c.lineWidth=2.5;round(c,x+1.2,y+1.2,cellW-2.4,cellH-2.4,33);c.stroke();c.strokeStyle='#ffffff59';c.lineWidth=2;c.beginPath();c.moveTo(x+36,y+3);c.lineTo(x+cellW-36,y+3);c.stroke();
+      c.fillStyle=red?p.weekend:p.ink;c.font='700 74px '+font;c.fillText(String(d.d),x+20,y+82);glyph(c,rest?'mug':d.shift,x+cellW-60,y+22,42,k[1]);
+      const tag=zh?({早:'早班',晚:'晚班',中:'中班',休:'休'}[d.shift]||'—'):shiftLabel(d.shift,'id').split(' ')[0];c.fillStyle=k[2];c.font=`800 ${rest?38:46}px `+font;c.fillText(clippedLines(c,tag,cellW-32,1)[0],x+20,y+(six?146:154));
+      if(hol){c.font='650 27px '+font;c.fillStyle=p.cat.holiday[1];c.fillText(clippedLines(c,String(hol.short).replace(/\p{Extended_Pictographic}|\uFE0F/gu,'').trim().split('／')[0],cellW-30,1)[0],x+20,y+cellH-26)}
+    }
+    // 圖例與天數
+    const keys=['早','中','晚','休'].filter(k=>model.counts[k]),ly=top+model.rows*(cellH+gap)+62;c.font='700 40px '+font;const parts=keys.map(k=>[k,shiftLabel(k,model.language).replace('輪班休假','休假').replace('Libur shift','Libur'),model.counts[k]+(zh?' 天':' hari')]),ws=parts.map(q=>c.measureText(q[1]+'  '+q[2]).width+62),gapX=Math.min(70,(W-pad*2-ws.reduce((a,b)=>a+b,0))/Math.max(1,parts.length-1));let lx=(W-ws.reduce((a,b)=>a+b,0)-gapX*(parts.length-1))/2;
+    parts.forEach((q,i)=>{glyph(c,q[0]==='休'?'mug':q[0],lx,ly-36,42,p.shifts[q[0]][1]);c.fillStyle=p.muted;c.fillText(q[1],lx+54,ly);const w=c.measureText(q[1]+'  ').width;c.fillStyle=p.ink;c.fillText(q[2],lx+54+w,ly);lx+=ws[i]+gapX});
+    cv.setAttribute('data-share-theme',style);return cv;
+  }
   async function canvas(y,m,options={}){return renderCanvas(options.model||buildModel(y,m),options.theme||'jade')}
   function owner(){return typeof fbUser!=='undefined'&&fbUser?fbUser.uid:''}
   function revoke(){if(imageUrl)URL.revokeObjectURL(imageUrl);imageUrl='';readyFile=null;readyKey='';drawingKey='';busy=false;job++}
@@ -251,21 +292,23 @@ const MyShiftShare=(()=>{
     return `<div class="modal-bg" data-a="closeShare"><section class="modal-sheet share-sheet" onclick="event.stopPropagation()" aria-labelledby="share-title">
       <header class="share-title-row">
         <span class="share-emblem">${studioIcon('calendar',24)}</span>
-        <div><h2 id="share-title">${zh?'分享班表':'Bagikan jadwal'}</h2><p>${model?`${model.y} / ${String(model.m).padStart(2,'0')}`:''} · ${zh?'個人月份海報':'Poster bulanan'}</p></div>
+        <div><h2 id="share-title">${zh?'分享班表':'Bagikan jadwal'}</h2><p>${model?`${model.y} / ${String(model.m).padStart(2,'0')}`:''} · ${formatOf()==='wall'?(zh?'桌布 1440 × 3120':'Wallpaper 1440 × 3120'):(zh?'4K 月份海報':'Poster 4K')}</p></div>
         <button class="share-close" data-a="closeShare" aria-label="${zh?'關閉分享預覽':'Tutup pratinjau'}">×</button>
       </header>
       <div class="share-style-picker" role="group" aria-label="${zh?'圖片風格':'Gaya gambar'}">
         ${choices.filter(([key])=>key!=='orbit'||document.body.classList.contains('v4')).map(([key,label,note])=>`<button data-a="shareStyle" data-style="${key}" aria-pressed="${style===key}"><i class="share-style-swatch ${key}" aria-hidden="true"></i><span><b>${label}</b><small>${note}</small></span></button>`).join('')}
       </div>
-      <div class="share-preview-head"><span><b>4K</b> PNG · 3840 px</span><div class="share-preview-tools">
+      <div class="share-preview-head"><div class="x-fmt" role="group" aria-label="${zh?'圖片用途':'Jenis gambar'}">
+        ${[['poster',zh?'月曆海報':'Poster'],['wall',zh?'手機桌布':'Wallpaper']].map(([k,l])=>`<button type="button" onclick="MyShiftShare.changeFormat('${k}')" aria-pressed="${formatOf()===k}">${l}</button>`).join('')}
+      </div><div class="share-preview-tools">
         <button data-a="shareRefresh" aria-label="${zh?'使用最新資料更新預覽':'Perbarui pratinjau'}">${uiIcon('refresh',17)}</button>
         <button id="share-zoom" data-a="shareZoom" aria-controls="share-preview-frame" aria-expanded="false">${uiIcon('search',16)}<span>${zh?'放大檢視':'Perbesar'}</span></button>
       </div></div>
-      <div class="share-preview-frame" id="share-preview-frame" aria-busy="true" tabindex="0" role="region" aria-label="${zh?'海報預覽，放大後可滑動':'Pratinjau poster. Geser setelah memperbesar.'}">
+      <div class="share-preview-frame is-${formatOf()}" id="share-preview-frame" aria-busy="true" tabindex="0" role="region" aria-label="${zh?'海報預覽，放大後可滑動':'Pratinjau poster. Geser setelah memperbesar.'}">
         <div class="share-placeholder">${studioIcon('calendar',34)}<span>${zh?'正在製作班表…':'Menyiapkan jadwal…'}</span></div>
       </div>
       <div class="poster-note">
-        <p class="share-content-note">${studioIcon('shield',16)}<span>${zh?'含個人假別與事項，同事只顯示匿名請假人數。':'Cuti dan agenda Anda terlihat. Rekan hanya dihitung tanpa nama.'}</span></p>
+        <p class="share-content-note">${studioIcon('shield',16)}<span>${formatOf()==='wall'?(zh?'桌布只放班別與節日，不放請假、備註和人數；上方留給時鐘。':'Hanya shift dan hari libur; tanpa cuti, memo, atau jumlah rekan.'):(zh?'含個人假別與事項，同事只顯示匿名請假人數。':'Cuti dan agenda Anda terlihat. Rekan hanya dihitung tanpa nama.')}</span></p>
         <p id="share-status" class="share-status" role="status" aria-live="polite"></p>
       </div>
       <div class="share-actions"><button data-a="shareSave" disabled>${uiIcon('download',19)}${zh?'儲存圖片':'Simpan gambar'}</button><button class="share-primary" data-a="shareSend" disabled>${uiIcon('share',19)}${zh?'分享圖片':'Bagikan gambar'}</button></div>
@@ -278,27 +321,33 @@ const MyShiftShare=(()=>{
     if(!S.showShare||!frame){if(active){revoke();active=null}return}
     if(!active||active.owner!==owner()){revoke();active=null;S.showShare=false;render();return}
     const language=lang==='zh'?'zh':'id';if(active.model.language!==language)active.model=buildModel(active.y,active.m);
-    const style=Object.hasOwn(themes,S.shareStyle)?S.shareStyle:'jade',key=`${active.y}-${active.m}|${style}|${language}|${active.owner}`;
+    const style=Object.hasOwn(themes,S.shareStyle)?S.shareStyle:'jade',fmt=formatOf(),key=`${active.y}-${active.m}|${fmt}|${style}|${language}|${active.owner}`;
     if(readyKey===key&&readyFile&&imageUrl){mount(frame);controls(true);return}
     if(drawingKey===key)return;
     const token=++job;drawingKey=key;readyFile=null;readyKey='';controls(false);frame.setAttribute('aria-busy','true');
     setStatus(lang==='zh'?'正在製作班表…':'Menyiapkan jadwal…');
     try{
-      const cv=await renderCanvas(active.model,style),blob=await new Promise(resolve=>cv.toBlob(resolve,'image/png'));
+      const cv=await(fmt==='wall'?renderWall:renderCanvas)(active.model,style),blob=await new Promise(resolve=>cv.toBlob(resolve,'image/png'));
       if(token!==job||!S.showShare||active?.owner!==owner())return;
-      if(!blob)throw Error(lang==='zh'?'無法產生班表圖片':'Gagal membuat gambar');
+      if(!blob)throw Error(lang==='zh'?'無法產生班表圖片':'Gagal membuat gambar');readySize=[cv.width,cv.height];
       if(imageUrl)URL.revokeObjectURL(imageUrl);imageUrl=URL.createObjectURL(blob);
-      readyFile=new File([blob],`shift-${active.y}-${String(active.m).padStart(2,'0')}-${style}.png`,{type:'image/png'});readyKey=key;drawingKey='';
+      readyFile=new File([blob],`shift-${active.y}-${String(active.m).padStart(2,'0')}-${fmt==='wall'?'wallpaper-':''}${style}.png`,{type:'image/png'});readyKey=key;drawingKey='';
       const current=document.getElementById('share-preview-frame');if(current)mount(current);controls(true);setStatus('');
     }catch(error){if(token!==job)return;drawingKey='';const current=document.getElementById('share-preview-frame');if(current){current.setAttribute('aria-busy','false');current.querySelector('.share-placeholder span')?.replaceChildren(document.createTextNode(lang==='zh'?'圖片製作失敗，可重試':'Gambar gagal dibuat. Coba lagi.'))}setStatus((lang==='zh'?'製作失敗：':'Gagal: ')+(error.message||''),true);controls(false)}
   }
   function mount(frame){
-    frame.setAttribute('aria-busy','false');frame.dataset.shareStyle=S.shareStyle;let img=frame.querySelector('img');
-    if(!img){img=document.createElement('img');img.alt=lang==='zh'?'4K 月份班表，包含班別、請假人數及月曆標示':'Kalender 4K, shift, jumlah cuti dan tanda agenda';img.draggable=false;frame.replaceChildren(img)}
+    frame.setAttribute('aria-busy','false');frame.dataset.shareStyle=S.shareStyle;frame.dataset.format=formatOf();let img=frame.querySelector('img');
+    if(!img){img=document.createElement('img');img.alt=lang==='zh'?'4K 月份班表，包含班別、請假人數及月曆標示':'Kalender 4K, shift, jumlah cuti dan tanda agenda';img.draggable=false;const stand=document.createElement('figure');stand.className='x-print';stand.append(img);frame.replaceChildren(stand)}
+    const stand=img.closest('.x-print');if(stand){const wall=formatOf()==='wall';stand.classList.toggle('phone',wall);if(readySize)stand.style.setProperty('--ar',(readySize[0]/readySize[1]).toFixed(5));let clock=stand.querySelector('.x-lock');
+      if(wall&&!clock){const n=new Date();clock=document.createElement('div');clock.className='x-lock';clock.setAttribute('aria-hidden','true');clock.innerHTML=`<b>${String(n.getHours()).padStart(2,'0')}:${String(n.getMinutes()).padStart(2,'0')}</b><small>${lang==='zh'?`${n.getMonth()+1}月${n.getDate()}日`:`${n.getDate()}/${n.getMonth()+1}`}</small>`;stand.append(clock)}else if(!wall&&clock)clock.remove();
+      if(!frame.dataset.tilt){frame.dataset.tilt='1';let from=null;const rest=()=>{if(from){from=null;frame.classList.remove('is-held');for(const k of['--rx','--ry','--mx'])frame.style.removeProperty(k)}};
+        frame.addEventListener('pointerdown',e=>{if(!frame.classList.contains('is-zoomed'))from=[e.clientX,e.clientY]});frame.addEventListener('pointermove',e=>{if(!from||!frame.style)return;const dx=e.clientX-from[0],dy=e.clientY-from[1];if(Math.hypot(dx,dy)<6&&!frame.classList.contains('is-held'))return;frame.classList.add('is-held');frame.style.setProperty('--ry',Math.max(-32,Math.min(32,dx*.22))+'deg');frame.style.setProperty('--rx',Math.max(-20,Math.min(20,-dy*.16))+'deg');frame.style.setProperty('--mx',Math.max(0,Math.min(100,50+dx*.4))+'%')});
+        for(const k of['pointerup','pointercancel','pointerleave'])frame.addEventListener(k,rest)}}
     if(img.src!==imageUrl)img.src=imageUrl;
-    img.onclick=e=>{if(!frame.classList.contains('is-zoomed'))zoom(e)};
+    img.onclick=e=>{if(!frame.classList.contains('is-zoomed')&&!frame.classList.contains('is-held'))zoom(e)};
 
   }
+  function changeFormat(fmt){S.shareFormat=fmt==='wall'?'wall':'poster';busy=false;render()}
   function changeStyle(style){if(!Object.hasOwn(themes,style))return;S.shareStyle=style;busy=false;render()}
   function zoom(pointer){
     const frame=document.getElementById('share-preview-frame'),button=document.getElementById('share-zoom');
@@ -333,5 +382,5 @@ const MyShiftShare=(()=>{
     catch(error){if(token===job&&error.name!=='AbortError')setStatus(lang==='zh'?'系統分享未開啟，請改用「儲存圖片」或再次嘗試。':'Berbagi tidak terbuka. Simpan gambar atau coba lagi.',true)}
     finally{if(token===job){busy=false;controls(!!readyFile)}}
   }
-  return{buildModel,canvas,renderCanvas,textLines,open,restore,refresh,html,afterRender,changeStyle,zoom,save,send};
+  return{buildModel,canvas,renderCanvas,renderWall,changeFormat,textLines,open,restore,refresh,html,afterRender,changeStyle,zoom,save,send};
 })();
