@@ -1,2 +1,12 @@
 scripts/ui3d/work/
 __pycache__/
+scripts/radar3d/src/
+scripts/radar3d/net/
+scripts/radar3d/raw/
+scripts/radar3d/ta/
+scripts/radar3d/shade
+scripts/radar3d/*.npy
+scripts/radar3d/*.png
+scripts/radar3d/*.jpg
+scripts/radar3d/*.f32
+scripts/radar3d/*.out

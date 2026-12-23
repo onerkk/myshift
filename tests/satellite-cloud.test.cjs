@@ -40,12 +40,11 @@ test('HTTP-success transparent and no-data white tiles cannot become loaded clou
   assert.equal(S.hasImageData(dark),true,'uniform clouds are valid observations');
 });
 
-test('satellite page preserves radar controls and uses truthful source labels without washing out the imagery',()=>{
-  const html=fs.readFileSync(path.join(__dirname,'../radar2.html'),'utf8');
-  const css=fs.readFileSync(path.join(__dirname,'../radar-ui.css'),'utf8');
-  for(const id of ['slider','play','prev','next','cloudToggle','radarToggle','cloudReload','taiwanView'])assert.match(html,new RegExp('id="'+id+'"'));
-  assert.match(html,/衛星未取得・目前為模式雲量/);
-  assert.doesNotMatch(html,/模式雲量圖已載入|himawariFrameTimes\(/);
-  assert.match(css,/\.leaflet-cloudsat-pane\{[^}]*mix-blend-mode:normal/);
-  assert.doesNotMatch(css,/mix-blend-mode:screen/);
+test('radar page keeps its controls, prefers observed clouds and labels the model fallback truthfully',()=>{
+  const html=fs.readFileSync(path.join(__dirname,'../radar2.html'),'utf8'),page=fs.readFileSync(path.join(__dirname,'../radar/page.js'),'utf8');
+  for(const id of ['slider','play','prev','next','cloudToggle','radarToggle','cloudReload','taiwanView','tiltToggle','mapMax','answer'])assert.match(html,new RegExp('id="'+id+'"'));
+  assert.match(page,/衛星未取得・目前為模式雲量/);
+  assert.doesNotMatch(page+html,/模式雲量圖已載入|himawariFrameTimes\(/);
+  assert.ok(page.indexOf("for(const src of['jma','gibs'])")<page.indexOf('await modelCloud(my)'),'observations are tried before the model');
+  assert.doesNotMatch(html,/https:\/\/unpkg\.com|<script[^>]+src="https?:/,'the page must not depend on a third-party script host');
 });

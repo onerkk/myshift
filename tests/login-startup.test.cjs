@@ -332,7 +332,7 @@ test('upgrade reuses exact cached effect images and recordings from the previous
 const shellEntries=()=>JSON.parse(swSource.match(/const CORE_SHELL = (\[[\s\S]*?\]);/)[1]);
 test('release integrity includes every stylesheet, effect module and local official login SDK',()=>{
   const assets=shellEntries();assert.ok(assets.length>=24);
-  for(const f of fs.readdirSync(path.join(__dirname,'../v4')).filter(f=>/\.(?:js|css)$/.test(f)&&f!=='radar.css'))assert.ok(assets.some(x=>x.path.split('?')[0]==='v4/'+f),'v4/'+f+' missing from release');
+  for(const f of fs.readdirSync(path.join(__dirname,'../v4')).filter(f=>/\.(?:js|css)$/.test(f)))assert.ok(assets.some(x=>x.path.split('?')[0]==='v4/'+f),'v4/'+f+' missing from release');
   for(const asset of assets){
     const bytes=fs.readFileSync(path.join(__dirname,'..',asset.path.split('?')[0]));
     assert.equal(require('node:crypto').createHash('sha256').update(bytes).digest('hex'),asset.sha256,asset.path);
