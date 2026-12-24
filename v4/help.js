@@ -18,7 +18,7 @@ const HELP=[
  ['leave','請錯了，想取消','點那一天，在你的請假紀錄那一列按「取消」。工時、加班和薪資會自動恢復；要改時間就取消後重新請。','Membatalkan cuti yang salah','Ketuk tanggalnya lalu tekan Batal pada catatan cuti Anda. Jam kerja dan gaji kembali otomatis.','date','打開今天的明細','Buka hari ini','刪除 修改 撤銷'],
  ['noot','整班沒來，會扣幾小時假','12 小時的班＝前 8 小時正常、後 4 小時加班。整班沒來扣 8 小時假，後 4 小時是少掉的加班；如果只是不加班，不扣假也不扣本薪。','Berapa jam cuti untuk satu shift penuh','Shift 12 jam = 8 jam normal + 4 jam lembur. Tidak masuk penuh memotong 8 jam cuti; hanya tidak lembur tidak memotong cuti.','','','','加班 8小時 扣假'],
  ['people','同事看得到我請什麼假嗎','同事只看得到那天有幾個人請假，看不到是誰、什麼原因。管理員看得到明細和原因。','Apakah rekan melihat cuti saya','Rekan hanya melihat jumlah orang. Nama dan alasan hanya terlihat oleh admin.','','','','隱私 原因'],
- ['annual','特休還剩多少','先填今年的特休總時數，之後請特休會自動扣。特休年度是每年 12/26 到隔年 12/25。','Sisa cuti tahunan','Isi total jam tahun ini; pemakaian dikurangi otomatis. Periode 26 Des – 25 Des.','a:alEdit','設定特休','Atur cuti','額度 年度'],
+ ['annual','特休還剩多少，明年度的怎麼先設定',['打開「設定特休」，上方選今年度或明年度','填那個年度的總時數，一天算 8 小時','儲存後，請特休會自動從那一天所屬的年度扣'],'Sisa cuti tahunan dan kuota tahun depan',['Buka "Atur cuti", pilih tahun ini atau tahun depan','Isi total jam (1 hari = 8 jam)','Simpan; cuti dipotong dari tahun tanggal tersebut'],'a:alEdit','設定特休','Atur cuti','額度 年度 明年 隔年 總時數 餘額','特休年度是 12/26 到隔年 12/25，兩個年度分開算。改總時數不會清掉已經請的時數；要從零起算，打開「重新起算」。','Periode 26 Des – 25 Des dan dihitung terpisah. Mengubah total tidak menghapus jam yang sudah dipakai.'],
 ]],
 ['薪資','Gaji',[
  ['wallet','實領金額怎麼算出來的','用你的固定薪資、班表、請假和加班逐日計算，扣掉勞健保、工會和福利金。薪資頁往下可以展開每一項的明細。金額是預估，實際以公司薪資單為準。','Cara menghitung gaji','Dihitung per hari dari gaji tetap, jadwal, cuti dan lembur, dikurangi potongan. Ini perkiraan; ikuti slip resmi.','tab:pay','打開薪資','Buka gaji','實領 加班費 扣款'],

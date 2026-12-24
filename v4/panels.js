@@ -24,7 +24,16 @@ function span(){
   t('from').textContent=clock(start,s,zh);t('to').textContent=clock(start,e,zh);t('len').textContent=bad?(zh?'時間不對':'Waktu salah'):`${(e-s)/60} ${zh?'小時':'jam'}`;
   const h=bar.querySelectorAll('button');h[0].setAttribute('aria-valuenow',s);h[0].setAttribute('aria-valuetext',clock(start,s,zh));h[1].setAttribute('aria-valuenow',e);h[1].setAttribute('aria-valuetext',clock(start,e,zh));
 }
-if(typeof window.updateLeaveTimePreview==='function'){const orig=window.updateLeaveTimePreview;window.updateLeaveTimePreview=function(date){const r=orig.apply(this,arguments);try{span()}catch(e){}return r}}
+/* 選特休時，直接寫出「那一天所屬年度」還剩幾小時、請完剩幾小時；那個年度還沒設定就給按鈕 */
+function quota(date){
+  const el=document.querySelector('.x-alq[data-alq]'),sel=document.getElementById('leaveTypeSel');if(!el||!sel)return;
+  if(!_isAnnualLT(sel.value)){el.hidden=true;return}
+  const zh=lang==='zh',ay=+el.dataset.alq,total=getAL(ay).total||0,left=alRem(ay),pick=leaveSelection(date),h=pick&&pick.h?pick.h.regularHours||0:0,n=v=>Math.round(v*100)/100,who=ay===curALY()?'':window.MyShiftV4Dialog.annual.name(ay,zh);
+  el.hidden=false;el.classList.toggle('need',!(total>0)||h>left);
+  el.innerHTML=total>0?`<span><b>${zh?`${who}特休剩 ${n(left)} h`:`${who?who+': sisa':'Sisa'} cuti ${n(left)} jam`}</b><small>${h>left?(zh?`這次要 ${n(h)} h，還差 ${n(h-left)} h`:`Perlu ${n(h)} jam, kurang ${n(h-left)} jam`):(zh?`這次用 ${n(h)} h，請完剩 ${n(left-h)} h`:`Pakai ${n(h)} jam, tersisa ${n(left-h)} jam`)}</small></span><button type="button" data-a="alEdit" data-ay="${ay}">${zh?'改額度':'Ubah'}</button>`
+    :`<span><b>${zh?`${who}特休還沒設定`:`${who?who+': k':'K'}uota cuti belum diatur`}</b><small>${zh?'填好總時數就能請，剛才選的時段會留著':'Isi total jam dulu; pilihan waktu tetap tersimpan'}</small></span><button type="button" data-a="alEdit" data-ay="${ay}">${zh?'現在設定':'Atur'}</button>`;
+}
+if(typeof window.updateLeaveTimePreview==='function'){const orig=window.updateLeaveTimePreview;window.updateLeaveTimePreview=function(date){const r=orig.apply(this,arguments);try{span()}catch(e){}try{quota(date)}catch(e){}return r}}
 
 /* ── 年度統計：十二座輪班塔 ── */
 window.rStats=function(){

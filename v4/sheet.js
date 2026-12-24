@@ -89,6 +89,7 @@ window.modalLeaveHtml=function(y,m,d){
     html+=`<section class="leave-entry v4-card v4-leave-form">
       <h3 class="leave-entry-title">${obj('leave',30,studioIcon('leave',17))}${zh?'新增請假':'Tambah cuti'}<small>${date}</small></h3>
       <label class="v4-field"><span>${zh?'假別':'Jenis cuti'}</span><select id="leaveTypeSel" aria-label="${zh?'假別':'Jenis cuti'}" onchange="updateLeaveTimeOptions('${date}')">${getLeaveTypes().map(lt=>`<option value="${esc(lt.id)}">${esc(zh?lt.name:(lt.nameId||lt.name))}</option>`).join('')}</select></label>
+      <div class="x-alq" data-alq="${alYear(y,m,d)}" aria-live="polite" hidden></div>
       <p class="leave-shift-hint v4-hint">${zh?`班別 ${formatShiftOffset(rule,0)}–${formatShiftOffset(rule,full)} · 正常 ${rule.regularMinutes/60}h${rule.overtimeMinutes?`＋加班 ${rule.overtimeMinutes/60}h`:''}`:`Shift ${formatShiftOffset(rule,0)}–${formatShiftOffset(rule,full)} · Normal ${rule.regularMinutes/60}h${rule.overtimeMinutes?` + lembur ${rule.overtimeMinutes/60}h`:''}`}</p>
       <div class="x-span" data-span="${rule.regularMinutes},${full},${rule.startMinute}"></div>
       <div class="v4-field-row"><label class="v4-field" for="leaveStartSel"><span>${zh?'開始':'Mulai'}</span><select id="leaveStartSel" onchange="updateLeaveTimePreview('${date}')"></select></label><label class="v4-field" for="leaveEndSel"><span>${zh?'結束':'Selesai'}</span><select id="leaveEndSel" onchange="updateLeaveTimePreview('${date}')"></select></label></div>
@@ -117,7 +118,7 @@ window.rMod=function(){
   const rule=getShiftWorkRule(y,m,d),time=studioShiftTime(rule);
   const evR=EI.filter(id=>!ADMIN_EV.includes(id)).map(id=>{const a=ev.includes(id);return `<button class="ev-item v4-ev${a?' on':''}" data-a="tev" data-eid="${id}" aria-pressed="${a}"><span class="v4-ev-emoji">${typeof UI3D!=='undefined'?UI3D.icon(UI3D.event({id}),34):EE[id]}</span><span class="v4-ev-name">${en(id)}</span><i class="v4-ev-check">${a?'✓':''}</i></button>`}).join('');
   const hours=(sel,max=12)=>{let o='';for(let h=0.5;h<=max;h+=0.5)o+=`<option value="${h}"${h===sel?' selected':''}>${h} ${t('hr')}</option>`;return o};
-  let alP='';if(ev.includes('annualL'))alP=`<section class="v4-card v4-pick"><label class="v4-field"><span>🌴 ${t('alPick')}（${t('alRem')}: ${alRem()}${t('hr')}）</span><select id="alSel" data-a="alh">${hours(ALD[key]||0)}</select></label></section>`;
+  let alP='';if(ev.includes('annualL'))alP=`<section class="v4-card v4-pick"><label class="v4-field"><span>🌴 ${t('alPick')}（${t('alRem')}: ${alRem(alYear(y,m,d))}${t('hr')}）</span><select id="alSel" data-a="alh">${hours(ALD[key]||0)}</select></label></section>`;
   let custP='';if(ev.includes('custom'))custP=`<section class="v4-card v4-pick"><label class="v4-field"><span>📝 ${zh?'備註內容':'Isi catatan'}</span><input type="text" id="custIn" value="${esc(NOTES[key]||'')}" placeholder="${zh?'輸入備註...':'Tulis catatan...'}" maxlength="50" oninput="NOTES['${key}']=this.value;sNotes()"></label></section>`;
   let tyP='';if(ev.includes('typhoon')){
     const meta=TYM[key]||{},pol=(SAL&&SAL.disasterPolicy)||'normalOnly',polText=zh?(pol==='unpaid'?'依設定不給薪':pol==='normalOnly'?'只給正常 8h、不計排定加班':'本薪與排定加班照給、不列請假扣款'):(pol==='unpaid'?'tidak dibayar':pol==='normalOnly'?'hanya jam normal':'dibayar penuh');

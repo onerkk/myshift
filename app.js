@@ -411,9 +411,7 @@ function syncALYearLeaves(){
   if(!fbUser)return Promise.resolve();
   const uid=fbUser.uid;
   return Promise.resolve().then(async()=>{
-    const ay=curALY();
-    const start=`${ay}-12-26`,end=`${ay+1}-12-25`;
-    const rst=AL_RESET_TS[ay]||0;
+    const start=`${curALY()}-12-26`; // 本年度與之後先排好的明年度都要對帳
     const annualIds=new Set();
     getLeaveTypes().forEach(lt=>{if(lt.id==="annual"||lt.name==="特休"||lt.nameId==="Cuti Tahunan")annualIds.add(lt.id)});
     if(!annualIds.size)annualIds.add("annual");
@@ -423,9 +421,7 @@ function syncALYearLeaves(){
     const found={};
     snap.forEach(doc=>{
       const v=doc.data();
-      if(!annualIds.has(v.leaveType)||v.date<start||v.date>end)return;
-      const lts=v.ts&&v.ts.seconds?v.ts.seconds*1000:0;
-      if(rst&&lts&&lts<rst)return;
+      if(!annualIds.has(v.leaveType)||!v.date||v.date<start||alCleared(v,v.date))return;
       found[v.date]=(found[v.date]||0)+(v.hours||0);
     });
     for(const date in found){if(ALD[date]!==found[date]){ALD[date]=found[date];changed=true}}
@@ -650,8 +646,7 @@ function loadLeaves(){
   const request=++payrollLeaveRequest,requestUnit=S.unit||"";
   payrollLeaveState.loading=true;payrollLeaveState.error=false;
   return Promise.resolve().then(async()=>{
-    const y=S.yr||TY,m=S.mo||TM;
-    const addPair=(set,yy,mm)=>{
+    const y=S.yr||TY,m=S.mo||TM;    const addPair=(set,yy,mm)=>{
       set.add(yy+"-"+String(mm).padStart(2,"0"));
       const pm=mm===1?12:mm-1,py=mm===1?yy-1:yy;
       set.add(py+"-"+String(pm).padStart(2,"0"));
@@ -688,22 +683,31 @@ function loadLeaves(){
     render();
   }).catch(e=>{if(request!==payrollLeaveRequest)return;payrollLeaveState.loading=false;payrollLeaveState.error=true;console.log("loadLeaves err",e);render()});
 }
-function _syncAnnualToALD(){if(!fbUser)return;const annualIds=new Set();getLeaveTypes().forEach(lt=>{if(lt.id==="annual"||lt.name==="特休"||lt.nameId==="Cuti Tahunan")annualIds.add(lt.id)});if(!annualIds.size)annualIds.add("annual");let changed=false;for(const date in leavesCache){let h=0;leavesCache[date].forEach(l=>{if(l.uid!==fbUser.uid||!annualIds.has(l.leaveType))return;const ay=alYear(+date.slice(0,4),+date.slice(5,7),+date.slice(8,10));const rst=AL_RESET_TS[ay]||0;const lts=l.ts&&l.ts.seconds?l.ts.seconds*1000:0;if(rst&&lts&&lts<rst)return;h+=l.hours||0});if(h>0){if(ALD[date]!==h){ALD[date]=h;changed=true}}}if(changed)sAL()}
+function _syncAnnualToALD(){if(!fbUser)return;const annualIds=new Set();getLeaveTypes().forEach(lt=>{if(lt.id==="annual"||lt.name==="特休"||lt.nameId==="Cuti Tahunan")annualIds.add(lt.id)});if(!annualIds.size)annualIds.add("annual");let changed=false;for(const date in leavesCache){let h=0;leavesCache[date].forEach(l=>{if(l.uid!==fbUser.uid||!annualIds.has(l.leaveType)||alCleared(l,date))return;h+=l.hours||0});if(h>0){if(ALD[date]!==h){ALD[date]=h;changed=true}}}if(changed)sAL()}
 function _syncAnnualDateToALD(date){
   if(!date)return;
   let h=0;
   const uid=fbUser&&fbUser.uid;
-  (leavesCache[date]||[]).forEach(l=>{if((!uid||l.uid===uid)&&_isAnnualLT(l.leaveType))h+=Math.max(0,+l.hours||0)});
+  (leavesCache[date]||[]).forEach(l=>{if((!uid||l.uid===uid)&&_isAnnualLT(l.leaveType)&&!alCleared(l,date))h+=Math.max(0,+l.hours||0)});
   if(h>0)ALD[date]=Math.round(h*100)/100;else delete ALD[date];
   sAL();
 }
 function annualQuotaError(date,type,hours){
   if(!(hours>0)||!_isAnnualLT(type))return "";
-  const year=alYear(...date.split("-").map(Number));
+  const year=alYearOf(date);
   const quota=Number(AL[year]?.total)||0,start=year+"-12-26",end=(year+1)+"-12-25";
   const used=Object.entries(ALD).reduce((sum,[day,value])=>sum+(day>=start&&day<=end?Number(value)||0:0),0);
   const remaining=Math.max(0,quota-used);
-  return hours<=remaining?"":lang==="zh"?"特休餘額 "+remaining+" h，不足以登記這段正常工時。":"Sisa cuti tahunan "+remaining+" jam tidak mencukupi.";
+  if(hours<=remaining)return "";
+  const span=year+"/12/26 ~ "+(year+1)+"/12/25";
+  if(!(quota>0))return lang==="zh"?"特休餘額 0 h，"+span+" 還沒設定總時數。":"Sisa cuti tahunan 0 jam; kuota "+span+" belum diatur.";
+  return lang==="zh"?"特休餘額 "+remaining+" h（"+span+"），不足以登記這段正常工時。":"Sisa cuti tahunan "+remaining+" jam ("+span+") tidak mencukupi.";
+}
+// 那個年度根本還沒設定額度時，直接打開設定視窗，不是只跳一句「餘額不足」。
+function alertQuota(date,type,message){
+  const year=alYearOf(date),dialog=typeof MyShiftV4Dialog!=="undefined"?MyShiftV4Dialog:null;
+  if(dialog&&_isAnnualLT(type)&&!(Number(AL[year]?.total)>0))dialog.openAL({ay:year});
+  else alert(message);
 }
 function _newLeaveSegmentId(){return"seg_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,8)}
 function addLeave(date,leaveTypeId,hours,reason,detail){
@@ -714,7 +718,7 @@ function addLeave(date,leaveTypeId,hours,reason,detail){
   const precise=hasPreciseLeaveTime(detail),regularHours=precise?splitLeaveMinutes(detail.startOffset,detail.endOffset,detail.shiftHours).regularHours:Math.max(0,+hours||0);
   if(precise&&regularHours===0)leaveTypeId="no_overtime";
   const quotaError=annualQuotaError(date,leaveTypeId,regularHours);
-  if(quotaError){alert(quotaError);return Promise.resolve()}
+  if(quotaError){alertQuota(date,leaveTypeId,quotaError);return Promise.resolve()}
   const docId=fbUser.uid+"_"+date+"_"+leaveTypeId+"_"+segmentId;
   const entry={docId,uid:fbUser.uid,name:fbUser.displayName||fbUser.email,type:"leave",leaveType:leaveTypeId,hours:regularHours,reason:reason,ts:{seconds:Math.floor(Date.now()/1000)},unit:S.unit||"",startOffset:leaveNumber(detail.startOffset),endOffset:leaveNumber(detail.endOffset),shiftStartMinute:leaveNumber(detail.shiftStartMinute),shiftHours:leaveNumber(detail.shiftHours),shiftCode:detail.shiftCode||"",schemaVersion:precise?3:1};
   if(!leavesCache[date])leavesCache[date]=[];
@@ -1518,8 +1522,7 @@ function sTYM(){const d=JSON.stringify(TYM);try{localStorage.setItem("sb_tym",d)
 // 每日實際加班時數。未設定時依排班預設；設定 0 代表當日不加班，並非請假。
 let OTD={};try{OTD=JSON.parse(localStorage.getItem("sb_otd"))||JSON.parse(gCk("sb_otd"))||{}}catch(e){OTD={}}
 function sOTD(){const d=JSON.stringify(OTD);try{localStorage.setItem("sb_otd",d)}catch(e){}try{sCk("sb_otd",d,3650)}catch(e){}_scheduleCloudSave()}
-let AL_RESET_TS={};try{AL_RESET_TS=JSON.parse(localStorage.getItem("sb_al_reset"))||{}}catch(e){}
-let NOTES={};try{NOTES=JSON.parse(localStorage.getItem("sb_notes"))||JSON.parse(gCk("sb_notes"))||{}}catch(e){}
+let AL_RESET_TS={};try{AL_RESET_TS=JSON.parse(localStorage.getItem("sb_al_reset"))||{}}catch(e){}let NOTES={};try{NOTES=JSON.parse(localStorage.getItem("sb_notes"))||JSON.parse(gCk("sb_notes"))||{}}catch(e){}
 
 // ═══════════════════════════════════════════════════════════════
 // 薪資模組（雲端同步 + 本機快取）
@@ -1925,28 +1928,30 @@ function salaryHistoryAudit(){
 }
 function sNotes(){const d=JSON.stringify(NOTES);try{localStorage.setItem("sb_notes",d)}catch(e){}try{sCk("sb_notes",d,3650)}catch(e){}_scheduleCloudSave()}
 function alYear(y,m,d){return(m>12||(m===12&&d>=26))?y:y-1}
+function alYearOf(date){return alYear(...String(date).split("-").map(Number))}
+// 「重新起算」的時間也記在該年度的額度裡，會跟著帳號同步；只存在這支手機的舊紀錄仍然有效。
+function alResetAt(y){return Math.max(+AL_RESET_TS[y]||0,+(AL[y]&&AL[y].resetAt)||0)}
+// 重新起算以前登記的特休不再扣餘額（請假紀錄本身保留）。
+function alCleared(l,date){const rst=alResetAt(alYearOf(date)),sec=l.ts&&l.ts.seconds||0;return !!(rst&&sec&&sec<Math.floor(rst/1000))}
 function curALY(){return alYear(TY,TM,TD)}
 function alYRange(ay){return`${ay}/12/26 ~ ${ay+1}/12/25`}
-function getAL(){
-  const y=curALY();
-  if(AL[y]&&AL[y].total)return AL[y];
-  // Fallback：若當前年度無資料，但有其他年度資料（可能是舊版本 key 錯存），遷移過來
-  const otherKeys=Object.keys(AL).filter(k=>AL[k]&&AL[k].total>0);
-  if(otherKeys.length===1){
-    // 只有一筆紀錄 → 大機率是要的，遷移
-    const src=otherKeys[0];
-    AL[y]={total:AL[src].total,used:AL[src].used||0};
-    if(src!==String(y))delete AL[src];
-    try{localStorage.setItem("sb_al2",JSON.stringify(AL))}catch(e){}
-    _scheduleCloudSave();
-    return AL[y];
+// 每個年度的額度各自獨立。沒設定就是沒設定：不從別的年度搬過來，否則換年會把舊額度當成新額度，
+// 先填的明年度也會被當成今年度。
+function getAL(y=curALY()){return AL[y]||{total:0,used:0}}
+function setAL(total,used,y=curALY()){AL[y]=Object.assign({},AL[y],{total,used});sAL()}
+// 存某一年度的總時數。restart＝把這個年度到目前為止的已用時數歸零（請假紀錄本身不動）。
+function saveAnnual(y,total,restart){
+  if(restart){
+    const start=`${y}-12-26`,end=`${y+1}-12-25`;
+    for(const k in ALD){if(k>=start&&k<=end)delete ALD[k]}
+    AL_RESET_TS[y]=Date.now();AL[y]=Object.assign({},AL[y],{resetAt:AL_RESET_TS[y]});
+    try{localStorage.setItem("sb_al_reset",JSON.stringify(AL_RESET_TS))}catch(e){}
   }
-  return AL[y]||{total:0,used:0};
+  setAL(total,0,y);
 }
-function setAL(total,used){const y=curALY();AL[y]={total,used};sAL()}
-function sAL(){const a=JSON.stringify(AL),d=JSON.stringify(ALD);try{localStorage.setItem("sb_al2",a);localStorage.setItem("sb_ald",d)}catch(e){}try{sCk("sb_al2",a,3650);sCk("sb_ald",d,3650)}catch(e){}_scheduleCloudSave()}
-function alUsed(){const ay=curALY();const start=`${ay}-12-26`,end=`${ay+1}-12-25`;let s=0;for(let k in ALD){if(k>=start&&k<=end)s+=ALD[k]}return s}
-function alRem(){const a=getAL();return Math.max(0,(a.total||0)-alUsed())}
+function sAL(){for(const y in AL_RESET_TS)if(AL[y]&&!(AL[y].resetAt>=AL_RESET_TS[y]))AL[y].resetAt=AL_RESET_TS[y];const a=JSON.stringify(AL),d=JSON.stringify(ALD);try{localStorage.setItem("sb_al2",a);localStorage.setItem("sb_ald",d)}catch(e){}try{sCk("sb_al2",a,3650);sCk("sb_ald",d,3650)}catch(e){}_scheduleCloudSave()}
+function alUsed(ay=curALY()){const start=`${ay}-12-26`,end=`${ay+1}-12-25`;let s=0;for(let k in ALD){if(k>=start&&k<=end)s+=ALD[k]}return s}
+function alRem(ay=curALY()){const a=getAL(ay);return Math.max(0,(a.total||0)-alUsed(ay))}
 let DP=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();DP=e;render()});
 function sCk(k,v,d){const e=new Date();e.setTime(e.getTime()+d*864e5);document.cookie=k+"="+encodeURIComponent(v)+";expires="+e.toUTCString()+";path=/;SameSite=Lax"}
 function gCk(k){const m=document.cookie.match(new RegExp('(?:^|; )'+k+'=([^;]*)'));return m?decodeURIComponent(m[1]):null}
@@ -3237,7 +3242,11 @@ function leaveSelection(date){
 }
 function submitLeave(date){
   const selected=leaveSelection(date);if(!selected)return;
-  if(selected.error)return alert(selected.error);
+  if(selected.error){
+    if(selected.error===annualQuotaError(date,selected.entry.leaveType,selected.h.regularHours))alertQuota(date,selected.entry.leaveType,selected.error);
+    else alert(selected.error);
+    return;
+  }
   const rIn=document.getElementById("leaveReasonIn"),button=document.getElementById("leaveSubmitBtn");
   if(button&&button.dataset.saving==="1")return;
   if(button){button.dataset.saving="1";button.disabled=true}
@@ -3353,9 +3362,9 @@ function handle(e){
   if(typeof MyShiftNavigation!=='undefined')MyShiftNavigation.beforeChange();
   switch(a){
     case "navBack":if(typeof MyShiftNavigation!=='undefined')MyShiftNavigation.back();return;
-    case "pick":{if(S.lockedRt){alert(lang==="zh"?"輪班規則已被管理員鎖定":"Shift dikunci oleh admin");break}const ti=document.getElementById("alTI"),ui=document.getElementById("alUI");setAL(parseFloat(ti&&ti.value)||0,parseFloat(ui&&ui.value)||0);S.rt=el.dataset.k;S.step="wiz";S.wT=S.wS=S.wN=S.wD=null;break}
+    case "pick":{if(S.lockedRt){alert(lang==="zh"?"輪班規則已被管理員鎖定":"Shift dikunci oleh admin");break}const ti=document.getElementById("alTI");if(ti&&ti.value!==""&&parseFloat(ti.value)>=0)setAL(parseFloat(ti.value),0);S.rt=el.dataset.k;S.step="wiz";S.wT=S.wS=S.wN=S.wD=null;break}
     case "wb":if(S.wD!==null)S.wD=null;else if(S.wS){S.wS=null;S.wT=null}else if(S.wN){S.wN=null;S.wT=null}else if(S.wT)S.wT=null;else{S.step="type";S.wT=null;S.wS=null;S.wN=null;S.wD=null}break;
-    case "wt":{const ti=document.getElementById("alTI"),ui=document.getElementById("alUI");if(ti||ui)setAL(parseFloat(ti&&ti.value)||0,parseFloat(ui&&ui.value)||0);S.wT=el.dataset.v==="w"?"w":"o";S.wD=null;S.wS=null;S.wN=null;break}
+    case "wt":{const ti=document.getElementById("alTI");if(ti&&ti.value!==""&&parseFloat(ti.value)>=0)setAL(parseFloat(ti.value),0);S.wT=el.dataset.v==="w"?"w":"o";S.wD=null;S.wS=null;S.wN=null;break}
     case "ws":S.wS=el.dataset.v;S.wD=null;break;
     case "wn":S.wN=el.dataset.v;S.wD=null;break;
     case "wizShift":S.wT="w";S.wS=el.dataset.v;S.wD=null;break;
@@ -3425,22 +3434,7 @@ function handle(e){
     case "tyw":{const{y,m,d}=S.modal;const k=ek(y,m,d);TYM[k]=Object.assign({},TYM[k]||{},{worked:!(TYM[k]&&TYM[k].worked)});sTYM();render();return}
     case "inst":if(DP){DP.prompt();DP.userChoice.then(()=>{DP=null;render()})}break;
     case "hideI":S.instH=true;break;
-    case "alEdit":{
-      const cur=getAL();
-      const yRange=alYRange(curALY());
-      const isZh=lang==="zh";
-      const totalPrompt=isZh?`設定 ${yRange} 特休總時數：\n（重設後剩餘 = 輸入的數字）`:`Total jam cuti ${yRange}:`;
-      const tIn=prompt(totalPrompt,cur.total||"");
-      if(tIn===null)return;
-      const total=parseFloat(tIn);
-      if(isNaN(total)||total<0){alert(isZh?"請輸入有效數字":"Masukkan angka valid");return}
-      const ay=curALY(),start=`${ay}-12-26`,end=`${ay+1}-12-25`;
-      for(const k in ALD){if(k>=start&&k<=end)delete ALD[k]}
-      AL_RESET_TS[ay]=Date.now();
-      try{localStorage.setItem("sb_al_reset",JSON.stringify(AL_RESET_TS))}catch(e){}
-      setAL(total,0);
-      return;
-    }
+    case "alEdit":MyShiftV4Dialog.openAL(el.dataset.ay?{ay:+el.dataset.ay}:null);return;
     case "wxR":loadWx({force:true});return;
   }
   render();

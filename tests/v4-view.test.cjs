@@ -178,6 +178,10 @@ test('pay page states: not set up, estimate, and annual leave bar',()=>{
   assert.ok(h.includes('$27,700'));assert.ok(h.includes('$29,000'));assert.ok(h.includes('$1,300'));
   for(const a of ['payPrev','payNext','payLatest','payCurrent','salOpen','alEdit'])assert.ok(h.includes('data-a="'+a+'"'),a);
   assert.ok(h.includes('已用 24 / 80'),'annual leave used = total − remaining');
+  // 換年度前 60 天內多一列明年度；平常只有今年度
+  assert.equal((h.match(/class="[^"]*v4-al[ "]/g)||[]).length,1);assert.ok(h.includes('data-ay="2025"')&&!h.includes('data-ay="2026"'));
+  Object.assign(c,{TY:2026,TM:12,TD:24});h=c.MyShiftV4.annualBar();
+  assert.ok(h.includes('data-ay="2026"')&&h.includes('設定明年度特休'));Object.assign(c,{TY:2026,TM:9,TD:10});
   c.estimate=null;h=c.screen('pay');assert.ok(h.includes('先設定，再掌握薪資'));assert.ok(h.includes('data-a="salOpen"'));assert.ok(!h.includes('v4-paynet'));
 });
 

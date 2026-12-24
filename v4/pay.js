@@ -90,11 +90,17 @@ window.uiSalaryDashboardHtml=function(y,m){
    +(daily?`<div class="v4-root x-card v4-paylegacy" id="ds-pay-daily">${daily}</div>`:'')+(history?`<div class="v4-root x-card v4-paylegacy" id="ds-pay-history">${history}</div>`:'')
    +`<p class="v4-root v4-paydisc">${studioIcon('info',16)}<span>${zh?'依班表與已記錄的獎金自動試算；未登記的浮動獎金不在此金額內。':'Dihitung dari jadwal dan bonus tercatat; bonus yang belum tercatat tidak termasuk.'}</span></p></div>`;
 };
-/* 特休列（薪資頁底部）：同動作 alEdit，新增使用進度條 */
+/* 特休列（薪資頁底部）：今年度一列；快換年度或已經先排了明年的假，再多一列明年度 */
 window.MyShiftV4=window.MyShiftV4||{};
 window.MyShiftV4.annualBar=function(){
-  const zh=lang==='zh',al=getAL(),has=al.total>0,rem=has?alRem():0,used=has?Math.max(0,al.total-rem):0,pct=has?Math.max(0,Math.min(100,used/al.total*100)):0;
-  return `<button class="v4-root v4-slab v4-al" data-a="alEdit"><span class="v4-sec-ic">${obj('annual',48,studioIcon('leave',22))}</span><span class="v4-al-copy"><strong>${has?t('alRem'):(zh?'設定年度特休':'Atur cuti tahunan')}</strong><small>${alYRange(curALY())}</small>${has?`<i class="v4-al-bar"><u style="width:${pct.toFixed(1)}%"></u></i><small>${zh?`已用 ${used} / ${al.total} ${t('hr')}`:`Terpakai ${used} / ${al.total} ${t('hr')}`}</small>`:''}</span><b>${has?rem+'<small>'+t('hr')+'</small>':uiIcon('chevron',18)}</b></button>`;
+  const zh=lang==='zh',A=window.MyShiftV4Dialog&&MyShiftV4Dialog.annual,cur=curALY();
+  const row=ay=>{
+    const next=ay>cur,al=getAL(ay),has=al.total>0,used=alUsed(ay),rem=has?alRem(ay):0,pct=has?Math.max(0,Math.min(100,used/al.total*100)):0;
+    const title=next?(has?(zh?'明年度特休餘額':'Sisa cuti tahun depan'):(zh?'設定明年度特休':'Atur cuti tahun depan')):has?t('alRem'):(zh?'設定年度特休':'Atur cuti tahunan');
+    const note=has?(zh?`${next?'已排':'已用'} ${used} / ${al.total} ${t('hr')}`:`${next?'Terjadwal':'Terpakai'} ${used} / ${al.total} ${t('hr')}`):next?(zh?'先填好，12/26 起的特休現在就能排':'Isi dulu agar cuti mulai 26/12 bisa dijadwalkan'):'';
+    return `<button class="v4-root v4-slab v4-al${next?' is-next':''}" data-a="alEdit" data-ay="${ay}"><span class="v4-sec-ic">${obj('annual',48,studioIcon('leave',22))}</span><span class="v4-al-copy"><strong>${title}</strong><small>${alYRange(ay)}</small>${has?`<i class="v4-al-bar"><u style="width:${pct.toFixed(1)}%"></u></i>`:''}${note?`<small>${note}</small>`:''}</span><b>${has?rem+'<small>'+t('hr')+'</small>':uiIcon('chevron',18)}</b></button>`;
+  };
+  return row(cur)+(A&&A.showNext()?row(cur+1):'');
 };
 if(typeof render==='function')render();
 })();

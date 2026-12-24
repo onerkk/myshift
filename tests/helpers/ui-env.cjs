@@ -37,7 +37,7 @@ function env(lang='zh'){
     rot:()=>({h:12}),cyc:()=>['早','早','休','休','晚','晚'],
     formatShiftOffset:(rule,minutes)=>{const v=(rule.startMinute+minutes)%1440;return String(Math.floor(v/60)).padStart(2,'0')+':'+String(v%60).padStart(2,'0')},
     getAdminEv:()=>[],hasAdminEv:()=>false,getLeaves:()=>[],isRegularLeave:l=>l.hours>0,myLeave:()=>[],getLT:()=>({}),
-    gh:()=>null,isTWOff:()=>false,getPayDay:(y,m,d)=>d,getAL:()=>({total:80}),alRem:()=>56,curALY:()=>2025,alYRange:()=> '2025/12/26 – 2026/12/25',
+    gh:()=>null,isTWOff:()=>false,getPayDay:(y,m,d)=>d,getAL:ay=>({total:ay>2025?0:80}),alUsed:ay=>ay>2025?0:24,alRem:ay=>ay>2025?0:56,curALY:()=>2025,alYear:(y,m,d)=>m===12&&d>=26?y:y-1,alYRange:(ay=2025)=>`${ay}/12/26 – ${ay+1}/12/25`,
     en:v=>v,sf:s=>s,lunarTodayStrip:()=>'<div class="alm-strip">農曆</div>',lunarCellText:()=>'<span class="lun-mini">初十</span>',
     latestClosedSalaryMonth:()=>({y:2026,m:8}),
     calcPayPeriod:()=>({sd:new Date(2026,6,26),ed:new Date(2026,7,25),wd:22,tH:264,oH:64,rawOH:88}),

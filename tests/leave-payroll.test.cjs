@@ -12,7 +12,7 @@ function between(start,end){const a=source.indexOf(start),b=source.indexOf(end,a
 function env(){
   const c={Date,Math,Number,String,Array,Object,Set,Uint8Array,Promise,console,Payroll:require('../payroll.js'),lang:'zh',
     fbUser:{uid:'me',displayName:'測試',email:'test@example.invalid'},S:{unit:'test',modal:null},
-    leavesCache:{},ALD:{},OTD:{},TYD:{},TYM:{},AL:{2025:{total:80}},shifts:{'2026-09-10':'早'},shiftHours:12,
+    leavesCache:{},ALD:{},OTD:{},TYD:{},TYM:{},AL:{2025:{total:80}},AL_RESET_TS:{},shifts:{'2026-09-10':'早'},shiftHours:12,
     fields:{},alerts:[],writes:[],failWrite:false,
     SAL:{dayRuleMode:'roster',payRounding:'nearest',nightPolicy:'unconfirmed',enabled:true,base:24000,meal:0,transport:0,position:0,night:0,nightCountOverride:0,proposal:0,
       union:0,welfare:0,laborIns:0,healthIns:0,otherDed:0,otWageBase:0,leaveWageBase:0,
@@ -705,7 +705,7 @@ test('dated rate inputs recalculate shifts without installing the target-month s
 
 test('personal ledger sums only signed-in records and compares both payroll scenarios',()=>{
   const c=env(),day='2026-09-10';
-  Object.assign(c,{window:c,studioIcon:()=>'',uiIcon:()=>'',esc:String,getAL:()=>({total:0}),
+  Object.assign(c,{window:c,studioIcon:()=>'',uiIcon:()=>'',esc:String,getAL:()=>({total:0}),curALY:()=>2025,
     PAY_VIEW:{y:2026,m:9},payrollLeaveState:{uid:'me',ownHistoryLoaded:true}});
   vm.runInContext("PAY_VIEW={y:2026,m:9}",c);
   c.leavesCache[day]=[record('sick',0,480),record('annual',480,720),record('personal',0,720,{uid:'other'})];
