@@ -142,115 +142,21 @@ window.tideHtml=function(){
 };
 
 /* 版面編排（v4）：與原 rCal 相同的模組，一個都不少；只調整順序 —— 警報與雨具提醒往前、目前天氣放天氣頁最上面。 */
-const landmarkCache=new Map();
-const localSites=[
-  {lat:24.078,lon:120.549,radius:5,title:'八卦山大佛',image:'images/atmosphere/changhua.webp',file:'Great Buddha, Baguashan, Changhua (4).jpg'},
-  {lat:23.320,lon:120.268,radius:5,title:'鹽水八角樓',image:'images/atmosphere/yanshui.webp',file:'鹽水八角樓 Yanshui Octagonal Building - panoramio.jpg'}
-];
-const attraction=/古蹟|歷史建築|文化資產|老街|古道|風景|景點|國家公園|森林遊樂|自然保護|瀑布|海灘|溫泉|山峰|步道|橋樑|文物館|博物館|美術館|公園|城門|遺址|教會|神社|水庫|大佛|寺|廟|教堂|祠|古厝|紀念館|城堡|鐘樓|燈塔|palace|shrine|temple|church|cathedral|castle|lighthouse|monument|tower|memorial|museum|historic|heritage|landmark|waterfall|beach|national park|mountain|botanical|tourist attraction|archaeolog/i;
-async function nearbyJson(url){
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),6500);
-  try{
-    const response=await fetch(url,{signal:controller.signal,credentials:'omit'});
-    if(!response.ok)throw Error('Nearby search unavailable');
-    return await response.json();
-  }finally{clearTimeout(timer)}
-}
-async function wikiSite(lat,lon,language){
-  const query=new URLSearchParams({action:'query',generator:'geosearch',ggscoord:lat+'|'+lon,ggsradius:'10000',ggslimit:'50',prop:'pageimages|coordinates|categories',cllimit:'12',clshow:'!hidden',piprop:'thumbnail|name',pilicense:'free',pithumbsize:'960',format:'json',formatversion:'2',origin:'*'});
-  const result=await nearbyJson('https://'+language+'.wikipedia.org/w/api.php?'+query);
-  const candidates=[];
-  for(const p of result.query?.pages||[]){
-    const coords=p.coordinates?.[0];
-    if(!coords||!p.pageimage||!/^https:\/\/(?:upload|thumb)\.wikimedia\.org\//.test(p.thumbnail?.source))continue;
-    if(/(?:旗幟|徽章|標誌|位置圖|地圖|locator|logo|flag|coat of arms|map of)/i.test(p.pageimage))continue;
-    const named=attraction.test(p.title)||/宮$/.test(p.title);
-    if(!named&&!p.categories?.some(c=>attraction.test(c.title)))continue;
-    const distance=_geoDistKm(lat,lon,coords.lat,coords.lon);
-    if(distance===null||distance>10)continue;
-    candidates.push({lat:coords.lat,lon:coords.lon,title:p.title,image:p.thumbnail.source,file:p.pageimage,distance,score:distance+(named?0:1.5)});
-  }
-  return candidates.sort((a,b)=>a.score-b.score)[0];
-}
-async function osmSite(lat,lon){
-  // Search actual mapped features, including rural areas without a Wikipedia article.
-  const around='(around:12000,'+lat+','+lon+')';
-  const query='[out:json][timeout:5];(nwr[tourism~"^(viewpoint|attraction|museum|gallery)$"][name]'+around+';nwr[historic][name]'+around+';nwr[natural~"^(peak|waterfall|beach|spring)$"][name]'+around+';);out center;';
-  const result=await nearbyJson('https://overpass-api.de/api/interpreter?'+new URLSearchParams({data:query}));
-  const candidates=[];
-  for(const e of result.elements||[]){
-    const point=e.center||e,t=e.tags;
-    if(!t?.name||!Number.isFinite(point.lat)||!Number.isFinite(point.lon))continue;
-    const distance=_geoDistKm(lat,lon,point.lat,point.lon);
-    if(distance>12)continue;
-    const file=t.wikimedia_commons?.match(/^File:(.+\.(?:jpe?g|png|webp))$/i)?.[1];
-    candidates.push({lat:point.lat,lon:point.lon,title:t['name:zh']||t.name,distance,file,image:file?'https://commons.wikimedia.org/wiki/Special:FilePath/'+encodeURIComponent(file)+'?width=640':null,
-      map:'https://www.openstreetmap.org/'+e.type+'/'+e.id,score:distance+(file?0:1)});
-  }
-  return candidates.sort((a,b)=>a.score-b.score)[0];
-}
-function sceneMap(lat,lon){
-  if(!Number.isFinite(lat)||!Number.isFinite(lon))return '';
-  const z=14,n=2**z,phi=Math.max(-85,Math.min(85,lat))*Math.PI/180;
-  const x=(lon+180)/360*n,y=(1-Math.asinh(Math.tan(phi))/Math.PI)*n/2;
-  const tile='https://tile.openstreetmap.org/'+z+'/'+(Math.floor(x)%n)+'/'+Math.floor(y)+'.png';
-  const link='https://www.openstreetmap.org/?mlat='+lat+'&mlon='+lon+'#map=14/'+lat+'/'+lon;
-  return `<a class="scene-map" href="${link}" target="_blank" rel="noopener noreferrer"><img src="${tile}" alt=""><i style="left:${(x%1)*100}%;top:${(y%1)*100}%"></i><span>© OpenStreetMap</span></a>`;
-}
-function landmarkHtml(site){
-  const credit=site.file?'https://commons.wikimedia.org/wiki/File:'+encodeURIComponent(site.file):site.map;
-  const distance=Number.isFinite(site.distance)&&site.distance>=.3?'<small>'+site.distance.toFixed(1)+' km</small>':'';
-  return '<a class="site-credit" href="'+esc(credit)+'" target="_blank" rel="noopener noreferrer"><b>'+esc(site.title)+'</b>'+distance+'<i aria-hidden="true"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 13L13 3M4 3H13V12"/></svg></i></a>';
-}
-async function findLandmark(key,lat,lon,fallback){
-  const localLanguage=(lat>20&&lat<27&&lon>118&&lon<123)?'zh':'en';
-  let site;
-  try{site=await wikiSite(lat,lon,localLanguage)}catch{}
-  if(!site){
-    const [map,other]=await Promise.allSettled([osmSite(lat,lon),wikiSite(lat,lon,localLanguage==='zh'?'en':'zh')]);
-    site=other.value||map.value;
-  }
-  if(fallback&&(!site||_geoDistKm(lat,lon,fallback.lat,fallback.lon)<site.distance+.3))site=fallback;
-  landmarkCache.set(key,{site,until:Date.now()+(site?86400000:300000)});
-  for(const slot of document.querySelectorAll('[data-landmark]')){
-    if(slot.dataset.landmark!==key)continue;
-    slot.innerHTML=site?landmarkHtml(site):missingSite(key);
-    slot.closest('landmark-stage')?.setSite?.(site);
-  }
-}
-function missingSite(key){const [lat,lon]=key.split(',').map(Number);return '<a class="site-credit map" href="https://www.openstreetmap.org/?mlat='+lat+'&mlon='+lon+'#map=14/'+lat+'/'+lon+'" target="_blank" rel="noopener noreferrer"><b>'+(lang==='zh'?'所在地地圖':'Peta lokasi')+'</b><i aria-hidden="true"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 13L13 3M4 3H13V12"/></svg></i></a>'}
 const compass=(deg,zh)=>{if(deg===null)return'';const i=Math.round(((deg%360)+360)%360/45)%8;return zh?['北','東北','東','東南','南','西南','西','西北'][i]+'風':['U','TL','T','Tg','S','BD','B','BL'][i]};
+/* 頁首：目前天氣與地點。後面的景色是整個 App 共用的背景（v4/vista.js），這裡只負責把地點交給它。 */
 function localSkyHtml(){
   const zh=lang==='zh',d=wxData,place=d?.place||{},town=place.town||place.display||'';
-  const lat=num(d?.lat),lon=num(d?.lon),located=lat!==null&&lon!==null&&Math.abs(lat)<=90&&Math.abs(lon)<=180;
-  const key=located?lat.toFixed(2)+','+lon.toFixed(2):'';
-  let site=located&&localSites.find(s=>_geoDistKm(lat,lon,s.lat,s.lon)<=s.radius);
-  if(located){
-    const cached=landmarkCache.get(key);
-    site=cached?.site||site;
-    if(!cached||cached.until<Date.now()){
-      landmarkCache.set(key,{site,until:Infinity});
-      const [areaLat,areaLon]=key.split(',').map(Number);
-      findLandmark(key,areaLat,areaLon,site);
-    }
-  }
+  const lat=num(d?.lat),lon=num(d?.lon),located=lat!==null&&lon!==null&&Math.abs(lat)<=90&&Math.abs(lon)<=180,V=window.MyShiftVista;
+  if(located)V?.locate(lat,lon);
   const view=d?_wxCurrentView(d):null,i=view?.hourIndex??-1,fresh=d&&!_wxStale();
   const wind=fresh?num(view.wind??d.hWind?.[i]):null,cloud=fresh?num(view.cloud??d.currentCloud??d.hCloud?.[i]):null;
-  const sun=located?window.NatureEffects?.solarPosition(Date.now(),lat,lon):null;
-  const phase=!sun?'unknown':sun.elevation< -6?'night':sun.elevation<10?'dusk':'day';
-  const cover=Math.max(0,Math.min(100,cloud??0));
   const bearing=fresh&&wind!==0?num(view.windDirection??d.hWindDir?.[i]):null;
   const code=fresh?view.code:null,temp=fresh?num(view.temp??d.temp):null;
   const desc=code!==null&&code!==undefined?((zh?WXZ:WXD)[code]||''):'';
-  const hum=fresh?num(view.humidity??d.hHum?.[i]):null;
   const info=[cloud===null?'':(zh?'雲量 ':'Awan ')+Math.round(cloud)+'%',wind===null?'':(compass(bearing,zh)?compass(bearing,zh)+' ':'')+Math.round(wind)+' km/h'].filter(Boolean);
-  const stamp=view?.sourceTime||d?.sourceTime||d?.updatedAt;
-  const updated=fresh&&stamp?_wxTimeLabel(stamp):'';
   const detail=info.length?info.join(' · '):fresh?(view.statusLabel||''):d?(zh?'上次資料已過期':'Data kedaluwarsa'):(zh?'等候所在地天氣資料':'Menunggu cuaca setempat');
-  const image=site?.image?` data-img="${esc(site.image)}" data-cut="${site.cut||(/^images\//.test(site.image)?'alpha':'auto')}"`:'';
-  const q=window.WxFx?.getQuality?.()==='low'?' data-q="low"':'';
   const pin='<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M12 21s-6.5-6.1-6.5-11.2a6.5 6.5 0 0 1 13 0C18.5 14.9 12 21 12 21z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="9.8" r="2.3" fill="currentColor"/></svg>';
-  return `<landmark-stage class="local-sky scene-${phase}" data-key="${key}" data-lat="${lat??''}" data-lon="${lon??''}" data-cover="${cover}"${cloud!==null?' data-observed="1"':''} data-wind="${wind??0}" data-bearing="${bearing??0}" data-hum="${hum??''}" data-code="${code??''}" data-seed="${Math.round(Math.abs((lat??0)*31+(lon??0)*17))}"${image}${q}><div class="ls-fallback" aria-hidden="true"></div><div class="sky-caption"><button type="button" class="ls-place" onclick="openWxLocation()" aria-label="${esc((town||'')+' '+(zh?'選擇地點':'Pilih lokasi'))}">${pin}<strong>${esc(town||(zh?'選擇地點':'Pilih lokasi'))}</strong>${uiIcon('chevron',13)}</button>${temp!==null?`<button class="ls-now" type="button" data-a="tabWeather" aria-label="${esc((zh?'查看天氣':'Cuaca')+' '+Math.round(temp)+'° '+desc)}"><b>${Math.round(temp)}°</b><em>${esc(desc)}</em></button>`:''}<small>${esc(detail)}</small><div class="sky-bottom"><button type="button" class="ls-expand" hidden aria-haspopup="dialog"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5"/><circle cx="12" cy="12" r="3.5"/></svg>${zh?'全景':'Panorama'}</button>${updated?`<span class="sky-time">${view?.weatherObserved?(zh?'近站':'Stasiun'):(zh?'預報':'Prakiraan')} · ${esc(updated)}</span>`:""}</div></div><div class="scene-site" data-landmark="${key}">${site?landmarkHtml(site):(Number.isFinite(landmarkCache.get(key)?.until)?missingSite(key):'')}</div></landmark-stage>`;
+  return `<section class="local-sky" aria-label="${zh?'目前天氣與地點':'Cuaca dan lokasi'}"><div class="sky-caption"><button type="button" class="ls-place" onclick="openWxLocation()" aria-label="${esc((town||'')+' '+(zh?'選擇地點':'Pilih lokasi'))}">${pin}<strong>${esc(town||(zh?'選擇地點':'Pilih lokasi'))}</strong>${uiIcon('chevron',13)}</button>${temp!==null?`<button class="ls-now" type="button" data-a="tabWeather" aria-label="${esc((zh?'查看天氣':'Cuaca')+' '+Math.round(temp)+'° '+desc)}"><b>${Math.round(temp)}°</b><em>${esc(desc)}</em></button>`:''}<small>${esc(detail)}</small></div><div class="scene-site" data-vista-chip>${V?V.chip():''}</div></section>`;
 }
 window.rCal=function(){
   const zh=lang==='zh',opt=f=>typeof f==='function'?f():'';let content='';
@@ -260,7 +166,7 @@ window.rCal=function(){
   }else if(UI_TAB==='weather'){
     content=`${opt(window.wxAlertHtml)}${wxHtml()}<button type="button" class="v4-root x-card x-row x-solo" data-a="prefs">${obj('bell',44,uiIcon('bell',22))}<span><strong>${zh?'天氣與警報設定':'Pengaturan cuaca'}</strong><small>${zh?'選擇要提醒的災防與天氣項目':'Pilih peringatan yang ingin diterima'}</small></span>${uiIcon('chevron',16)}</button>${opt(window.notifyCtaHtml)}`;
   }else if(UI_TAB==='more'){
-    content=`${fbBarHtml()}${uiMoreHtml(S.yr,S.mo)}<p class="app-version">${t('app')} · v451</p>`;
+    content=`${fbBarHtml()}${uiMoreHtml(S.yr,S.mo)}<p class="app-version">${t('app')} · v452</p>`;
   }else{
     content=uiTodayPageHtml();
   }

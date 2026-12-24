@@ -216,34 +216,11 @@ test('live payroll shows the roster net with or without a separate statement',()
   }
 });
 
-test('changing coordinates selects the local landmark and feeds the live sky stage',()=>{
-  const c=v4env('zh',c=>{
-    c.wxData=weather();
-    c.wxData.currentCloud=10;
-    c.NatureEffects={solarPosition:()=>({daylight:true,hourAngle:0,elevation:50})};
-  });
-  assert.match(c.screen('calendar'),/鹽水八角樓/);
-  Object.assign(c.wxData,{lat:24.08,lon:120.54,place:{town:'彰化市'}});
-  const clear=c.screen('pay');
-  assert.match(clear,/八卦山大佛/);
-  assert.doesNotMatch(clear,/鹽水八角樓/);
-  assert.equal((clear.match(/<landmark-stage /g)||[]).length,1);
-  assert.match(clear,/data-img="images\/atmosphere\/changhua\.webp" data-cut="alpha"/);
-  assert.match(clear,/data-cover="10"/);
-  assert.match(clear,/class="sky-caption"/);
-  c.wxData.currentCloud=100;
-  assert.match(c.screen('today'),/data-cover="100"/);
-});
-
-test('a geotagged museum outside the bundled cities accepts the Wikimedia thumbnail host',async()=>{
-  const code=v4Source('weather');
-  const c=vm.createContext({AbortController,URLSearchParams,setTimeout,clearTimeout,_geoDistKm:()=>1.4,
-    fetch:async()=>({ok:true,json:async()=>({query:{pages:[{title:'黃金博物館',pageimage:'Museum.jpg',
-      coordinates:[{lat:25.1,lon:121.85}],thumbnail:{source:'https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Museum.jpg'}}]}})})});
-  vm.runInContext(code.slice(code.indexOf('const attraction='),code.indexOf('function landmarkHtml')),c);
-  const result=await c.wikiSite(25.1,121.84,'zh');
-  assert.equal(result.title,'黃金博物館');
-  assert.equal(result.distance,1.4);
+test('every page hands the chosen weather place to the scene, once per place, and shows where the background is',()=>{
+  const asked=[],c=v4env('zh',c=>{c.wxData=weather();c.MyShiftVista={locate:(a,b)=>asked.push([a,b]),chip:()=>'<button data-vista-open>鹽水八角樓</button>',windowHtml:x=>'<section data-vista-window>'+x+'</section>'}});
+  assert.match(c.screen('calendar'),/data-vista-chip/);assert.match(c.screen('today'),/鹽水八角樓/);
+  Object.assign(c.wxData,{lat:24.08,lon:120.54,place:{town:'彰化市'}});c.screen('pay');
+  assert.deepEqual(asked.at(-1),[24.08,120.54]);assert.ok(asked.some(a=>a[0]===23.32));
 });
 
 test('a cycle that repeats the same shift lists every possible position, and the chosen one is what gets saved',()=>{
@@ -259,7 +236,7 @@ test('a cycle that repeats the same shift lists every possible position, and the
 test('help: every answer opens something that exists, in both languages, and search covers both',()=>{
   const c=v4env('zh'),H=c.MyShiftHelp;let n=0;
   for(const [zh,id,list] of H.items)for(const q of list){n++;assert.ok(zh&&id&&q[1]&&q[2]&&q[3]&&q[4],q[1]);const go=q[5];if(!go)continue;assert.ok(q[6]&&q[7],q[1]+' has button text');
-    const [k,v]=go.split(':');if(k==='a')assert.ok(ACTIONS.has(v),go);else assert.ok(['tab','date','wx','loc','radar','find'].includes(k),go)}
+    const [k,v]=go.split(':');if(k==='a')assert.ok(ACTIONS.has(v),go);else assert.ok(['tab','date','wx','loc','radar','find','vista'].includes(k),go)}
   assert.ok(n>=20);const hit=w=>H.items.flatMap(g=>g[2]).filter(q=>H.match(q,w)).map(q=>q[1]);
   assert.ok(hit('桌布').length&&hit('夜點').length&&hit('cuti').length>1);assert.equal(hit('沒有這個詞xyz').length,0);
   for(const lang of ['zh','id']){c.lang=lang;const h=c.rHelp();for(const a of actionsIn(h))assert.ok(ACTIONS.has(a),a);assert.ok(h.includes('id="unitHelpChg"')&&h.includes('data-a="reset"')&&!/undefined/.test(h))}

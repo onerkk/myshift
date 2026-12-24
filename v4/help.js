@@ -30,6 +30,7 @@ const HELP=[
  ['umbrella','上班那段時間會不會下雨','逐時天氣把一天做成可以滑的地景：左右滑看每一小時，下方直接列出上班時段的氣溫和降雨。降雨機率優先用中央氣象署。','Apakah hujan saat jam kerja','Cuaca per jam bisa digeser; suhu dan hujan pada jam kerja tertulis di bawah. Peluang hujan mengutamakan CWA.','wx','看逐時天氣','Cuaca per jam','帶傘 逐時 降雨'],
  ['wrain','再過幾分鐘會下雨','立體雷達會直接寫幾分鐘後開始下、多久會停；點地圖任一處可以看那裡。這是用雨區移動推估，午後突然長出來的雷雨算不到。','Berapa menit lagi hujan','Radar menampilkan perkiraan mulai dan berhenti hujan. Ini perkiraan dari pergerakan awan; hujan yang baru tumbuh tidak terdeteksi.','radar','打開雷達','Buka radar','雷達 雨雲'],
  ['pin','換成別的地方的天氣','點立體地圖選縣市、再選鄉鎮，或直接打字。手選地點只用來看天氣，不會當成你現在的位置。','Melihat cuaca tempat lain','Pilih kota di peta 3D atau ketik namanya. Hanya untuk melihat cuaca.','loc','選地點','Pilih lokasi','定位 GPS 地圖'],
+ ['sunset','背景的風景是哪裡','是你附近的真實景點照片，天空和光線會跟著現在的天氣變。點頁首的小圓窗或今天頁的「進入全景」就能走進去看：左右滑看四周、換別的景點、試試夕陽或下雨，也能把喜歡的固定當背景。看過的照片會留在手機裡，不會一直重新下載。','Pemandangan latar itu di mana','Foto asli tempat menarik di sekitar Anda; langit dan cahayanya mengikuti cuaca saat ini. Ketuk jendela bulat di bagian atas atau tombol Panorama di Hari ini untuk melihat sekeliling, berganti tempat, atau menjadikannya latar tetap.','vista','進入全景','Buka panorama','全景 地標 景點 照片 桌面 背景 固定'],
  ['bell','警報太多，或收不到通知','到天氣警報，每一種都能分開關「畫面橫幅」和「手機通知」，也能測試通知。關掉 App 之後能不能收到，要看手機的背景限制；iPhone 要先加到主畫面才能開通知。','Peringatan terlalu banyak atau tidak masuk','Setiap jenis bisa diatur terpisah untuk spanduk dan notifikasi. Saat aplikasi tertutup, tergantung batasan latar belakang ponsel.','a:prefs','打開天氣警報','Atur peringatan','地震 颱風 橫幅 推播'],
  ['wave','看滿潮、乾潮','天氣頁往下有最近海岸測站的潮汐，點進去可以滑動看一整天的水位和七天預報。','Melihat pasang surut','Di halaman Cuaca ada stasiun pantai terdekat dengan prakiraan 7 hari.','tab:weather','打開天氣','Buka cuaca','潮汐 釣魚 海邊'],
 ]],
@@ -64,7 +65,7 @@ function go(to){
   setTimeout(()=>{
     const act=a=>handle({currentTarget:{dataset:{a}}}),[k,v]=to.split(':');
     if(k==='a')act(v);else if(k==='tab')act({calendar:'tabCalendar',pay:'tabPay',weather:'tabWeather',more:'tabMore'}[v]);else if(k==='date')handle({currentTarget:{dataset:{a:'openDate',y:TY,m:TM,d:TD}}});
-    else if(k==='wx'){if(wxData)showWxDetail();else act('tabWeather')}else if(k==='loc')openWxLocation();else if(k==='radar')location.href='radar2.html';else if(k==='find'){const b=document.createElement('button');b.hidden=true;b.setAttribute('data-find','');document.body.append(b);b.click();b.remove()}
+    else if(k==='wx'){if(wxData)showWxDetail();else act('tabWeather')}else if(k==='loc')openWxLocation();else if(k==='radar')location.href='radar2.html';else if(k==='vista')window.MyShiftVista?.enter();else if(k==='find'){const b=document.createElement('button');b.hidden=true;b.setAttribute('data-find','');document.body.append(b);b.click();b.remove()}
   },90);
 }
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-help-go]');if(b){e.preventDefault();go(b.dataset.helpGo)}},true);

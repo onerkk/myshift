@@ -1853,47 +1853,33 @@ async function loadPayrollReference(suppliedUnlock){
     if(unlock&&user)alert(lang==='zh'?'請用原本存放薪資單的已驗證帳號登入，再開啟此連結。':'Masuk dengan akun terverifikasi pemilik slip, lalu buka tautan lagi.');
     return;
   }
-  // 新增公司薪資條：轉錄成 private-import/<月>-payroll.json，登記月份並把版本號加一，所有裝置會自動補載。
-  const REFERENCE_VERSION=353,months=['2026-08','2026-09','2026-10'];
-  const cached=SAL.referenceVersion===REFERENCE_VERSION&&SAL.referenceOwnerUid===user.uid&&months.every(k=>Payroll.slip((SAL.monthly[k]||{}).slip).valid);
-  if(cached&&!unlock){payrollReferenceState='ready';return;}
+  // 薪資條只存在本人帳號的雲端資料裡。網站不放明文薪資檔；新的月份用加密檔＋私人連結匯入，匯入後即存進本人帳號。
+  const REFERENCE_VERSION=353;
+  if(!unlock){payrollReferenceState='ready';return;}
   const request=++payrollReferenceRequest;
   payrollReferenceState='loading';
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),6000);
   try{
-    const references=cached?[]:await Promise.all(months.map(async month=>{
-      const response=await fetch(`./private-import/${month}-payroll.json?v=${REFERENCE_VERSION}`,{signal:controller.signal,cache:'no-cache'});
-      if(!response.ok)throw Error('Payroll reference unavailable');
-      const reference=await response.json(),parsed=Payroll.parseImport(JSON.stringify(reference));
-      if(parsed.month!==month)throw Error('Payroll reference month mismatch');
-      return reference;
-    }));
-    if(unlock){
-      const response=await fetch('./private-import/'+unlock[1]+'.enc?v=420',{signal:controller.signal,cache:'no-cache'});
-      if(!response.ok)throw Error('Private reference unavailable');
-      const bytes=new Uint8Array(await response.arrayBuffer());
-      const secret=Uint8Array.from(atob(unlock[2].replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
-      const key=await crypto.subtle.importKey('raw',secret,'AES-GCM',false,['decrypt']);
-      const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},key,bytes.slice(12));
-      const reference=JSON.parse(new TextDecoder().decode(plain));
-      if(reference.month!==unlock[1]||!reference.sourceDetails?.periodOnly)throw Error('Private reference mismatch');
-      references.push(reference);
-    }
+    const response=await fetch('./private-import/'+unlock[1]+'.enc?v=420',{signal:controller.signal,cache:'no-cache'});
+    if(!response.ok)throw Error('Private reference unavailable');
+    const bytes=new Uint8Array(await response.arrayBuffer());
+    const secret=Uint8Array.from(atob(unlock[2].replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+    const key=await crypto.subtle.importKey('raw',secret,'AES-GCM',false,['decrypt']);
+    const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},key,bytes.slice(12));
+    const reference=JSON.parse(new TextDecoder().decode(plain));
+    if(reference.month!==unlock[1]||!reference.sourceDetails?.periodOnly)throw Error('Private reference mismatch');
     if(request!==payrollReferenceRequest||!fbUser||fbUser.uid!==user.uid)return;
-    let next=SAL;for(const reference of references)next=Payroll.attachReference(next,reference);
-    SAL=next;SAL.referenceOwnerUid=user.uid;SAL.referenceVersion=REFERENCE_VERSION;
+    SAL=Payroll.attachReference(SAL,reference);SAL.referenceOwnerUid=user.uid;SAL.referenceVersion=REFERENCE_VERSION;
     normalizeSal();const save=sSAL();
-    if(unlock){
-      if(await save===false)throw Error('Private reference sync failed');
-      if(request!==payrollReferenceRequest||fbUser?.uid!==user.uid)return;
-      if(!suppliedUnlock)history.replaceState(history.state,'',location.pathname+location.search);
-      const [y,m]=unlock[1].split('-').map(Number);PAY_VIEW={y,m};setUiTab('pay');
-    }
+    if(await save===false)throw Error('Private reference sync failed');
+    if(request!==payrollReferenceRequest||fbUser?.uid!==user.uid)return;
+    if(!suppliedUnlock)history.replaceState(history.state,'',location.pathname+location.search);
+    const [y,m]=unlock[1].split('-').map(Number);PAY_VIEW={y,m};setUiTab('pay');
     payrollReferenceState='ready';
   }catch(e){
     if(request===payrollReferenceRequest&&fbUser&&fbUser.uid===user.uid){
       payrollReferenceState='error';
-      if(unlock)alert(lang==='zh'?'薪資單同步未完成。請檢查網路、確認本月沒有不同的薪資單，再重新開啟完整連結。':'Slip belum diimpor. Periksa jaringan dan slip yang sudah tersimpan, lalu buka kembali tautan lengkap.');
+      alert(lang==='zh'?'薪資單同步未完成。請檢查網路、確認本月沒有不同的薪資單，再重新開啟完整連結。':'Slip belum diimpor. Periksa jaringan dan slip yang sudah tersimpan, lalu buka kembali tautan lengkap.');
     }
   }
   finally{clearTimeout(timer);}

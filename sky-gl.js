@@ -1,15 +1,7 @@
-/* Weather renderer — depth pass. Ray-integrated cloud volume with light probes,
-   a separate high ice layer, wind-roughened water and rain impacts. No remote assets.
-   v343 — procedural WebGL sky (back plane) and front plane: rain, refracting drops, lightning, fog, heat shimmer.
-   Replaces the five static plates, cloud sprites, sun/moon/star sprites of the v341 background.
-   The sky is computed per pixel from the real solar elevation/azimuth, cloud cover, wind and
-   weather family; clouds are FBM noise lit by the sun so they drift, thicken and darken instead
-   of being pasted bitmaps. Rain, snow, botany, animals, glass effects stay in nature-effects.js.
-   Stage 2: rain streaks and rain haze in the sky pass; lightning is a procedural bolt that lights the
-   cloud field from its position; drops on the glass (front plane) refract the rendered sky behind them
-   and respect the text-protection mask from nature-effects.js.
-   Fails closed: any WebGL problem sets SkyGL.ok=false and nature-effects falls back to v341 plates.
-   No weather data, account or pay state is read or written here. */
+/* 背景繪圖（v452）。後層：使用者所在地的真實景點照片＋景深＋真實天空，依時間與天氣重新打光。
+   前層：玻璃上的雨滴、雨絲、霧、閃電（v343 起），會折射後層的畫面，並避開文字。
+   照片、景深圖、天空由 v4/vista.js 解碼後交進來；這裡不發任何請求。
+   任何 WebGL 問題都會讓 SkyGL.ok=false，nature-effects 改用靜態底圖。 */
 (function(root){
   'use strict';
   const VERT='attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
@@ -51,228 +43,178 @@ vec2 bolt(vec2 uv,float asp){
  core+=exp(-bd*300.)*bspan*.7;glow+=exp(-bd*18.)*bspan*.2;
  return vec2(core,glow)*uFlash;}
 `;
+  /* v452 — back plane: the real place the user is in.
+     A photograph of a nearby landmark, its depth map and its sky matte (made offline, images/scene/m).
+     The photograph's own sky is taken out and a photographed sky for the current weather is put behind it
+     (images/scene/sky, CC0). The ground and buildings are relit by time and weather, hazed by depth, and
+     the camera can slide sideways: near things move more than far ones. */
   const FRAG=`
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
 precision mediump float;
 #endif
-uniform vec2 uRes;uniform float uTime;uniform vec3 uSun;uniform float uEl;
-uniform sampler2D uLandscape;
-uniform sampler2D uPrior;
-uniform float uTransition;
-uniform sampler2D uAir;
-
-uniform float uHumidity,uDisc;
-// A 256² periodic lattice packs two adjacent slices per texel. The GPU handles
-// x/y interpolation, including tile boundaries. Only one lookup per octave.
-float volume(vec3 p) {
- vec3 cell=floor(p),f=fract(p);f=f*f*(3.-2.*f);
- vec2 st=(cell.xy+cell.z*vec2(37.,17.)+f.xy+.5)/256.;
- vec2 rg=texture2D(uAir,st).rg;
- return mix(rg.x,rg.y,f.z);
-}
-uniform vec3 uPlate;
-uniform vec2 uCloudOffset;uniform float uCover;uniform float uWind;uniform float uStorm;uniform float uWet;uniform float uFog;
-uniform float uMoonPhase;uniform vec3 uMoon;uniform vec3 uTint;uniform vec2 uTilt;uniform float uOct;uniform float uHeat;uniform float uCold;
-uniform float uRain;uniform float uSlant;uniform float uFlash;uniform float uBoltX;uniform float uSeed;
+uniform vec2 uRes;uniform float uTime;
+uniform sampler2D uPhoto,uPhotoB,uMap,uMapB,uSky,uSkyB,uAir;
+uniform vec4 uView,uViewB;      // photo coordinate at the lower left corner, and photo units across the screen
+uniform vec4 uGaze;             // sky: azimuth and elevation (degrees) at the lower left corner, degrees across
+uniform vec4 uLook,uLookB;      // horizon, focus x, subject disparity, water amount
+uniform vec3 uOwn,uOwnB;        // mean colour of the photograph's own sky, for clean edges
+uniform vec2 uGain;             // exposure correction of each photograph
+uniform vec2 uShift;            // camera offset
+uniform float uZoom,uSwap,uSkySwap,uSteps,uTop,uTopB,uFlip;
+uniform vec3 uKey,uAmb,uSide;   // light on the scene: key colour, sky fill, direction of the key (x,y) and strength
+uniform float uSat,uNight,uDusk,uCover,uWet,uRain,uFog,uHaze,uSnow,uWind,uFlash,uBoltX,uSeed,uDust;
+uniform vec2 uCloudOffset;uniform float uHumidity;
+uniform vec4 uMoon;             // azimuth, elevation (degrees), phase, visibility
 float hash(vec2 p){p=fract(p*.3183099+vec2(.71,.113));p*=17.;return fract(p.x*p.y*(p.x+p.y));}
-float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
- return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
-float fbm(vec2 p,float oct){float v=0.,a=.5;mat2 m=mat2(1.6,1.2,-1.2,1.6);
- for(int i=0;i<5;i++){if(float(i)>=oct)break;v+=a*noise(p);p=m*p+vec2(17.3,9.1);a*=.5;}return v;}
-float star(vec3 rd,float t){vec2 q=rd.xz/(rd.y+.25)*42.;vec2 c=floor(q),f=fract(q)-.5;float h=hash(c);
- if(h<.93)return 0.;vec2 o=vec2(hash(c+1.7),hash(c+3.1))-.5;float d=length(f-o*.7);
- float tw=.6+.4*sin(t*(1.+h*3.)+h*40.);return (1.-smoothstep(.0,.07,d))*tw*(.2+.8*(h-.93)*14.);}
+float air(vec2 p){return texture2D(uAir,(p+.5)/256.).r;}
+float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return air(i+f);}
+float fbm(vec2 p){return .53*noise(p)+.27*noise(p*2.07+7.3)+.13*noise(p*4.3+3.1)+.07*noise(p*8.9);}
+vec3 lin(vec3 c){return pow(c,vec3(2.2));}
+vec3 enc(vec3 c){c=max(c,0.);c=c*1.10/(1.+c*.16);c=pow(c,vec3(.4545));return mix(c,c*c*(3.-2.*c),.42);}
+/* ── sky ── */
+vec3 skyTex(vec2 q){
+ vec3 a=texture2D(uSky,q).rgb;return uSkySwap<1.?mix(texture2D(uSkyB,q).rgb,a,uSkySwap):a;}
+float star(vec2 g){vec2 q=g*vec2(1.15,1.3),c=floor(q),f=fract(q)-.5;float h=hash(c);if(h<.74)return 0.;
+ vec2 o=vec2(hash(c+1.7),hash(c+3.1))-.5;float d=length(f-o*.7),m=(h-.74)*3.85;m*=m;
+ return (exp(-d*d*(520.-370.*m*m)))*(.55+.45*sin(uTime*(1.+h*3.)+h*40.))*(.25+.95*m*m);}
+vec3 skyAt(vec2 g){ // g: azimuth, elevation
+ float el=max(g.y,.4),hi=clamp((g.y-2.)/18.,0.,1.);
+ vec2 q=vec2(.5+(g.x*uFlip)/120.,(el+3.)/68.);
+ // clouds travel with the wind while the light source stays put: two overlapping phases
+ vec2 dir=vec2(uFlip,.16)*(.010+.020*min(uWind,3.))*(.3+.7*hi);float k=uTime*.021;
+ float f1=fract(k),f2=fract(k+.5),w1=1.-abs(2.*f1-1.);
+ vec2 turb=(vec2(noise(q*19.+uTime*.012),noise(q*17.+9.-uTime*.010))-.5)*.006*hi;
+ vec3 day=mix(skyTex(q-dir*(f2-.5)*2.+turb),skyTex(q-dir*(f1-.5)*2.+turb),w1);
+ vec3 c=lin(day);c*=mix(mix(vec3(.93,1.02,1.03),vec3(1.),smoothstep(.55,.9,uCover)),vec3(1.16,.90,.70),uDusk*(.45+.55*exp(-el*.05)));c=max(mix(vec3(dot(c,vec3(.24,.66,.10))),c,1.12),0.);
+ if(uNight>0.){
+  float l=dot(day,vec3(.3,.5,.2));
+  float cloud=smoothstep(-.10,.16,day.r-day.b*.80)*(.35+.65*smoothstep(.25,.75,l))*smoothstep(.03,.30,uCover+.05);
+  cloud=mix(cloud,.72+.28*l,smoothstep(.72,.95,uCover));
+  vec3 deep=mix(vec3(.030,.058,.125),vec3(.0050,.0115,.040),smoothstep(0.,42.,g.y));
+  deep+=vec3(.075,.052,.030)*exp(-el*.13)*(1.+1.6*uCover);
+  float clearing=(1.-cloud)*(1.-uFog)*smoothstep(3.,16.,g.y);
+  deep+=vec3(.86,.93,1.)*star(g)*clearing*(1.-smoothstep(.55,.95,uCover));
+  vec2 md=g-uMoon.xy;float r=length(md);float lit=uMoon.w*(.5-.5*cos(uMoon.z*6.283185));
+  vec3 glow=vec3(.42,.54,.80)*lit*(exp(-r*.42)*.55+exp(-r*.095)*.16)*(1.-smoothstep(.35,.95,uCover)*.88);
+  vec3 cc=mix(vec3(.014,.022,.045),vec3(.10,.13,.19),l*l)*(.42+1.5*lit*exp(-r*.05))+vec3(.050,.034,.020)*exp(-el*.09);
+  deep=mix(deep+glow,cc+glow*.5,cloud*.93);
+  float R=1.05;if(r<R*1.1&&uMoon.w>0.){vec2 m=md/R;float z=sqrt(max(0.,1.-dot(m,m))),ph=uMoon.z*6.283185;
+   float t=smoothstep(-.05,.12,m.x*sin(ph)-z*cos(ph));float face=.80+.34*fbm(m*2.6+4.);
+   deep=mix(deep,vec3(1.05,1.02,.92)*(face*t+.022),(1.-smoothstep(.93,1.,length(m)))*uMoon.w*(1.-cloud*.80)*(1.-smoothstep(.60,.86,uCover)));}
+  c=mix(c,deep,uNight);
+ }
+ vec2 bp=vec2((g.x-uGaze.x)/uGaze.z,(g.y-uGaze.y)/uGaze.w);
+ c+=vec3(.62,.72,1.)*uFlash*(.10+.9*exp(-length((bp-vec2(uBoltX,.80))*vec2(.8,1.5))*3.2))*(.35+dot(day,vec3(.4)));
+ return c;
+}
+// the colour of the air near the horizon: one lookup instead of a whole sky
+vec3 airAt(float x){
+ vec3 c=lin(skyTex(vec2(.5+x*uFlip/120.,.0956)));c*=mix(mix(vec3(.93,1.02,1.03),vec3(1.),smoothstep(.55,.9,uCover)),vec3(1.16,.90,.70),uDusk*.97);
+ vec3 n=mix(vec3(.030,.057,.123)+vec3(.048,.033,.019)*(1.+1.6*uCover),vec3(.055,.050,.050),smoothstep(.72,.95,uCover)*.7);
+ return mix(c,n,uNight)+vec3(.62,.72,1.)*uFlash*.10;}
+/* ── photograph ── stacked map: matte on top (2/3), disparity below left */
+float matte(sampler2D m,vec2 p){return texture2D(m,vec2(clamp(p.x,.001,.999),.3346+clamp(p.y,.001,.999)*.6640)).r;}
+float disp(sampler2D m,vec2 p){return texture2D(m,vec2(clamp(p.x,.003,.997)*.5,.0015+clamp(p.y,.003,.997)*.3300)).r;}
+vec2 hit(sampler2D m,vec2 p,float zero,out float d){
+ vec2 c=uShift;float h=1.,last=1.,dl=1.;float n=uSteps;d=0.;vec2 q=p;
+ for(int i=0;i<16;i++){
+  if(float(i)>n)break;
+  h=1.-float(i)/n;q=p-c*(h-zero);
+  d=disp(m,q);
+  if(d>=h)break;last=h;dl=d;
+ }
+ float a=d-h,b=last-dl;float hh=a+b>1e-4?mix(h,last,clamp(a/(a+b),0.,1.)):h;q=p-c*(hh-zero);d=disp(m,q);return q;
+}
+vec4 scene(sampler2D ph,sampler2D mp,vec2 p,vec4 look,vec3 own,float gain,float top,vec2 g,out float d){
+ vec2 raw=p;float under=max(0.,-p.y);
+ // below the photograph the foreground continues as a wet, darkening reflection
+ if(p.y<0.)p.y=-p.y*.55;
+ vec2 q=hit(mp,p,look.z,d);
+ float gy=disp(mp,q+vec2(0.,.012))-disp(mp,q-vec2(0.,.012)),gx=disp(mp,q+vec2(.012,0.))-disp(mp,q-vec2(.012,0.));
+ float flat_=smoothstep(.004,.020,-gy)*(1.-smoothstep(.006,.030,abs(gx)))*(1.-smoothstep(look.x-.02,look.x+.10,q.y));
+ float water=look.w*flat_;
+ float persp=1./max(.06,look.x+.04-q.y);
+ float rip=noise(vec2(q.x*60.*min(persp*.12,1.6),q.y*260.)+vec2(uCloudOffset.x*60.,uTime*1.1))-.5;
+ float rip2=noise(vec2(q.x*130.,q.y*520.)-vec2(uTime*.7,uTime*1.7))-.5;
+ q+=vec2(rip*.0040+rip2*.0016,rip*.0025)*water*(.5+min(uWind,3.));
+ vec3 a=texture2D(ph,q).rgb;
+ float green=clamp((a.g-max(a.r,a.b))*9.,0.,1.);
+ if(green>.05){float gust=noise(q*vec2(9.,5.)-uCloudOffset*22.+uTime*.35)-.5;q+=vec2(gust*.0050,rip2*.0012)*green*(.25+min(uWind,3.5));a=mix(a,texture2D(ph,q).rgb,.9);}
+ float sky=matte(mp,q);
+ // no sky at the very top of the picture: dissolve the canopy into the real sky
+ float up=smoothstep(mix(.80,.985,top),1.0,raw.y);sky=max(sky,up);
+ a=lin(a);vec3 o=lin(own);
+ a=max(a-o*sky*.92,0.)/max(.12,1.-sky*.92);a=mix(a,min(a,vec3(1.2)),.5);
+ float L=dot(a,vec3(.24,.66,.10));
+ // relight
+ vec3 c=mix(vec3(L),a,uSat)*gain;
+ float facing=clamp(-(gx*uSide.x*uFlip*26.+gy*uSide.y*9.),-1.,1.);
+ float sidelong=(p.x-.5)*uSide.x*uFlip;
+ vec3 key=uKey*(1.+uSide.z*(facing*.55+sidelong*.5));
+ c*=uAmb+key;
+ // night: lamps at the foot of the subject, lanterns and signs, far windows
+ if(uNight>0.){
+  float near=exp(-abs(d-look.z)*7.);
+  float foot=exp(-max(0.,q.y-look.x*.72)*4.6);
+  float pools=.55+.75*exp(-pow((q.x-look.y+.11)*9.,2.))+.75*exp(-pow((q.x-look.y-.12)*9.,2.));
+  c+=a*vec3(1.75,.98,.44)*pools*foot*near*uNight*1.05;
+  float hot=clamp((a.r-a.b)*2.4-.18,0.,1.)*smoothstep(.10,.42,a.r);
+  c+=a*vec3(1.5,.82,.42)*hot*uNight*.62;
+  float white=smoothstep(.52,.92,L)*(1.-flat_);c+=a*vec3(1.,.86,.64)*white*uNight*.16*near;
+  vec2 cell=vec2(q.x*150.,q.y*170.);float w=hash(floor(cell)+3.);vec2 fc=fract(cell)-.5;
+  float town=step(.93,w)*exp(-dot(fc,fc)*26.)*(1.-smoothstep(.05,.12,d))*smoothstep(.004,.02,d)*(1.-green)*(1.-sky)*(1.-smoothstep(look.x+.05,look.x+.22,q.y));
+  c+=vec3(1.5,.93,.45)*town*uNight*(.55+.45*sin(uTime*.7+w*90.));
+ }
+ // wet ground and water carry the sky and the building above them
+ float wet=max(uWet*flat_*.80,max(water*.55,min(1.,under*9.)*.85));
+ if(wet>.01){
+  float base=look.x*.80;vec2 r=vec2(q.x+rip*.020+rip2*.008,base+(base-q.y)*1.15+rip*.03);
+  float rs=matte(mp,r);vec3 rc=mix(lin(texture2D(ph,r).rgb)*gain*(uAmb+uKey*.7),skyAt(vec2(g.x,abs(g.y)+7.+rip*6.)),rs);
+  rc+=lin(texture2D(ph,r).rgb)*vec3(1.6,.9,.4)*uNight*.5*(1.-rs);
+  float fres=.30+.45*smoothstep(0.,look.x,q.y);
+  c=mix(c*(1.-.42*uWet*flat_),rc,wet*fres*(.78+.44*rip));
+  if(uRain>.02){vec2 z=vec2(q.x*70.,q.y*240.);vec2 ce=floor(z);float s=hash(ce),ag=fract(uTime*(1.5+s)+s*17.);
+   c+=vec3(.30,.36,.44)*exp(-abs(length(fract(z)-.5)-ag*.46)*30.)*(1.-ag)*step(1.-uRain*.8,s)*flat_*(1.-.7*uNight);}
+ }
+ c*=mix(1.,.40,smoothstep(0.,.55,under));
+ // air between the camera and the place takes the colour of the horizon
+ vec3 hz=airAt(g.x*.4);
+ float far=1.-d;float f=1.-exp(-far*far*uHaze);c=mix(c,hz,f*(1.-.35*uNight));
+ vec3 mist=mix(vec3(.62,.66,.70),vec3(.045,.055,.075),uNight);
+ float bank=.72+.56*fbm(vec2(q.x*3.-uTime*.03,q.y*4.+uTime*.01));
+ float fg=1.-exp(-uFog*bank*(.10+far*far*2.7));c=mix(c,mist,fg);
+ c+=vec3(.66,.76,1.)*uFlash*a*.9;
+ c=mix(c,vec3(.80,.86,.93)*mix(1.,.16,uNight),uSnow*smoothstep(.0,.03,-gy)*.62*(1.-water));
+ return vec4(c,sky);
+}
 void main(){
- vec2 uv=gl_FragCoord.xy/uRes;float asp=uRes.x/uRes.y;
- // Camera facing south; horizon at 28% from the bottom, same framing as v341 plates.
- float waterY=mix(.28,mix(uPlate.x,.30,smoothstep(.7,1.45,asp)),uPlate.z);
- vec3 rd=normalize(vec3((uv.x-.5)*asp+uTilt.x*.018,uv.y-waterY-uTilt.y*.018,1.));
- float el=uEl;                       // sun elevation, degrees
- float day=smoothstep(-8.,12.,el);   // 0 night -> 1 full day
- float dusk=exp(-pow(abs(el-1.)/7.,2.)); // twilight band around the horizon
- float night=1.-smoothstep(-12.,-3.,el);
- float sunDot=clamp(dot(rd,uSun),0.,1.);
- float solarLight=smoothstep(-1.,3.,el)*(1.-smoothstep(.58,.98,uCover))*(1.-.90*uWet);
- vec2 solarPos=uSun.xy/uSun.z;
- float sd=length(rd.xy/rd.z-solarPos);
- float lunarLight=night*(.5-.5*cos(uMoonPhase*6.283185))*smoothstep(.0,.12,uMoon.y);
- float moisture=smoothstep(.55,.99,uHumidity);
- float horizon=1.-clamp(rd.y,0.,1.);
- // sky colours
- vec3 zenithDay=vec3(.077,.32,.625),horDay=vec3(.72,.86,.97);
- vec3 zenithNight=vec3(.017,.041,.116),horNight=vec3(.11,.20,.30);
- vec3 zenith=mix(zenithNight,zenithDay,day),hor=mix(horNight,horDay,day);
- vec3 sky=mix(zenith,hor,pow(horizon,2.35-moisture*.59));
- // twilight: warm band where the sun sits, violet opposite
- float sunSide=.5+.5*dot(normalize(vec2(rd.x,rd.z)),normalize(vec2(uSun.x,uSun.z)+1e-4));
- vec3 duskCol=mix(vec3(.32,.22,.46),vec3(1.,.55,.28),sunSide);
- sky=mix(sky,duskCol,dusk*pow(horizon,2.2)*.85);
- sky=mix(sky,vec3(1.,.74,.42),dusk*pow(sunDot,18.)*.6);
- // haze & sun glow (Mie)
- vec3 direct=mix(vec3(1.,.96,.87),vec3(1.,.62,.25),dusk);
- sky+=direct*solarLight*(exp(-sd*6.)*.33+exp(-sd*31.)*.59);
- sky+=vec3(1.,.89,.59)*solarLight*uDisc*(1.-smoothstep(.013,.0155,sd))*1.47;
- sky+=direct*solarLight*exp(-abs(rd.y/rd.z-solarPos.y)*225.-sd*9.)*.20;
- sky+=vec3(.7,.78,1.)*uFlash*.03;
- // weather darkening of the whole dome
- vec3 overcast=mix(vec3(.46,.52,.58),vec3(.22,.26,.31),uStorm);
- overcast=mix(overcast*.12,overcast,day);
- sky=mix(sky,overcast,smoothstep(.55,1.,uCover)*.6);
- // stars + moon
- float starV=night*(1.-uCover)*(1.-uFog);
- if(starV>0.&&rd.y>0.)sky+=vec3(.9,.95,1.)*star(rd,uTime)*starV;
- float moonDot=clamp(dot(rd,uMoon),-1.,1.);
- if(uMoon.y>-.05){
-  vec2 mp=(rd.xy/rd.z-uMoon.xy/uMoon.z)/.023;
-  float disc=1.-smoothstep(.94,1.,length(mp));
-  // phase: lit side faces the sun direction
-  float ph=uMoonPhase,u=mp.x,k=cos(ph*6.2832);
-  float z=sqrt(max(0.,1.-dot(mp,mp)));
-  float lit=smoothstep(-.06,.06,u*sin(ph*6.2832)-z*k);
-  vec3 moonCol=vec3(.97,.96,.92)*(.09+lit*.99);
-  if(disc>0.)moonCol*=.75+.36*fbm(mp*2.4+vec2(3.,1.),4.);
-  sky=mix(sky,moonCol,disc*uDisc*night*(1.-smoothstep(.5,.95,uCover)));
-  sky+=vec3(.6,.7,.9)*pow(max(moonDot,0.),175.)*.36*lunarLight*(1.-uCover*.8);
+ vec2 uv=gl_FragCoord.xy/uRes;
+ vec2 g=uGaze.xy+uv*uGaze.zw;
+ float d,db=0.;vec2 p=uView.xy+uv*uView.zw;
+ vec2 f=vec2(uLook.y,uLook.x+.12);p=f+(p-f)*uZoom;
+ vec4 A=vec4(0.,0.,0.,1.);d=0.;
+ // most of the screen is either open sky or solid ground: do only the half that shows
+ vec2 e=uShift*1.2;bool open=uSwap<1.||p.y<uLook.x+.06||min(matte(uMap,p),min(matte(uMap,p+e),matte(uMap,p-e)))<.997;
+ if(uSwap>0.&&open)A=scene(uPhoto,uMap,p,uLook,uOwn,uGain.x,uTop,g,d);
+ vec3 S=vec3(0.);
+ if(uSwap<1.||A.a>.002){S=skyAt(g);
+  vec3 mist=mix(vec3(.62,.66,.70),vec3(.045,.055,.075),uNight);
+  S=mix(S,mist,(1.-exp(-uFog*2.6))*(1.-.45*smoothstep(8.,46.,g.y)));}
+ vec3 col=mix(A.rgb,S,A.a);
+ if(uSwap<1.){
+  vec2 pb=uViewB.xy+uv*uViewB.zw;vec2 fb=vec2(uLookB.y,uLookB.x+.12);pb=fb+(pb-fb)*(1.-.22*uSwap);
+  vec4 B=scene(uPhotoB,uMapB,pb,uLookB,uOwnB,uGain.y,uTopB,g,db);vec3 cb=mix(B.rgb,S,B.a);
+  // the old place leaves from near to far, the new one arrives behind it
+  float t=smoothstep(0.,.42,uSwap*1.42-(1.-db)*.42*(1.-B.a)-.10*(noise(uv*vec2(7.,11.)+3.)-.5));
+  col=mix(cb,col,t);
  }
- // Ice veil behind a shallow cumulus volume. Project each sample along
- // the view ray, integrating extinction from near to far (not a scrolling image).
- float cl=clamp(uCover,0.,1.);
- vec3 col=sky;
- if(rd.y>.005){
-  float rise=max(.065,rd.y);
-  vec2 projected=rd.xz/rise;
-  float fade=smoothstep(.08,.28,rd.y);
-  float phase=uTime*.006;
-  vec2 high=projected*vec2(2.3,4.9)-uCloudOffset*.68;
-  float wisps=volume(vec3(high,4.1+phase));
-  wisps=.68*wisps+.32*volume(vec3(high*2.9+wisps,7.-phase));
-  vec3 ice=mix(vec3(.27,.40,.6),vec3(1.,.97,.91),day);
-  float veil=smoothstep(.47,.83,wisps)*(.04+.33*cl)*(1.-smoothstep(.52,.93,cl));
-  col=mix(col,ice,veil*fade);
-  if(cl>.002&&fade>0.){
-   float storm=max(uStorm*.82,uRain);
-   float threshold=.762-.488*cl;
-   float steps=uOct>4.?6.:uOct>3.?4.:2.;
-   vec2 key=mix(solarPos,uMoon.xy/uMoon.z,night)-rd.xy/rd.z;
-   vec3 light=normalize(vec3(mat2(.865,.5,-.5,.865)*vec2(key.x,.22-key.y),.22));
-   vec3 shade=mix(vec3(.041,.075,.139),vec3(.52,.64,.79),day);
-   shade=mix(shade,vec3(.31,.25,.37),dusk*.92);
-   shade*=1.-storm*.50;
-   vec3 rim=mix(vec3(.14,.24,.40)+vec3(.16,.17,.2)*lunarLight,vec3(1.13,1.12,1.1),day);
-   rim=mix(rim,vec3(1.16,.67,.36),dusk);
-   vec3 radiance=vec3(0.);
-   float tr=1.;
-   float jitter=(hash(gl_FragCoord.xy)-.5)*.093;
-   float glow=exp(-length((uv-vec2(uBoltX,.78))*vec2(asp,1.4))*2.4)*uFlash;
-   float forward=solarLight*exp(-sd*6.)+lunarLight*exp(-length(rd.xy/rd.z-uMoon.xy/uMoon.z)*6.)*.35;
-   for(int i=0;i<6;i++){
-    if(float(i)>=steps||tr<.035)break;
-    float k=(float(i)+.5+jitter)/steps;
-    vec3 q=vec3(projected*(.55+k*(.121+.08*storm))-uCloudOffset*1.24+uTilt*.026, .45+k*.185);
-    q.xy=mat2(.865,.5,-.5,.865)*q.xy;
-    q=q*5.3+vec3(3.5,1.2,7.5);
-    float coarse=volume(q);
-    float fine=volume(q*2.29+vec3(1.,phase,-phase)+coarse*.68);
-    float mass=.50*coarse+.248*fine+.16*volume(q*5.67-phase+fine*.86);
-    mass+=uOct>3.?.092*volume(q*14.04+phase*2.+mass):.046;
-    float edge=abs(k*2.-1.);
-    float density=smoothstep(threshold,threshold+.154,mass-.105*edge*edge*edge);
-    if(density<.004)continue;
-    // A displaced sample toward the light resolves self-shadowed billows.
-    float shadeProbe=volume(q+light*.37);
-    float exposed=clamp(.56+1.8*(coarse-shadeProbe)+.37*k-.46*density+.59*(fine-.5),0.,1.);
-    vec3 scatter=mix(shade,rim,exposed*(1.-storm*.56));
-    scatter+=mix(direct,vec3(.60,.76,1.),night)*forward*(1.-density)*.84;
-    scatter+=vec3(.66,.78,1.)*glow*(.31+.65*density);
-    float alpha=1.-exp(-density*(5.1+2.6*storm)/steps);
-    radiance+=tr*alpha*scatter;
-    tr*=1.-alpha;
-   }
-   col=mix(col,tr*col+radiance,fade*smoothstep(.002,.19,cl));
-  }
- } else {
-  // ground: distant ridges and a haze layer, lit by the same sky
-  float x=rd.x/(rd.z+.3);
-  float r1=-.01+.16*(fbm(vec2(x*7.+3.,0.),3.)-.45)+uTilt.y*.01;
-  float r2=-.07+.22*(fbm(vec2(x*4.2+9.,2.),3.)-.45);
-  vec3 ridgeFar=mix(hor*.75,vec3(.33,.42,.47),.55)*mix(.22,1.,day);
-  vec3 ridgeNear=mix(hor*.5,vec3(.19,.28,.25),.6)*mix(.18,1.,day);
-  ridgeFar=mix(ridgeFar,ridgeFar*vec3(.6,.62,.66),uCover*.8);ridgeNear=mix(ridgeNear,ridgeNear*vec3(.6,.62,.66),uCover*.8);
-  ridgeNear=mix(ridgeNear,ridgeNear*vec3(1.08,1.02,.9),uHeat);ridgeNear=mix(ridgeNear,ridgeNear*vec3(.9,.95,1.08),uCold);
-  float g=(1.-smoothstep(-.004,.0,rd.y-r1));
-  col=mix(sky,ridgeFar,g);
-  col=mix(col,ridgeNear,(1.-smoothstep(-.004,.0,rd.y-r2)));
-  col=mix(col,hor*mix(.3,1.,day),smoothstep(-.2,.0,rd.y)*.35);
-  // Reflect the local sky beneath the low hills in a wind-roughened lagoon.
-  float waterline=.16+.009*noise(vec2(x*32.,6.));
-  float depth=waterline-uv.y;
-  if(depth>-.018){
-    float speed=.18+.23*uWind;
-    vec2 plane=vec2(x*56.,uv.y*260.);
-    float ripple=noise(plane+vec2(uTime*speed,uTime*.62));
-    float wave=noise(plane*2.1-vec2(uTime*.7,uTime*speed));
-    float bend=(wave+ripple-1.)*(.04+.35*max(depth,0.));
-    float lightX=x+bend;
-    float glint=exp(-abs(lightX-uSun.x*.77)*23.)*dusk;
-    float silver=exp(-abs(lightX-uMoon.x*.77)*34.)*night*max(0.,uMoon.y)*(1.-uCover);
-    vec3 water=mix(hor*.54,zenith*.44,smoothstep(.0,.18,depth))*(.6+.61*ripple);
-    water+=vec3(1.,.59,.25)*glint*(wave+.22)+vec3(.7,.85,1.)*silver*wave;
-    float windows=pow(noise(vec2(lightX*144.,4.)),8.)*night;
-    water+=vec3(1.,.65,.34)*windows*(.25+.65*wave)*exp(-abs(depth)*16.);
-    col=mix(col,water,smoothstep(-.002,.003,depth));
-    col+=vec3(1.,.73,.44)*windows*exp(-abs(depth)*300.);
-  }
- }
- // distant rain only dims and greys the scene here; the streaks, bands and bolt are on the front plane
- if(uRain>0.)col=mix(col,mix(vec3(.08,.1,.12),vec3(.62,.67,.72),day),uRain*.22*(.3+.7*horizon));
- // Resolve the shoreline in a fixed world frame. Wind and wave displacement
- // are confined to water so the banks and reeds never stretch as the user scrolls.
- if(uPlate.z>0.){
-   float aspectScale=min(1.,asp/0.666667);
-   vec2 tc=vec2(.5+(uv.x-.5)*aspectScale,(uv.y-waterY)*min(1.,.666667/asp)+uPlate.x);
-   tc=tc*.974+.013+clamp(uTilt,-1.,1.)*.009;
-   float depth=uPlate.x-tc.y;
-   float water=smoothstep(.005,.07,depth)*(1.-smoothstep(.14,.26,depth));
-   float air=smoothstep(.015,.30,-depth);
-   vec3 lake=texture2D(uLandscape,tc).rgb;
-   // Avoid distorting the reeds and shore. Wave crests move with the wind,
-   // while rain rings spread radially from local impacts in perspective.
-   if(water>.001){
-    float rough=clamp(uWind*.65,0.,1.);
-    vec2 drift=uCloudOffset*vec2(1.,-1.);
-    float wave=noise(tc*vec2(91.,330.)-drift*91.+vec2(0.,uTime*.63))-.5;
-    float ripple=noise(tc*vec2(35.,180.)-drift*54.-vec2(0.,uTime*.37))-.5;
-    float reflectivity=smoothstep(.05,.23,dot(lake,vec3(.2126,.7152,.0722))*(1.+night*1.9));
-    water*=reflectivity;
-    vec2 bent=tc+vec2(.0014*wave,.004*ripple+.002*wave)*water*(.45+rough*1.35);
-    lake=texture2D(uLandscape,bent).rgb;
-    float path=abs((uv.x-.5)*asp-mix(solarPos.x,uMoon.x/uMoon.z,night)+wave*.04);
-    float line=exp(-path*mix(45.,17.,rough))*pow(max(.0,ripple+wave*.5+.5),4.);
-    lake+=mix(direct*solarLight,vec3(.52,.73,1.)*lunarLight*(1.-cl),night)*line*water*.50;
-    lake+=water*(ripple+wave)*.062;
-    if(uRain>.01&&uOct>3.){
-      vec2 cell=tc*vec2(48.,143.);
-      float seed=hash(floor(cell));
-      float age=fract(uTime*(1.7+seed*.6)+seed*17.);
-      float radius=length(fract(cell)-.5);
-      float ring=exp(-abs(radius-age*.48)*52.)*(1.-age)*step(1.-uRain,seed);
-      lake+=vec3(.32,.38,.43)*ring*water;
-    }
-   }
-   if(uTransition<1.)lake=mix(texture2D(uPrior,tc).rgb,lake,uTransition);
-   lake*=mix(vec3(.88,.94,1.),vec3(1.06,.84,.65),dusk);
-   float blend=mix(.97,uPlate.y,air)*uPlate.z;
-   blend*=1.-solarLight*exp(-sd*39.)*smoothstep(.0,.034,-depth);
-   col=mix(col,lake,blend);
-   col+=vec3(.68,.78,1.)*uFlash*.32;
- }
- // fog, season tint, dither
- vec3 fogCol=mix(vec3(.08,.1,.13),vec3(.82,.85,.88),day);
- col=mix(col,fogCol,uFog*(.55+.45*horizon));
- col=mix(col,col*uTint,.22);
- col+=(hash(gl_FragCoord.xy+uTime)-.5)/255.;
+ col=mix(col,mix(vec3(.55,.46,.34),vec3(.03),uNight),uDust*.30*noise(vec2(uv.x*3.-uTime*.9,uv.y*4.)));
+ if(uRain>0.)col=mix(col,mix(vec3(.46,.51,.57),vec3(.035,.045,.062),uNight),uRain*.20*(1.-.4*uv.y));
+ vec2 v=uv-.5;col*=1.-dot(v,v)*.34;
+ col=enc(col);
+ col+=(hash(gl_FragCoord.xy+fract(uTime))-.5)/200.;
  gl_FragColor=vec4(col,1.);
 }`;
   const GLASS=`
@@ -369,7 +311,7 @@ void main(){
  // 4. fog: drifting mist banks between the viewer and the scene
  if(uFog>0.){
   float mist=fbm(vec2(uv.x*2.2+t*.05,uv.y*3.-t*.02),4.)*.6+fbm(vec2(uv.x*5.+t*.09,uv.y*7.),3.)*.4;
-  float fa=smoothstep(.38,.72,mist)*uFog*(.4+.5*(1.-uv.y))*(1.-.72*panel);
+  float fa=smoothstep(.38,.72,mist)*uFog*(.16+.34*(1.-uv.y))*(1.-.72*panel);
   vec3 fc=mix(vec3(.1,.12,.15),vec3(.86,.89,.92),uDay);col=col*(1.-fa)+fc*fa;alpha=alpha*(1.-fa)+fa;
  }
  // 5. lightning bolt in front of everything
@@ -383,7 +325,6 @@ void main(){
   let canvas=null,gl=null,prog=null,U={},w=1,h=1,scale=.66,lost=false,failed=false;
   // glass plane (front): its own context; the sky canvas is uploaded as a texture while it rains
   let gcanvas=null,ggl=null,gprog=null,GU={},gtexSky=null,gtexMask=null,gfailed=false,glassOn=false,maskSrc=null,maskDirty=true;
-  const TINT={spring:[1.05,.98,1.03],summer:[.97,1.05,1.0],autumn:[1.08,.97,.86],winter:[.9,.96,1.06]};
   function compile(g,type,src){const s=g.createShader(type);g.shaderSource(s,src);g.compileShader(s);if(!g.getShaderParameter(s,g.COMPILE_STATUS)){const e=g.getShaderInfoLog(s);g.deleteShader(s);throw Error(e)}return s}
   function program(g,frag,names){const p=g.createProgram();g.attachShader(p,compile(g,g.VERTEX_SHADER,VERT));g.attachShader(p,compile(g,g.FRAGMENT_SHADER,frag));g.linkProgram(p);
     if(!g.getProgramParameter(p,g.LINK_STATUS))throw Error(g.getProgramInfoLog(p));g.useProgram(p);
@@ -407,21 +348,36 @@ void main(){
     g.texImage2D(g.TEXTURE_2D,0,g.RGBA,256,256,0,g.RGBA,g.UNSIGNED_BYTE,data);
     g.uniform1i(U.uAir,1);g.activeTexture(g.TEXTURE0);
   }
-  let landscape=null,prior=null,loaded=null,received=0,lastKey='',blending=false,quality='rich';
-  function clearPrior(){
-    gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,prior);
-    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));
-    gl.activeTexture(gl.TEXTURE0);blending=false;
+  /* Texture slots: 0/2 photographs, 3/4 maps, 5/6 skies. Slot pairs swap roles; nothing is uploaded twice. */
+  let quality='rich',theatre=false;
+  const slots={photo:[null,null],map:[null,null],sky:[null,null]},have={sky:'',swapAt:-9,sceneAt:-9};
+  const UNIT={photo:[0,2],map:[3,4],sky:[5,6]},NAMES={photo:['uPhoto','uPhotoB'],map:['uMap','uMapB'],sky:['uSky','uSkyB']};
+  const bindings={photo:0,map:0,sky:0};
+  let now=null,before=null,skyNow='',clock=0;
+  function put(kind,source){ // the newest picture takes the other slot and becomes the current one
+    const i=bindings[kind]=1-bindings[kind];gl.activeTexture(gl.TEXTURE0+UNIT[kind][i]);gl.bindTexture(gl.TEXTURE_2D,slots[kind][i]);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,source);
+    gl.uniform1i(U[NAMES[kind][0]],UNIT[kind][i]);gl.uniform1i(U[NAMES[kind][1]],UNIT[kind][1-i]);gl.activeTexture(gl.TEXTURE0);
   }
   function setup(){
     const opts={alpha:false,antialias:false,depth:false,stencil:false,premultipliedAlpha:false,powerPreference:'low-power',preserveDrawingBuffer:true};
     gl=canvas.getContext('webgl',{...opts,failIfMajorPerformanceCaveat:true})||canvas.getContext('webgl',opts);
     if(!gl)throw Error('no webgl');
-    const r=program(gl,FRAG,['uRes','uTime','uSun','uEl','uCover','uCloudOffset','uWind','uStorm','uWet','uFog','uMoonPhase','uMoon','uTint','uTilt','uOct','uHeat','uCold','uRain','uSlant','uFlash','uBoltX','uSeed','uLandscape','uPlate','uAir','uHumidity','uDisc','uPrior','uTransition']);prog=r.p;U=r.u;
-    createLattice(gl);landscape=texture(gl,0);loaded=null;
-    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));
-    gl.uniform1i(U.uLandscape,0);
-    prior=texture(gl,2);gl.uniform1i(U.uPrior,2);clearPrior();
+    const r=program(gl,FRAG,['uRes','uTime','uPhoto','uPhotoB','uMap','uMapB','uSky','uSkyB','uAir','uView','uViewB','uGaze','uLook','uLookB','uOwn','uOwnB','uGain','uShift','uZoom','uSwap','uSkySwap','uSteps','uTop','uTopB','uFlip','uKey','uAmb','uSide','uSat','uNight','uDusk','uCover','uWet','uRain','uFog','uHaze','uSnow','uWind','uFlash','uBoltX','uSeed','uDust','uCloudOffset','uHumidity','uMoon']);prog=r.p;U=r.u;
+    createLattice(gl);const blank=new Uint8Array([0,0,0,255]);
+    for(const kind in slots)for(let i=0;i<2;i++){slots[kind][i]=texture(gl,UNIT[kind][i]);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,blank);gl.uniform1i(U[NAMES[kind][i]],UNIT[kind][i])}
+    gl.activeTexture(gl.TEXTURE0);bindings.photo=bindings.map=bindings.sky=0;have.sky='';have.sceneAt=have.swapAt=-9;before=null;
+    if(now){const keep=now;now=null;setScene(keep,true)}
+    if(skyNow){const k=skyNow;skyNow='';setSky(k.key,k.image,true)}
+  }
+  /* scene: {id,photo,map,look:[horizon,focusX,subject,water],own:[r,g,b],gain,top,aspect} — decoded images only */
+  function setScene(scene,instant){
+    if(!gl||lost){now=scene;return}
+    put('photo',scene.photo);put('map',scene.map);before=now&&!instant?now:null;now=scene;have.sceneAt=instant||!before?-9:clock;
+  }
+  function setSky(key,image,instant){
+    if(skyNow&&skyNow.key===key)return;skyNow={key,image};if(!gl||lost)return;
+    const first=!have.sky;put('sky',image);have.sky=key;have.swapAt=instant||first?-9:clock;
   }
   function setupGlass(){
     if(gcanvas||gfailed)return;
@@ -442,7 +398,7 @@ void main(){
       canvas=document.createElement('canvas');canvas.id='nature-sky-gl';canvas.setAttribute('aria-hidden','true');
       const sky=document.getElementById('nature-sky');if(sky)document.body.insertBefore(canvas,sky);else document.body.appendChild(canvas);
       canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;api.ok=false;show(false)},false);
-      canvas.addEventListener('webglcontextrestored',()=>{try{setup();lost=false;api.ok=true;resize(w,h,quality);maskDirty=true;if(root.WxFx)root.WxFx.refresh()}catch(e){fail(e)}},false);
+      canvas.addEventListener('webglcontextrestored',()=>{try{lost=false;setup();api.ok=true;resize(w,h,quality);maskDirty=true;if(root.WxFx)root.WxFx.refresh()}catch(e){fail(e)}},false);
       setup();api.ok=true;setupGlass();
     }catch(e){fail(e)}
     return api.ok;
@@ -451,9 +407,11 @@ void main(){
   function resize(W,H,level){
     w=Math.max(1,W|0);h=Math.max(1,H|0);
     quality=level;
-    // Pixel ceilings apply only to the background and glass, never to UI text.
-    scale=Math.min(level==='subtle'?.65:level==='balanced'?.77:.92,
-      Math.sqrt((level==='subtle'?205000:level==='balanced'?350000:580000)/(w*h)));
+    // Pixel ceilings apply only to the background and glass, never to UI text. With the interface away the
+    // picture is the whole point, so it gets three times the budget.
+    const dpr=Math.min(root.devicePixelRatio||1,theatre?2.4:1.5);
+    scale=Math.min(dpr*(level==='subtle'?.62:level==='balanced'?.82:1),
+      Math.sqrt((theatre?(level==='subtle'?520000:level==='balanced'?1000000:1900000):(level==='subtle'?230000:level==='balanced'?380000:620000))/(w*h)));
     if(!canvas)return;
     canvas.style.width=w+'px';canvas.style.height=h+'px';
     canvas.width=Math.max(2,Math.round(w*scale));canvas.height=Math.max(2,Math.round(h*scale));
@@ -462,53 +420,50 @@ void main(){
   }
   function setMask(cv){maskSrc=cv;maskDirty=true}
   function show(on){if(canvas)canvas.style.display=on?'':'none';if(!on&&gcanvas){gcanvas.style.display='none';glassOn=false}}
-  // s: {time, elevation, azimuth, hourAngle, moonPhase, cover, wind, mode, season, tilt:{x,y}, level, fog}
+  const clamp=(v,a,b)=>v<a?a:v>b?b:v,ramp=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)},mixv=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
+  /* Light on the place. Every value is a function of sun height, cloud and weather, so it never jumps. */
+  function light(s){
+    const el=s.elevation,cover=clamp(s.cover||0,0,1),m=s.mode||'clear',rain=clamp(s.rain||0,0,1),stormy=['storm','typhoon','hail','heavy'].includes(m)?1:0;
+    const night=1-ramp(-11,-5,el),dusk=ramp(-9,-1,el)*(1-ramp(4,16,el)),gray=ramp(.55,.95,cover);
+    let key=mixv([1.02,.99,.92],[.50,.53,.57],gray),amb=mixv([.13,.16,.20],[.40,.43,.47],gray);
+    key=mixv(key,mixv([1.22,.66,.28],[.46,.38,.38],gray),dusk);amb=mixv(amb,mixv([.17,.15,.24],[.24,.24,.30],gray),dusk);
+    const low=1-ramp(-8,4,el);key=mixv(key,[.20,.18,.27],low*(1-night));amb=mixv(amb,[.16,.16,.26],low*(1-night));
+    const moon=s.moonUp||0;key=mixv(key,[.016+.030*moon,.026+.044*moon,.062+.078*moon],night);amb=mixv(amb,[.013,.021,.052],night);
+    const dim=1-.34*rain-.24*stormy;key=key.map(v=>v*dim);amb=amb.map(v=>v*(1-.20*stormy));
+    return{key,amb,night,dusk,sat:(1.06-.26*gray-.16*rain-.10*stormy)*(1-.38*night),side:(.95-.8*gray)*(1-.4*night),
+      haze:(.08+.26*ramp(.75,1,(s.humidity||60)/100)+.16*gray+.20*dusk+.85*rain+(m==='heat'?.35:0)+(m==='typhoon'?.8:0)),
+      fog:m==='fog'?.95:clamp(s.fog||0,0,.35)*.8,dust:m==='wind'?.6:m==='typhoon'?.45:0,snow:m==='snow'?1:0,wet:m==='snow'?0:clamp(rain*1.6,0,1)};
+  }
+  /* Which photographed sky belongs to this moment. */
+  function skyFor(s){
+    const m=s.mode||'clear',c=s.cover||0,el=s.elevation;
+    if(['storm','typhoon','hail','heavy'].includes(m))return'storm';
+    if(['rain','drizzle','fog','snow'].includes(m))return el>-6&&el<5&&m==='drizzle'?'glow':'gray';
+    if(c>.86)return'gray';
+    if(el>-9&&el<=-1.5)return c>.30?'glow':'dusk';
+    if(el>-1.5&&el<9)return c>.62?'glow':'gold';
+    return c<.16?'clear':c<.52?'fair':'cloud';
+  }
+  // s: {time, elevation, azimuth, hourAngle, moonPhase, cover, wind, mode, season, level, fog, camera}
   function render(s){
-    if(!gl||lost||!api.ok)return false;
-    const rad=Math.PI/180,el=s.elevation,az=(s.azimuth==null?180:s.azimuth)*rad;
-    // The view is a narrow window facing south; azimuth is compressed so the sun stays in frame like the v341 plates.
-    const aspect=w/h;
-    const sx=-Math.sin(az)*Math.min(aspect*.346,.5),sy=Math.sin(el*rad)*.627,sz=1;
-    const sl=Math.hypot(sx,sy,sz)||1;
-    const ph=s.moonPhase||0,ha=(s.hourAngle||0)-ph*Math.PI*2;
-    const mx=Math.sin(ha)*Math.min(aspect*.34,.5),my=Math.cos(ha)*.408,mz=1,ml=Math.hypot(mx,my,mz)||1;
-    const m=s.mode||'clear',stormy=['storm','typhoon','hail','heavy'].includes(m)?1:0,wet=['drizzle','rain','heavy','storm','typhoon','hail'].includes(m)?1:0;
-    const tint=TINT[s.season]||TINT.spring,oct=s.level==='subtle'?3:s.level==='balanced'?4:5;
-    // Keep the last shoreline while its replacement decodes. Only retain a
-    // second full-size texture during an actual crossfade, never on subtle.
-    const now=s.time||0;
-    if(s.photo && loaded!==s.photo){
-      if(loaded&&!s.still&&s.level!=='subtle'){
-        const old=landscape;landscape=prior;prior=old;
-        gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,prior);gl.activeTexture(gl.TEXTURE0);
-        blending=true;
-      }
-      gl.bindTexture(gl.TEXTURE_2D,landscape);
-      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
-      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,s.photo);
-      received=now;loaded=s.photo;lastKey=s.photoKey;
-    }
-    const line=({day:.27,night:.45,storm:.24,overcast:.31,winter:.44})[lastKey]||.3;
-    const mix=blending&&!s.still?Math.min(1,Math.max(0,(now-received)*1.25)):1;
-    if(blending&&mix===1)clearPrior();
-    gl.uniform1f(U.uTransition,mix*mix*(3-2*mix));
-    gl.uniform1f(U.uDisc,s.hideDisc?0:1);
-    gl.uniform1f(U.uHumidity,Math.max(0,Math.min(1,(s.humidity||0)/100)));
-    gl.uniform3f(U.uPlate,line,lastKey==='day'?.12:stormy?.39:.22,loaded?1:0);
-    gl.uniform2f(U.uRes,canvas.width,canvas.height);
-    gl.uniform1f(U.uTime,s.time||0);
-    gl.uniform3f(U.uSun,sx/sl,sy/sl,sz/sl);gl.uniform1f(U.uEl,el);
-    gl.uniform1f(U.uCover,Math.max(0,Math.min(1,s.cover||0)));
-    gl.uniform2f(U.uCloudOffset,s.cloudX||0,s.cloudZ||0);
-    gl.uniform1f(U.uWind,Math.max(0,Math.min(6,(s.wind||0)/20)));
-    gl.uniform1f(U.uStorm,stormy);gl.uniform1f(U.uWet,wet);
-    gl.uniform1f(U.uFog,m==='fog'?.75:Math.max(0,Math.min(.35,s.fog||0)));
-    gl.uniform1f(U.uMoonPhase,ph);gl.uniform3f(U.uMoon,mx/ml,my/ml,mz/ml);
-    gl.uniform3f(U.uTint,tint[0],tint[1],tint[2]);
-    gl.uniform2f(U.uTilt,s.tilt?s.tilt.x:0,s.tilt?s.tilt.y:0);
-    gl.uniform1f(U.uOct,oct);gl.uniform1f(U.uHeat,m==='heat'?1:0);gl.uniform1f(U.uCold,m==='cold'||m==='snow'?1:0);
-    const rain=Math.max(0,Math.min(1,s.rain||0)),slant=Math.max(-1.6,Math.min(1.6,s.slant||0));
-    gl.uniform1f(U.uRain,rain);gl.uniform1f(U.uSlant,slant);gl.uniform1f(U.uFlash,Math.max(0,Math.min(1,s.flash||0)));gl.uniform1f(U.uBoltX,s.boltX==null?.5:s.boltX);gl.uniform1f(U.uSeed,(s.boltSeed||0)+1);
+    if(!gl||lost||!api.ok)return false;clock=s.time||0;
+    if(!now||!skyNow)return false;
+    const ph=s.moonPhase||0,ha=(s.hourAngle||0)-ph*Math.PI*2,moonEl=8+Math.cos(ha)*30,L=light({...s,moonUp:(.5-.5*Math.cos(ph*Math.PI*2))*ramp(2,14,moonEl)*(1-.8*clamp(s.cover||0,0,1))}),C=s.camera,fade=(at,len)=>s.still?1:clamp((clock-at)/len,0,1),swap=before?fade(have.sceneAt,1.5):1,sk=fade(have.swapAt,2.6);
+    if(before&&swap>=1)before=null;
+    const f3=(n,v)=>gl.uniform3f(U[n],v[0],v[1],v[2]),f4=(n,v)=>gl.uniform4f(U[n],v[0],v[1],v[2],v[3]);
+    gl.uniform2f(U.uRes,canvas.width,canvas.height);gl.uniform1f(U.uTime,clock);
+    f4('uView',C.view);f4('uViewB',C.viewB||C.view);f4('uGaze',C.gaze);const old=before||now;
+    f4('uLook',now.look);f4('uLookB',old.look);f3('uOwn',now.own);f3('uOwnB',old.own);gl.uniform2f(U.uGain,now.gain,old.gain);gl.uniform1f(U.uTop,now.top);gl.uniform1f(U.uTopB,old.top);
+    gl.uniform2f(U.uShift,C.shift[0],C.shift[1]);gl.uniform1f(U.uZoom,C.zoom);
+    gl.uniform1f(U.uSwap,before?swap*swap*(3-2*swap):1);gl.uniform1f(U.uSkySwap,sk*sk*(3-2*sk));
+    gl.uniform1f(U.uSteps,s.level==='subtle'?5:theatre?(s.level==='balanced'?10:15):7);gl.uniform1f(U.uFlip,C.flip);
+    f3('uKey',L.key);f3('uAmb',L.amb);gl.uniform3f(U.uSide,1,.55,L.side);
+    gl.uniform1f(U.uSat,L.sat);gl.uniform1f(U.uNight,L.night);gl.uniform1f(U.uDusk,L.dusk);gl.uniform1f(U.uCover,clamp(s.cover||0,0,1));
+    const rain=clamp(s.rain||0,0,1),slant=clamp(s.slant||0,-1.6,1.6);
+    gl.uniform1f(U.uWet,L.wet);gl.uniform1f(U.uRain,rain);gl.uniform1f(U.uFog,L.fog);gl.uniform1f(U.uHaze,L.haze);gl.uniform1f(U.uSnow,L.snow);gl.uniform1f(U.uDust,L.dust);
+    gl.uniform1f(U.uWind,clamp((s.wind||0)/20,0,6));gl.uniform2f(U.uCloudOffset,s.cloudX||0,s.cloudZ||0);gl.uniform1f(U.uHumidity,clamp((s.humidity||0)/100,0,1));
+    gl.uniform1f(U.uFlash,clamp(s.flash||0,0,1));gl.uniform1f(U.uBoltX,s.boltX==null?.5:s.boltX);gl.uniform1f(U.uSeed,(s.boltSeed||0)+1);
+    f4('uMoon',[C.gazeMid+Math.sin(ha)*12,moonEl,ph,L.night*ramp(2,9,moonEl)]);
     gl.drawArrays(gl.TRIANGLES,0,3);
     renderGlass(s,rain,slant);
     return true;
@@ -527,6 +482,6 @@ void main(){
     ggl.uniform1f(GU.uBoltX,s.boltX==null?.5:s.boltX);ggl.uniform1f(GU.uSeed,(s.boltSeed||0)+1);ggl.uniform1f(GU.uDay,Math.max(0,Math.min(1,(s.elevation+8)/20)));ggl.uniform1f(GU.uFog,fog);ggl.uniform1f(GU.uHeat,heat);
     ggl.clearColor(0,0,0,0);ggl.clear(ggl.COLOR_BUFFER_BIT);ggl.drawArrays(ggl.TRIANGLES,0,3);
   }
-  const api={ok:false,init,resize,render,show,setMask,glassActive:()=>glassOn,canvas:()=>canvas,glassCanvas:()=>gcanvas,_debug:()=>({ok:api.ok,lost,failed,scale,size:canvas?[canvas.width,canvas.height]:null,glass:{on:glassOn,failed:gfailed,size:gcanvas?[gcanvas.width,gcanvas.height]:null}})};
+  const api={ok:false,init,resize,render,show,setMask,setScene,setSky,skyFor,light,theatre(on){if(theatre===!!on)return;theatre=!!on;resize(w,h,quality)},busy:()=>!!before||clock-have.swapAt<2.6,scene:()=>now,glassActive:()=>glassOn,canvas:()=>canvas,glassCanvas:()=>gcanvas,_debug:()=>({ok:api.ok,lost,failed,scale,size:canvas?[canvas.width,canvas.height]:null,glass:{on:glassOn,failed:gfailed,size:gcanvas?[gcanvas.width,gcanvas.height]:null}})};
   root.SkyGL=api;
 })(window);

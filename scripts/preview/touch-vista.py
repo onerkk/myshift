@@ -1,0 +1,89 @@
+"""Real touches on the local scenery: the header window, the Today window and the full panorama.
+   Photos of places come from Wikimedia; this check serves local copies (PHOTOS=folder with <id>.jpg) or a drawn stand-in, so nothing is downloaded.
+   python3 -m http.server 8765 --directory .   then   python3 scripts/preview/touch-vista.py [outdir]"""
+import asyncio,io,json,os,sys,urllib.parse
+from playwright.async_api import async_playwright
+ROOT=os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))));OUT=sys.argv[1] if len(sys.argv)>1 else '/tmp/vista';os.makedirs(OUT,exist_ok=True)
+PHOTOS=os.environ.get('PHOTOS','');STUB=open(ROOT+'/scripts/preview/fb-stub.js').read();ITEMS={r[5]:r for r in json.load(open(ROOT+'/images/scene/index.json'))['items']};ok=bad=0
+def check(name,c,more=''):
+    global ok,bad
+    if c: ok+=1
+    else: bad+=1;print('✗',name,more)
+def drawn():
+    from PIL import Image,ImageDraw
+    im=Image.new('RGB',(1280,853),(150,190,225));d=ImageDraw.Draw(im);d.rectangle((0,560,1280,853),fill=(96,120,70));d.rectangle((430,300,850,600),fill=(178,84,60));b=io.BytesIO();im.save(b,'JPEG');return b.getvalue()
+DRAWN=drawn()
+WX="""(la,lo,t)=>{const T=Date.now(),h=[...Array(48)].map((_,i)=>{const d=new Date(T+i*36e5);d.setMinutes(0,0,0);const p=x=>String(x).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':00'}),a=v=>h.map(()=>v);
+ wxData={temp:22,code:2,source:'Open-Meteo',provider:'open-meteo',updatedAt:T,sourceTime:T,lat:la,lon:lo,locationSource:'manual',place:{town:t,display:t},hTime:h,hTemp:a(22),hCode:a(2),hPrec:a(20),hRain:a(0),hWind:a(9),hGust:a(18),hHum:a(66),hCloud:a(40),hPopSource:a('cwa'),_cwaScope:'town',days:h.slice(0,7).map((x,i)=>({date:x.slice(0,10),code:2,hi:26,lo:18}))};render()}"""
+async def page(b,w=360,h=703,dpr=1,init='',photos=True,index=True,rm='no-preference',time='2026-12-24T10:20:00+08:00',wiki=None,sw='block'):
+    c=await b.new_context(viewport={'width':w,'height':h},device_scale_factor=dpr,is_mobile=w<900,has_touch=True,locale='zh-TW',timezone_id='Asia/Taipei',service_workers=sw,reduced_motion=rm);g=await c.new_page();g.er=[];g.asked=[]
+    g.on('pageerror',lambda e:g.er.append(str(e)[:300]));g.on('console',lambda m:g.er.append(m.text[:200]) if m.type=='error' and 'ERR_FAILED' not in m.text and '404' not in m.text else None)
+    async def rt(r):
+        u=r.request.url
+        if '/vendor/firebase/' in u: return await r.fulfill(body=STUB if 'app-compat' in u else '',content_type='application/javascript')
+        if 'wikimedia.org/wikipedia' in u:
+            g.asked.append(u)
+            if not photos: return await r.abort()
+            n=urllib.parse.unquote(u.split('?')[0]).split('/');f=(n[-2] if '/thumb/' in u else n[-1]).replace('_',' ');p=os.path.join(PHOTOS,str((ITEMS.get(f) or ['none'])[0])+'.jpg')
+            return await r.fulfill(body=open(p,'rb').read() if PHOTOS and os.path.exists(p) else DRAWN,content_type='image/jpeg',headers={'access-control-allow-origin':'*'})
+        if 'wikipedia.org' in u:
+            g.asked.append(u);return await (r.fulfill(json=wiki,headers={'access-control-allow-origin':'*'}) if wiki else r.abort())
+        if 'images/scene/index.json' in u and not index: return await r.abort()
+        return await (r.continue_() if u.startswith(('http://localhost:8765','data:','blob:')) else r.abort())
+    await g.route('**/*',rt);await g.add_init_script(path=ROOT+'/scripts/preview/seed.js') if os.path.exists(ROOT+'/scripts/preview/seed.js') else await g.add_init_script("if(!localStorage.getItem('sb_s'))localStorage.setItem('sb_s',JSON.stringify({step:'cal',unit:'研磨股C班',rt:'4on2off',sd:'2026-12-01',yr:2026,mo:12}))")
+    if init: await g.add_init_script(init)
+    await g.clock.set_fixed_time(time);await g.goto('http://localhost:8765/index.html');await g.wait_for_timeout(2600);return c,g
+V=lambda g,s:g.evaluate(s)
+async def ready(g,ms=14000):
+    try: await g.wait_for_function("window.MyShiftVista&&MyShiftVista.ready&&getComputedStyle(document.getElementById('nature-sky')).opacity<.05",timeout=ms);return True
+    except Exception: return False
+async def main():
+    async with async_playwright() as p:
+        b=await p.chromium.launch(args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'])
+        # 1. no place chosen yet: still a real, named scene
+        c,g=await page(b);check('without a place a famous scene is shown',await ready(g) and await V(g,"!MyShiftVista.shown.generic"),await V(g,"JSON.stringify([MyShiftVista.ready,MyShiftVista.sites.length])"));check('and it says how to get a local one','選好地點' in await V(g,"document.querySelector('[data-vista-cap]').textContent"))
+        # 2. a place is known
+        await g.evaluate("a=>("+WX+")(...a)",[23.319,120.266,'鹽水區']);await g.wait_for_timeout(1200);check('the scene moves to the chosen place',await ready(g) and await V(g,"MyShiftVista.shown.distance<16"),await V(g,"MyShiftVista.shown&&MyShiftVista.shown.zh+MyShiftVista.shown.distance"))
+        kinds=await V(g,"new Set(MyShiftVista.sites.map(s=>s.kind)).size");check('nearby list is long and mixed',await V(g,"MyShiftVista.sites.length")>=8 and kinds>=4,kinds)
+        n=len(g.asked);await V(g,"render();render()");await g.wait_for_timeout(500);check('drawing the page again asks for nothing',len(g.asked)==n)
+        await V(g,"document.querySelector('[data-vista-window]').scrollIntoView({block:'center'})");await g.wait_for_timeout(1800)
+        cov=await V(g,"(()=>{const r=document.querySelector('[data-vista-window]').getBoundingClientRect(),o=[];for(const fx of[.3,.5,.7])for(const fy of[.3,.45,.6]){const e=document.elementFromPoint(r.left+r.width*fx,r.top+r.height*fy);o.push(e.closest('button,h3,p')?1:0)}return o.reduce((a,b)=>a+b,0)})()");check('nothing covers the middle of the window',cov==0,cov);await g.screenshot(path=OUT+'/window.jpg',type='jpeg',quality=84)
+        # 3. panorama by the header chip
+        await V(g,"scrollTo(0,0)");await g.wait_for_timeout(300);await g.tap('.x-site');await g.wait_for_timeout(1500);check('the header window opens the panorama',await V(g,"MyShiftVista.isOpen"))
+        check('the interface is out of the way',float(await V(g,"getComputedStyle(document.getElementById('app')).opacity"))<.05 and await V(g,"document.getElementById('app').inert"))
+        cdp=await c.new_cdp_session(g)
+        async def T(k,pts): await cdp.send('Input.dispatchTouchEvent',{'type':k,'touchPoints':[{'x':x,'y':y} for x,y in pts]})
+        async def drag(a,z,s=10,gap=18):
+            await T('touchStart',[a])
+            for q in range(1,s+1): await T('touchMove',[(a[0]+(z[0]-a[0])*q/s,a[1]+(z[1]-a[1])*q/s)]);await g.wait_for_timeout(gap)
+            await T('touchEnd',[])
+        a0=await V(g,"MyShiftVista._cam.pan");await drag((250,320),(190,322));await g.wait_for_timeout(500);a1=await V(g,"MyShiftVista._cam.pan");check('a drag looks around',a1>a0,(a0,a1));i0=await V(g,"MyShiftVista.index")
+        check('a short drag stays at this place',i0==await V(g,"MyShiftVista.index"))
+        for _ in range(9):
+            await drag((330,320),(30,322),8,14);await g.wait_for_timeout(260)
+            if await V(g,"MyShiftVista.index")!=i0: break
+        await g.wait_for_timeout(1500);check('pulling past the edge goes to the next place',await V(g,"MyShiftVista.index")!=i0);await ready(g)
+        await g.evaluate("document.querySelector('.x-vista').classList.remove('quiet')")
+        await g.tap('.x-vista [data-light=night]');await g.wait_for_timeout(1600);check('night can be tried, and is labelled as simulated','模擬' in await V(g,"document.querySelector('.x-vista .say').textContent+document.querySelector('.x-vista .by').textContent"));await g.screenshot(path=OUT+'/night.jpg',type='jpeg',quality=84)
+        await g.tap('.x-vista [data-site="2"]');await g.wait_for_timeout(1800);check('a thumbnail goes straight there',await V(g,"MyShiftVista.index")==2)
+        by=await V(g,"(()=>{const a=document.querySelector('.x-vista .by a');return a?[a.textContent,a.href]:null})()");check('the photographer is credited with a link',by and by[0] and by[1].startswith('https://commons.wikimedia.org/wiki/File:'),by)
+        await g.tap('.x-vista [data-v=pin]');pin=await V(g,"localStorage.getItem('myshift.vista.pin')");check('a place can be pinned',pin==await V(g,"MyShiftVista.shown.id"),pin)
+        await g.tap('.x-vista [data-v=info]');await g.wait_for_timeout(500);check('the introduction opens and survives no network',await V(g,"!document.querySelector('.x-vista .about').hidden&&document.querySelector('.x-vista .about').textContent.length>6"))
+        await g.touchscreen.tap(180,250);await g.wait_for_timeout(250);check('a tap outside closes it',await V(g,"document.querySelector('.x-vista .about').hidden"))
+        await g.wait_for_timeout(6200);check('left alone, the buttons fade and only the place remains',await V(g,"document.querySelector('.x-vista').classList.contains('quiet')"));await g.screenshot(path=OUT+'/quiet.jpg',type='jpeg',quality=84)
+        await g.touchscreen.tap(180,300);await g.wait_for_timeout(300);check('one tap brings them back',not await V(g,"document.querySelector('.x-vista').classList.contains('quiet')"))
+        small=await V(g,"[...document.querySelectorAll('.x-vista button')].filter(e=>{const r=e.getBoundingClientRect();return r.width&&(r.height<43||r.width<34)}).map(e=>e.getAttribute('aria-label'))");check('buttons are big enough to press',not small,small)
+        await g.keyboard.press('Escape');await g.wait_for_timeout(900);check('leaving restores the app and the live weather',not await V(g,"MyShiftVista.isOpen") and not await V(g,"document.getElementById('app').inert") and float(await V(g,"getComputedStyle(document.getElementById('app')).opacity"))>.95);check('no page errors',not g.er,g.er);await c.close()
+        # 4. pinned place and last place are used at the next start, before any weather arrives
+        c,g=await page(b,init=f"localStorage.setItem('myshift.vista.pin','{pin}');localStorage.setItem('myshift.vista.at','23.32,120.27')");check('next start opens on the pinned place at once',await ready(g) and await V(g,"MyShiftVista.shown.id")==pin,await V(g,"(MyShiftVista.shown||{}).zh"));await c.close()
+        # 5. failures
+        c,g=await page(b,photos=False,init="localStorage.setItem('myshift.vista.at','23.32,120.27')");check('photos unreachable: the built-in scene',await ready(g) and await V(g,"MyShiftVista.shown.id")=='lagoon',await V(g,"(MyShiftVista.shown||{}).id"));big={u for u in g.asked if '/250px-' not in u};check('tries a few, not all',len(big)<=5,len(big));await c.close()
+        c,g=await page(b,index=False,init="localStorage.setItem('myshift.vista.at','23.32,120.27')");check('index unreachable: still a scene, no crash',await ready(g) and not g.er,g.er);await c.close()
+        c,g=await page(b,init="const o=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(k,...a){return /webgl/.test(k)?null:o.call(this,k,...a)}");await g.evaluate("a=>("+WX+")(...a)",[23.319,120.266,'鹽水區']);await g.wait_for_timeout(1500);px=await V(g,"(()=>{const c=document.getElementById('nature-sky'),x=c.getContext('2d').getImageData(c.width/2|0,c.height*.8|0,1,1).data;return[...x]})()");check('no WebGL: the still background is drawn',px[3]==255 and not g.er,(px,g.er));await g.screenshot(path=OUT+'/nogl.jpg',type='jpeg',quality=80);await c.close()
+        c,g=await page(b,rm='reduce',init="localStorage.setItem('myshift.vista.at','23.32,120.27')");await g.wait_for_timeout(2500);check('reduced motion: scene without movement',await ready(g));k=await V(g,"MyShiftVista._cam.x");await g.wait_for_timeout(700);check('and it holds still',k==await V(g,"MyShiftVista._cam.x"));await c.close()
+        # 6. widths
+        for w,h in [(320,640),(412,915),(703,360),(1440,900)]:
+            c,g=await page(b,w,h,init="localStorage.setItem('myshift.vista.at','23.32,120.27')");await g.evaluate("a=>("+WX+")(...a)",[23.319,120.266,'鹽水區']);await ready(g);await V(g,"MyShiftVista.enter()");await g.wait_for_timeout(1500)
+            o=await V(g,"(()=>{const o=[];document.querySelectorAll('.x-vista button,.x-vista h2,.x-vista p').forEach(e=>{const r=e.getBoundingClientRect();if(r.width&&!e.closest('.strip')&&!e.matches('.say')&&(r.right>innerWidth+1||r.left<-1||r.bottom>innerHeight+1||r.top<-1))o.push((e.className||e.dataset.v||e.tagName)+Math.round(r.right))});const a=[...document.querySelectorAll('.x-vista .lights>*,.x-vista .hr>*,.x-vista .strip')].map(e=>e.getBoundingClientRect());for(let i=0;i<a.length;i++)for(let j=i+1;j<a.length;j++)if(a[i].width&&a[j].width&&a[i].left<a[j].right-1&&a[j].left<a[i].right-1&&a[i].top<a[j].bottom-1&&a[j].top<a[i].bottom-1)o.push('overlap'+i+j);return o})()");check(f'panorama fits {w}x{h}',not o and not g.er,(o,g.er));await g.screenshot(path=f'{OUT}/p{w}.jpg',type='jpeg',quality=84);await c.close()
+        print(f'{ok} ok, {bad} bad');await b.close()
+asyncio.run(main())

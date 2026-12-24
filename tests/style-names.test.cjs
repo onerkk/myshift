@@ -16,5 +16,5 @@ test('selectors that force whole-page work stay out: :has() on inline style',()=
   assert.deepEqual(bad,[]);
 });
 test('every endless drawing loop asks the shared "covered" check',()=>{
-  const root=path.join(__dirname,'..');for(const f of ['nature-effects.js','v4/orrery.js','v4/board.js','v4/landmark-stage.js','v4/ribbon.js'])assert.match(fs.readFileSync(path.join(root,f),'utf8'),/MyShiftCovered/,f);
+  const root=path.join(__dirname,'..');for(const f of ['nature-effects.js','v4/orrery.js','v4/board.js','v4/ribbon.js'])assert.match(fs.readFileSync(path.join(root,f),'utf8'),/MyShiftCovered/,f);
 });

@@ -42,8 +42,7 @@ test('Cloud amount and rainfall are independent. An amount alone cannot create r
 function capture(){
   const fields={},handlers={},uploads=[];
   const gl=new Proxy({
-    TEXTURE0:100,TEXTURE1:101,TEXTURE2:102,
-    getUniformLocation:(_,name)=>name,
+    TEXTURE0:100,getUniformLocation:(_,name)=>name,
     texImage2D(...args){uploads.push(args.at(-1))},
     getProgramParameter:()=>true,getShaderParameter:()=>true
   },{get(t,k){
@@ -58,32 +57,46 @@ function capture(){
   assert.ok(sky.init());sky.resize(390,830,'rich');
   return {sky,fields,uploads,handlers};
 }
-test('Volume lattice is seamless, reused across frames and initialized again after context loss',()=>{
-  const {sky,fields,uploads,handlers}=capture();
-  const field=uploads.find(x=>x.length===256*256*4);
-  assert.ok(field);
-  for(const [x,y] of [[0,0],[45,93],[251,255],[254,14]]){
-    assert.equal(field[(256*y+x)*4+1],field[((y+17)%256*256+(x+37)%256)*4]);
-  }
-  const state={time:5,elevation:35,azimuth:123,humidity:82,cover:.57,cloudX:.25,cloudZ:-.1};
-  sky.render(state);sky.render({...state,time:6});
-  assert.deepEqual(fields.uHumidity,[.82]);assert.deepEqual(fields.uCover,[.57]);
-  assert.deepEqual(fields.uCloudOffset,[.25,-.1]);
-  assert.equal(uploads.filter(x=>x.length===field.length).length,1);
-  handlers['nature-sky-glwebglcontextlost']({preventDefault(){}});
-  assert.equal(sky.render(state),false);
-  handlers['nature-sky-glwebglcontextrestored']();
-  assert.equal(sky.render(state),true);
-  assert.equal(uploads.filter(x=>x.length===field.length).length,2);
-});
-test('The old shoreline remains until the next is ready, with instant hand-off for reduced motion',()=>{
+const place=(id,n=0)=>({id,photo:{id:id+'-photo'},map:{id:id+'-map'},look:[.3,.5,.4,n],own:[.6,.7,.8],gain:1,top:1});
+const view={view:[.1,0,.4,1.4],gaze:[0,-10,40,70],gazeMid:20,shift:[.01,0],zoom:1,flip:1};
+const moment={time:5,elevation:35,azimuth:123,humidity:82,cover:.57,cloudX:.25,cloudZ:-.1,camera:view};
+test('Nothing is drawn until a real place and a sky are both ready, then weather reaches the picture',()=>{
   const {sky,fields}=capture();
-  const state={time:5,elevation:13,photoKey:'day',photo:{}};
-  sky.render(state);assert.equal(fields.uPlate[2],1);
-  sky.render({...state,photo:null,photoKey:'storm'});assert.equal(fields.uPlate[0],.27);
-  const next={...state,photo:{},photoKey:'storm'};
-  sky.render(next);assert.equal(fields.uTransition[0],0);
-  sky.render({...next,time:5.4});assert.ok(Math.abs(fields.uTransition[0]-.5)<.001);
-  sky.render({...next,time:6});assert.equal(fields.uTransition[0],1);
-  sky.render({...state,still:true,photo:{}});assert.equal(fields.uTransition[0],1);
+  assert.equal(sky.render(moment),false);
+  sky.setScene(place('a'));assert.equal(sky.render(moment),false);
+  sky.setSky('fair',{});assert.equal(sky.render(moment),true);
+  assert.deepEqual(fields.uHumidity,[.82]);assert.deepEqual(fields.uCover,[.57]);assert.deepEqual(fields.uCloudOffset,[.25,-.1]);
+  assert.deepEqual(fields.uSwap,[1]);assert.deepEqual(fields.uSkySwap,[1]);
+});
+test('The old place stays until the next one has faded in, and reduced motion changes at once',()=>{
+  const {sky,fields}=capture();
+  sky.setSky('fair',{});sky.setScene(place('a'));sky.render(moment);
+  sky.setScene(place('b',1));sky.render(moment);
+  assert.equal(fields.uSwap[0],0);assert.equal(fields.uLook[3],1);assert.equal(fields.uLookB[3],0);assert.equal(sky.busy(),true);
+  sky.render({...moment,time:5.75});assert.ok(Math.abs(fields.uSwap[0]-.5)<.01);
+  sky.render({...moment,time:7});assert.equal(fields.uSwap[0],1);
+  sky.setScene(place('c'));sky.render({...moment,time:8,still:true});assert.equal(fields.uSwap[0],1);
+  sky.setScene(place('d'),true);sky.render({...moment,time:9});assert.equal(fields.uSwap[0],1);
+});
+test('A lost graphics context stops drawing and restores both pictures without asking the network again',()=>{
+  const {sky,uploads,handlers}=capture();const a=place('a'),image={id:'sky'};
+  sky.setSky('fair',image);sky.setScene(a);assert.equal(sky.render(moment),true);
+  handlers['nature-sky-glwebglcontextlost']({preventDefault(){}});assert.equal(sky.render(moment),false);
+  const from=uploads.length;handlers['nature-sky-glwebglcontextrestored']();assert.equal(sky.render(moment),true);
+  const again=uploads.slice(from);assert.ok(again.includes(a.photo)&&again.includes(a.map)&&again.includes(image));
+});
+test('Each kind of weather and sun height asks for a sky that exists',()=>{
+  const {sky}=capture(),dir=path.join(__dirname,'../images/scene/sky'),have=new Set(fs.readdirSync(dir).map(f=>f.replace('.webp','')));
+  const f=(mode,cover,elevation)=>sky.skyFor({mode,cover,elevation});
+  assert.equal(f('clear',.05,50),'clear');assert.equal(f('clear',.3,50),'fair');assert.equal(f('clear',.7,50),'cloud');assert.equal(f('clear',.95,50),'gray');
+  assert.equal(f('clear',.2,3),'gold');assert.equal(f('clear',.2,-4),'dusk');assert.equal(f('clear',.6,-4),'glow');
+  assert.equal(f('storm',.2,50),'storm');assert.equal(f('rain',.2,50),'gray');
+  for(const mode of ['clear','rain','drizzle','fog','snow','storm','typhoon','hail','heavy','wind','heat','cold'])for(let c=0;c<=1;c+=.1)for(let e=-60;e<=88;e+=2)assert.ok(have.has(f(mode,c,e)),mode+c+e);
+});
+test('Light on the ground changes smoothly from noon to midnight and rain never brightens it',()=>{
+  const {sky}=capture(),sum=l=>[...l.key,...l.amb].reduce((a,b)=>a+b,0);
+  for(const cover of [0,.5,1]){let last=null;for(let e=60;e>=-40;e-=.25){const l=sky.light({elevation:e,cover,mode:'clear',humidity:60}),v=[...l.key,...l.amb];
+    if(last)v.forEach((x,i)=>assert.ok(Math.abs(x-last[i])<.05,'jump at '+e));last=v}}
+  assert.ok(sum(sky.light({elevation:50,cover:.1}))>4*sum(sky.light({elevation:-30,cover:.1})));
+  for(const e of [50,5,-30])assert.ok(sum(sky.light({elevation:e,cover:1,mode:'heavy',rain:1}))<sum(sky.light({elevation:e,cover:1,mode:'clear'})));
 });

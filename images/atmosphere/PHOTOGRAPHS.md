@@ -21,25 +21,4 @@
 
 動態雨絲、雷擊、雪粒、熱擾動為 Canvas 模擬；既有結霜與玻璃撞擊材質為生成素材，並未改稱實拍。既有聲音錄音來源見 audio/nature/ATTRIBUTION.md，未新增冒充實錄的音效。
 
-### Yanshui Octagonal Building
-[yanshui.webp source photograph](https://commons.wikimedia.org/wiki/File:鹽水八角樓_Yanshui_Octagonal_Building_-_panoramio.jpg) by Foxy Who \(^∀^)/, 2014. Cropped, sky masked, resized and encoded as WebP. This adaptation is distributed under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
-
-### Changhua Great Buddha
-[Great Buddha, Baguashan, Changhua (4)](https://commons.wikimedia.org/wiki/File:Great_Buddha,_Baguashan,_Changhua_(4).jpg) by Ralff Nestor Nacor. Cropped, sky masked and resized. Adaptation licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
-
-### Earth coastline mask
-Natural Earth 1:50m land, public domain, via [world-atlas 2.0.2](https://github.com/topojson/world-atlas). Rasterized to an equirectangular mask. Clouds and city lights are simulated.
-
-Copyright 2013-2019 Michael Bostock
-
-Permission to use, copy, modify, and/or distribute this software for any purpose
-with or without fee is hereby granted, provided that the above copyright notice
-and this permission notice appear in all copies.
-
-THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
-REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
-FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
-INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS
-OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
-TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
-THIS SOFTWARE.
+附近景點的照片來源與授權見 [images/scene/ATTRIBUTION.md](../scene/ATTRIBUTION.md)。

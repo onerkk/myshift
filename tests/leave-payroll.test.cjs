@@ -5,6 +5,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
+const payslips=require('./helpers/payslips.cjs');
 const vm=require('node:vm');
 const source=fs.readFileSync(path.join(__dirname,'../app.js'),'utf8');
 function between(start,end){const a=source.indexOf(start),b=source.indexOf(end,a+start.length);assert.ok(a>=0&&b>a,start);return source.slice(a,b)}
@@ -475,9 +476,10 @@ test('history audit and payroll use the same night rule, trained only on earlier
   assert.equal(audit.matched,true);assert.equal(audit.estimate,c.calcSalaryEst(2026,8).net);
 });
 
+const oldNight=payslips.nights*payslips.oldNightRate;
 function septemberEnv(){
-  const c=env(),reference=JSON.parse(fs.readFileSync(path.join(__dirname,'../private-import/2026-09-payroll.json'),'utf8'));
-  Object.assign(c.SAL,{base:35090,meal:3000,transport:1000,position:500,night:489,nightPolicy:'auto',nightRateSource:'unconfirmed',union:88,welfare:178,laborIns:1145,healthIns:1129});
+  const c=env(),reference=payslips.september;
+  Object.assign(c.SAL,{...payslips.wages,...payslips.deductions,night:payslips.oldNightRate,nightPolicy:'auto',nightRateSource:'unconfirmed'});
   c.SAL.monthly['2026-09']={inputVersion:3,payPeriodStart:'2026-08-26',payPeriodEnd:'2026-09-20',proposal:0};
   // Synthetic dates reconstruct screenshot totals only; the upload does not contain the actual day-by-day roster.
   c.shifts={};for(let i=0;i<17;i++){const date=new Date(2026,7,26+i),key=c.ek(2026,date.getMonth()+1,date.getDate());c.shifts[key]=i<7?'晚':'早';
@@ -486,59 +488,60 @@ function septemberEnv(){
 }
 test('September calibrates the observed night baseline automatically, imports its bonus and keeps official totals separate',()=>{
   const {c,reference}=septemberEnv();
-  let e=c.calcSalaryEst(2026,9);assert.equal(e.net,50701);assert.equal(e.otPay,12867);assert.equal(e.nightPay,3423);assert.equal(e.leaveDed,2639);
+  const {nightPay,nights}=payslips,net=reference.slip.net;
+  let e=c.calcSalaryEst(2026,9);assert.equal(e.net,net-300-nightPay+oldNight);assert.equal(e.otPay,payslips.overtime(13));assert.equal(e.nightPay,oldNight);assert.equal(e.leaveDed,payslips.sick(32));
   c.SAL=c.Payroll.attachReference(c.SAL,reference);e=c.calcSalaryEst(2026,9);
-  assert.equal(e.proposal,400);assert.equal(e.net,52302);assert.equal(e.official.net,52302);assert.equal(e.nightPay,4624);
+  assert.equal(e.proposal,300);assert.equal(e.net,net);assert.equal(e.official.net,net);assert.equal(e.nightPay,nightPay);
   assert.equal(e.verificationDelta,0);assert.equal(e.verified,false);assert.ok(e.notes.includes('nightCalibratedEstimate'));
-  assert.ok(!e.notes.includes('nightAmountMismatch'));assert.equal(e.nightCalibration.sourceUnits,7);near(e.nightRate,4624/7);
+  assert.ok(!e.notes.includes('nightAmountMismatch'));assert.equal(e.nightCalibration.sourceUnits,7);near(e.nightRate,nightPay/nights);
   assert.equal(e.workedDays,13);assert.equal(e.workedHours,156);assert.equal(e.otH,52);assert.equal(e.sickPayH,32);
   assert.equal(c.getSalaryPeriodRange(2026,9).end,'2026-09-20');assert.equal(c.getSalPeriod(2026,10).proposal,0);
   const saved=JSON.stringify(c.SAL.monthly['2026-09'].slip),nightDate=Object.keys(c.shifts)[0];
   c.leavesCache[nightDate]=[record('sick',0,720)];e=c.calcSalaryEst(2026,9);
-  assert.equal(e.nightPay,3963);assert.equal(e.otH,48);assert.equal(JSON.stringify(c.SAL.monthly['2026-09'].slip),saved);
-  delete c.leavesCache[nightDate];assert.equal(c.calcSalaryEst(2026,9).nightPay,4624);
+  assert.equal(e.nightPay,Math.round(nightPay/nights*6));assert.equal(e.otH,48);assert.equal(JSON.stringify(c.SAL.monthly['2026-09'].slip),saved);
+  delete c.leavesCache[nightDate];assert.equal(c.calcSalaryEst(2026,9).nightPay,nightPay);
 });
 test('calibrated night preview equals saved calculation for every half-hour leave range and rounds only the monthly sum',()=>{
   const {c,reference}=septemberEnv();c.SAL=c.Payroll.attachReference(c.SAL,reference);
   const date=Object.keys(c.shifts)[0],baseline=JSON.stringify(c.SAL.monthly['2026-09'].nightCalibration);
   for(let start=0;start<720;start+=30)for(let end=start+30;end<=720;end+=30){
     delete c.leavesCache[date];const entry=record('annual',start,end,{shiftStartMinute:1200}),preview=c.leaveSalaryImpact(date,entry);
-    c.leavesCache[date]=[entry];const e=c.calcSalaryEst(2026,9),expected=Math.round((7-(end-start)/720)*4624/7);
+    c.leavesCache[date]=[entry];const e=c.calcSalaryEst(2026,9),expected=Math.round((7-(end-start)/720)*payslips.nightPay/7);
     assert.equal(e.nightPay,expected);assert.equal(e.nightPay,preview.after.nightPay);assert.equal(e.net,preview.after.net);
     assert.equal(JSON.stringify(c.SAL.monthly['2026-09'].nightCalibration),baseline);
   }
   delete c.leavesCache[date];const e=c.calcSalaryEst(2026,9);
-  assert.equal(e.nightPay,4624);assert.notEqual(e.nightPay,e.days.reduce((sum,d)=>sum+Math.round(d.nightAmount),0));
+  assert.equal(e.nightPay,payslips.nightPay);assert.notEqual(e.nightPay,e.days.reduce((sum,d)=>sum+Math.round(d.nightAmount),0));
 });
 test('shift changes, zero attendance and later periods use fixed calibration units without backfilling earlier months',()=>{
   const {c,reference}=septemberEnv();c.SAL=c.Payroll.attachReference(c.SAL,reference);
-  const dates=Object.keys(c.shifts).slice(0,7);c.shifts[dates[0]]='早';assert.equal(c.calcSalaryEst(2026,9).nightPay,3963);
+  const dates=Object.keys(c.shifts).slice(0,7),rate=payslips.nightPay/7;c.shifts[dates[0]]='早';assert.equal(c.calcSalaryEst(2026,9).nightPay,Math.round(rate*6));
   c.shifts[dates[0]]='晚';for(const date of dates)c.leavesCache[date]=[record('annual',0,720)];
   assert.equal(c.calcSalaryEst(2026,9).nightPay,0);
   c.shifts={'2026-08-10':'晚','2026-10-10':'晚','2026-10-11':'晚'};c.leavesCache={};
-  assert.equal(c.calcSalaryEst(2026,8).nightPay,489);assert.equal(c.calcSalaryEst(2026,8).nightCalibration,null);
-  assert.equal(c.calcSalaryEst(2026,10).nightPay,1321);assert.equal(c.calcSalaryEst(2026,10).proposal,0);
+  assert.equal(c.calcSalaryEst(2026,8).nightPay,payslips.oldNightRate);assert.equal(c.calcSalaryEst(2026,8).nightCalibration,null);
+  assert.equal(c.calcSalaryEst(2026,10).nightPay,Math.round(rate*2));assert.equal(c.calcSalaryEst(2026,10).proposal,0);
   c.SAL.monthly['2026-10']={payPeriodStart:'2026-10-11',payPeriodEnd:'2026-10-11'};
-  assert.equal(c.calcSalaryEst(2026,10).nightPay,661);
+  assert.equal(c.calcSalaryEst(2026,10).nightPay,Math.round(rate));
 });
 test('configured night rules override calibration by effective date, and a different shift duration is not silently fitted',()=>{
   const {c,reference}=septemberEnv();c.SAL=c.Payroll.attachReference(c.SAL,reference);
   c.SAL.ruleBaseline=c.Payroll.ruleSnapshot(c.SAL);
   c.SAL.ruleHistory=[{effectiveFrom:'2026-08-28',night:500,nightPolicy:'attendance',nightRateSource:'configured'}];
-  const e=c.calcSalaryEst(2026,9);assert.equal(e.nightPay,3821);
+  const e=c.calcSalaryEst(2026,9);assert.equal(e.nightPay,Math.round(payslips.nightPay/7*2+500*5));
   assert.equal(e.days.find(d=>d.key==='2026-08-27').nightSource,'payslip-calibrated');
   assert.equal(e.days.find(d=>d.key==='2026-08-28').nightSource,'configured');
   c.SAL.ruleHistory=[{effectiveFrom:'2026-08-26',nightMode:'hour',night:50,nightWindowStart:1320,nightWindowEnd:360,nightRateSource:'configured'}];
   assert.equal(c.calcSalaryEst(2026,9).nightPay,2800);assert.equal(c.calcSalaryEst(2026,9).nightCalibration,null);
   c.SAL.ruleHistory=[];c.shiftHours=8;
-  assert.equal(c.calcSalaryEst(2026,9).nightPay,3423);assert.equal(c.calcSalaryEst(2026,9).nightCalibration,null);
+  assert.equal(c.calcSalaryEst(2026,9).nightPay,oldNight);assert.equal(c.calcSalaryEst(2026,9).nightCalibration,null);
 });
 test('history shows the same calibrated estimate without using it to invent independently verified company rules',()=>{
   const {c,reference}=septemberEnv();c.SAL=c.Payroll.attachReference(c.SAL,reference);
   c.payrollLeaveState={uid:'me',ownHistoryLoaded:true,months:[],loading:false,error:false};
-  const raw=c.payrollHistoryEstimates()[0].estimate;assert.equal(raw.nightPay,3423);assert.equal(raw.nightCalibration,null);
+  const raw=c.payrollHistoryEstimates()[0].estimate;assert.equal(raw.nightPay,oldNight);assert.equal(raw.nightCalibration,null);
   const audit=c.salaryHistoryAudit().rows.find(r=>r.month==='2026-09');
-  assert.equal(audit.estimate,52302);assert.equal(audit.matched,false);assert.equal(c.automaticNightRule('2026-10'),null);
+  assert.equal(audit.estimate,reference.slip.net);assert.equal(audit.matched,false);assert.equal(c.automaticNightRule('2026-10'),null);
 });
 test('saving a new night rate and wage bases cannot rewrite the prior month forecast',()=>{
   const c=formEnv();c.shifts={'2026-09-10':'晚','2026-10-10':'晚'};c.PAY_VIEW={y:2026,m:10};
@@ -580,12 +583,12 @@ test('saving only a custom period and unchanged bonus does not create a dated ru
   assert.equal(c.SAL.ruleHistory,undefined);assert.equal(c.SAL.monthly['2026-09'].proposal,400);
 });
 test('2026-10 payslip: night shift 10/22 runs into the 10/23 full-day suspension → 8h at rest-day rates, no weekday OT for that shift',()=>{
-  const c=env();Object.assign(c.SAL,{base:35090,meal:3000,transport:1000,position:500});
+  const c=env();Object.assign(c.SAL,payslips.wages);
   c.shifts={'2026-10-22':'晚','2026-10-23':'晚','2026-10-20':'早'};c.TYD['2026-10-23']=12;c.TYM['2026-10-23']={auto:true,src:'dgpa'};
   const e=c.calcSalaryEst(2026,10),d=e.days.find(x=>x.key==='2026-10-22'),t=e.days.find(x=>x.key==='2026-10-23');
   assert.equal(d.normalOT,0);assert.equal(d.holidayH,8);assert.equal(d.suspendedWorkH,8);
-  assert.equal(e.holidayPay,2090);                       // 公司：假日加班費 2,090（假日給薪 8h）
-  assert.equal(e.otPay,990);                             // 10/20 一般班 4h 加班
+  assert.equal(e.holidayPay,payslips.restDay);           // 假日給薪 8h：2h×1.3334＋6h×1.6667
+  assert.equal(e.otPay,payslips.overtime(1));                             // 10/20 一般班 4h 加班
   assert.equal(t.worked,0);assert.equal(e.disasterH,8);  // 10/23 晚班停班：天災假 8h、加班不給
   assert.ok(e.notes.includes('disasterRestRate'));
 });
@@ -630,21 +633,18 @@ test('sick and personal leave share a single monthly rounding step',()=>{
 
 test('full four-hour blocks select cent precision from matching statements and still follow roster edits',()=>{
   const c=env();c.SAL.base=0;
-  for(const suffix of ['08','09','10']){
-    const file=path.join(__dirname,'../private-import/2026-'+suffix+'-payroll.json');
-    c.SAL=c.Payroll.attachReference(c.SAL,JSON.parse(fs.readFileSync(file)));
-  }
+  for(const month of ['august','september','october'])c.SAL=c.Payroll.attachReference(c.SAL,payslips[month]);
   // Reconstruct each ordinary-hours pattern, independent of the unknown dates.
-  for(const [month,count,paid] of [[8,11,10888],[9,13,12867],[10,16,15836]]){
+  for(const [month,count,paid] of [[8,11],[9,13],[10,16]].map(([m,n])=>[m,n,payslips.overtime(n)])){
     c.shifts={};for(let d=1;d<=count;d++)c.shifts[c.ek(2026,month,d)]='早';
     const e=c.calcSalaryEst(2026,month);
     assert.equal(e.otPay,paid);
     if(month===10){
-      assert.equal(e.fullShiftUnit,989.78);
+      assert.equal(e.fullShiftUnit,payslips.fourHours);
       c.OTD['2026-10-01']=1;
       const partial=c.calcSalaryEst(2026,month);
       assert.equal(partial.weekdayH,61);
-      assert.equal(partial.otPay,Math.round(15*989.78+39590/240*1.3334));
+      assert.equal(partial.otPay,Math.round(15*payslips.fourHours+payslips.hourly*1.3334));
       assert.ok(partial.notes.includes('fullShiftCentEstimate'));
     }else assert.equal(e.fullShiftUnit,null);
   }
@@ -669,7 +669,7 @@ test('cleared payroll rate fields use the engine defaults and preserve explicit 
 });
 
 test('HR overtime and cash-settlement hours remain reference data after roster edits',()=>{
-  const c=env(),ref=JSON.parse(fs.readFileSync(path.join(__dirname,'../private-import/2026-09-payroll.json')));
+  const c=env(),ref=payslips.september;
   c.SAL=c.Payroll.attachReference(c.SAL,ref);
   const base=c.calcSalaryEst(2026,9);
   const hr={overtimeHourRows:[26,26],expiredCompPaidH:52};

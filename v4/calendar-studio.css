@@ -18,19 +18,18 @@ html body.v4.studio .app-shell[data-screen] .v4-top .v4-back,html body.v4.studio
 html body.v4.studio .app-shell[data-screen] .v4-top .v4-date{visibility:hidden}
 html body.v4.studio .app-shell[data-screen] .v4-top .v4-back{width:44px;max-width:44px;padding:0;justify-content:center}
 html body.v4.studio .app-shell[data-screen] .v4-top .v4-back span{display:none}
-html body.v4.studio .app-shell[data-screen][data-screen] .sky-deck .local-sky{--cap-top:calc(6px + var(--safe-top));height:calc(188px + var(--safe-top));min-height:0;margin-top:calc(-55px - var(--safe-top));margin-bottom:-118px;mask-image:linear-gradient(#000 55%,transparent);-webkit-mask-image:linear-gradient(#000 55%,transparent)}
+html body.v4.studio .app-shell[data-screen][data-screen] .sky-deck .local-sky{--cap-top:calc(6px + var(--safe-top));height:calc(188px + var(--safe-top));min-height:0;margin-top:calc(-55px - var(--safe-top));margin-bottom:-115px;-webkit-mask-image:none;mask-image:none;pointer-events:none;background:linear-gradient(#041024a6,#0410245c 34%,transparent 78%)!important;border:0!important;box-shadow:none!important}
+html body.v4.studio .app-shell[data-screen] .sky-deck .local-sky button{pointer-events:auto}
 html body.v4.studio .app-shell[data-screen] .sky-deck .local-sky .sky-caption{top:var(--cap-top);bottom:auto;left:calc(var(--margin) + 2px);display:grid;grid-template-columns:minmax(0,1fr);gap:0;max-width:calc(100% - 190px);height:46px;min-height:0;padding:0;margin:0}
 html body.v4.studio .app-shell[data-screen] .sky-deck:has(.has-back) .local-sky .sky-caption{left:calc(var(--margin) + 53px);max-width:calc(100% - 242px)}
 html body.v4.studio .app-shell[data-screen] .local-sky .ls-now{order:-1;gap:6px;min-height:27px;padding:0;white-space:nowrap}
 html body.v4.studio .app-shell[data-screen] .local-sky .ls-now b{font-size:1.5rem}
 html body.v4.studio .app-shell[data-screen] .local-sky .ls-now em{font-size:.86rem;overflow:hidden;text-overflow:ellipsis}
-html body.v4.studio .app-shell[data-screen] .local-sky .sky-caption>small,
-html body.v4.studio .app-shell[data-screen] .local-sky .sky-bottom{display:none!important}
+html body.v4.studio .app-shell[data-screen] .local-sky .sky-caption>small{display:none!important}
 html body.v4.studio .app-shell[data-screen] .local-sky .ls-place{min-height:20px;padding:0;gap:3px}
 html body.v4.studio .app-shell[data-screen] .local-sky .ls-place svg:first-child{width:14px;height:14px}
 html body.v4.studio .app-shell[data-screen] .local-sky .ls-place strong{font-size:.84rem;font-weight:650;white-space:nowrap}
-html body.v4.studio .app-shell[data-screen] .sky-deck .local-sky .scene-site{top:calc(50px + var(--safe-top));bottom:auto;right:var(--margin)}
-html body.v4.studio .app-shell[data-screen] .local-sky .site-credit{min-height:22px;padding:0 2px;font-size:.7rem;font-weight:600;border:0;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;text-shadow:0 1px 5px #020a1c,0 0 2px #020a1c}
+html body.v4.studio .app-shell[data-screen] .sky-deck .local-sky .scene-site{top:calc(48px + var(--safe-top));bottom:auto;right:var(--margin)}
 html body.v4.studio .app-shell[data-screen] .app-main{gap:12px!important;padding-top:3px!important}
 @media(max-width:760px){html body.v4.studio .app-shell[data-screen=calendar] .app-main{overflow-x:clip;overflow-y:visible}}
 
@@ -81,8 +80,9 @@ body.v4 .v4-month .cal-content,body.v4 .v4-month .v4-grid{overflow:visible!impor
 body.v4 .v4-month .cal-content{margin:0;min-width:0}
 body.v4 .v4-month .v4-grid{margin:0;padding:0;user-select:none;-webkit-user-select:none}
 body.v4 .v4-month .v4-wk{position:static;display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:0;padding:5px 12px 0;background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
-body.v4 .v4-month .v4-wk div{font-size:.8rem;font-weight:650;line-height:1.3;color:#dcebfb;text-align:center;text-shadow:0 1px 6px #020a1c}
-body.v4 .v4-month .v4-wk div.we{color:#ffbfb0}
+body.v4 .v4-month .v4-wk div{font-size:.82rem;font-weight:750;line-height:1.3;color:#fff;text-align:center;text-shadow:0 0 5px #04101f,0 1px 2px #04101f}
+body.v4 .v4-month .v4-wk{background:linear-gradient(90deg,#0a1c3300,#0a1c33a1 9%,#0a1c33a1 91%,#0a1c3300)!important}
+body.v4 .v4-month .v4-wk div.we{color:#ffd0c4}
 html body.v4 .cal-board .c-ico .i3{--is:clamp(16px,5cqi,30px)!important}
 body.v4 .cal-board{position:relative;perspective:980px;perspective-origin:50% 50%;margin:-9px 0 0;padding:3px 0 5px;touch-action:pan-y}
 body.v4 .cal-board .board-gl{position:absolute;left:-24px;top:-24px;width:calc(100% + 48px);height:calc(100% + 48px);pointer-events:none;z-index:0}
@@ -275,7 +275,7 @@ html[data-compact] body.v4 .calendar-utils .i3{--is:28px!important}
   html body.v4 .v4-month[data-cal-mode] .cal-board .v4-cell{height:max(var(--rowh),74px);padding:7px 6px 11px 10px}
   body.v4 .v4-month[data-cal-mode] .cal-bar .v4-switch{grid-template-columns:repeat(3,64px)!important}
 }
-@media(min-width:900px){html body.v4.studio .app-main.screen-calendar>.v4-month[data-cal-mode]{margin:0!important}html body.v4.studio .app-shell[data-screen][data-screen=calendar] .sky-deck .local-sky{margin-bottom:0;mask-image:none;-webkit-mask-image:none}}
+@media(min-width:900px){html body.v4.studio .app-main.screen-calendar>.v4-month[data-cal-mode]{margin:0!important}html body.v4.studio .app-shell[data-screen][data-screen=calendar] .sky-deck .local-sky{margin-bottom:0;mask-image:none;-webkit-mask-image:none}html body.v4.studio .app-shell[data-screen][data-screen] .sky-deck .local-sky{background:none!important}html body.v4.studio .app-shell[data-screen] .sky-deck .local-sky .sky-caption{margin:-3px 0 0 -10px;padding:2px 12px 4px 10px;height:auto;border-radius:16px;background:#0a1c33b8}}
 @media(max-height:560px) and (orientation:landscape){html body.v4 .v4-month[data-cal-mode]{--rowh:52px!important}}
 
 /* Dialog lives outside #app so it remains stable while weather refreshes. */

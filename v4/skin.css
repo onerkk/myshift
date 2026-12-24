@@ -498,9 +498,6 @@ body.v4 .v4-tday b{display:grid;justify-items:center;gap:1px;font:800 .68rem/1 v
 body.v4 .v4-tday .hi{color:var(--v4-strong)}body.v4 .v4-tday .lo{color:#7fd0ff}
 
 /* ── 全畫面光景卡（保留原結構與即時掛鉤，只收邊） ── */
-html body.v4 .app-main>.atmosphere-view{border-radius:var(--v4-r-slab)!important;border:1px solid var(--v4-line)!important;box-shadow:inset 0 1px 0 rgba(var(--v4-w),.14),0 20px 46px rgba(2,7,16,.32)!important;margin:0 0 16px!important;overflow:hidden!important}
-html body.v4 .atmosphere-view .scene-heading button{border-radius:99px!important;background:rgba(8,13,24,.6)!important;border:1px solid var(--v4-line)!important;color:var(--v4-ink)!important;min-height:42px}
-html body.v4 .atmosphere-view .scene-caption>button{border-radius:99px!important;background:rgba(8,13,24,.5)!important;border:1px solid var(--v4-line)!important;color:var(--v4-strong)!important;padding:8px 14px!important}
 
 html body.v4 .app-main>.v4-install{display:flex!important;align-items:center;gap:12px;padding:12px!important}
 body.v4 .v4-install img{flex:none;width:46px;height:46px;border-radius:14px}
@@ -659,8 +656,6 @@ html body.v4 .v4-legacy select,html body.v4 .v4-legacy input:not([type=range]){m
 html body.v4 .v4-legacy details{background:rgba(var(--v4-w),.04)!important;border:1px solid var(--v4-line2)!important;border-radius:18px!important;padding:10px 12px!important;margin:10px 0!important}
 html body.v4 .v4-legacy .status-switch{background:rgba(var(--v4-w),.18)!important;border:0!important}
 html body.v4 .v4-legacy .status-switch.on{background:#61ebad!important}
-html body.v4 .v4-legacy .atmosphere-view{border-radius:22px!important;border:1px solid var(--v4-line)!important;overflow:hidden!important;margin:12px 0!important}
-html body.v4 .v4-legacy .atmosphere-view span,html body.v4 .v4-legacy .atmosphere-view small,html body.v4 .v4-legacy .atmosphere-view strong{color:var(--v4-strong)!important}
 html body.v4 .v4-legacy .nature-emblem,html body.v4 .v4-legacy .effect-tile-icon{background:rgba(255,210,122,.12)!important;border:1px solid rgba(255,210,122,.28)!important;color:var(--c-gold)!important;border-radius:14px!important}
 html body.v4 .v4-legacy .nature-live{background:rgba(97,235,173,.12)!important;border:1px solid rgba(97,235,173,.34)!important;color:var(--c-mint)!important;border-radius:99px!important}
 
@@ -1152,9 +1147,6 @@ html body.v4 .app-main > .v4-month,
 html body.v4 .v4-pay > .v4-paynet {
   box-shadow:inset 0 1px 1px #e8f5ff63,inset 1px 0 0 #d4eaff24,inset 0 -2px 0 #06162a66,0 3px 0 #152a424a,0 14px 28px #06162742!important;
 }
-body.v4 .scene-dusk {background:linear-gradient(165deg,#525a89,#c29498 65%,#edc997)}
-body.v4 .scene-night,body.v4 .scene-unknown {background:linear-gradient(165deg,#0c1930,#2a425c)}
-.scene-night::before {background:#182338}
 
 
 
@@ -1171,11 +1163,7 @@ body.v4 .scene-night,body.v4 .scene-unknown {background:linear-gradient(165deg,#
 
 /* ── 所在地地標舞台（v432）：滿版、無框，地標站在即時天空裡，底部融進頁面 ── */
 body.v4 .local-sky{position:relative;display:block;isolation:isolate;height:calc(env(safe-area-inset-top,0px) + clamp(262px,37svh,350px));margin:calc(-1*(env(safe-area-inset-top,0px) + 80px)) 0 -24px;overflow:hidden;pointer-events:none;contain:layout paint}
-.local-sky .ls-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-.local-sky .ls-fallback{position:absolute;inset:0;display:none;background:linear-gradient(180deg,transparent,#0b1a2c 70%,transparent),radial-gradient(120% 80% at 70% 70%,#3d5a7a55,transparent)}
-.local-sky.ls-nogl .ls-fallback{display:block}
 .local-sky .sky-caption{position:absolute;left:20px;top:calc(env(safe-area-inset-top,0px) + 96px);max-width:54%;display:flex;flex-direction:column;gap:2px;color:#fff;text-shadow:0 1px 2px #000a,0 0 18px #0006;pointer-events:none}
-.local-sky .sky-caption::before{content:'';position:absolute;z-index:-1;inset:-30px -60px -26px -40px;background:radial-gradient(closest-side,#04101d8c,#04101d40 60%,transparent);pointer-events:none}
 .local-sky .ls-place{display:flex;align-items:center;gap:6px;font-size:1.06rem;letter-spacing:.04em}
 .local-sky .ls-place svg{color:#8ef0c4;flex:none;filter:drop-shadow(0 0 4px #4fe3a580)}
 .local-sky .ls-place strong{font-weight:700}
@@ -1184,13 +1172,6 @@ body.v4 .local-sky{position:relative;display:block;isolation:isolate;height:calc
 .local-sky .ls-now em{font-style:normal;font-size:.95rem;font-weight:600;color:#eef6ff}
 .local-sky .sky-caption small{font-size:.74rem;line-height:1.45;color:#d8e6f2;opacity:.92;font-variant-numeric:tabular-nums}
 .local-sky .scene-site{position:absolute;right:14px;bottom:38px;pointer-events:none}
-.local-sky .site-credit{pointer-events:auto;display:inline-flex;align-items:center;gap:6px;max-width:52vw;padding:5px 10px 5px 11px;border-radius:999px;color:#fff!important;text-decoration:none!important;font-size:.74rem;line-height:1.2;background:linear-gradient(180deg,#ffffff24,#ffffff0d);border:1px solid #ffffff38;box-shadow:inset 0 1px 0 #ffffff40,0 4px 14px #0006;-webkit-backdrop-filter:blur(10px) saturate(1.3);backdrop-filter:blur(10px) saturate(1.3);opacity:0;transform:translateY(4px);transition:opacity .6s .3s,transform .6s .3s}
-.local-sky.ls-ready .site-credit,.local-sky .site-credit.map,.local-sky.ls-nogl .site-credit,.local-sky.ls-noimg .site-credit{opacity:1;transform:none}
-.local-sky .site-credit b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.local-sky .site-credit small{color:#cfe2f2;font-size:.68rem}
-.local-sky .site-credit i{font-style:normal;opacity:.8}
-.local-sky[data-mode=storm] .ls-place svg,.local-sky[data-mode=typhoon] .ls-place svg{color:#ffd37a;filter:drop-shadow(0 0 5px #ffbf4a99)}
-@media (prefers-reduced-motion:reduce){.local-sky .ls-canvas,.local-sky .site-credit{transition:none}}
 
 /* ── 天氣頁：立體天氣圖示與儀表（v432） ── */
 @keyframes w3-spin{to{transform:rotate(360deg)}}
@@ -1255,13 +1236,8 @@ body.v4 .local-sky {
   background:linear-gradient(#0a1e39,#295270 75%,#0a1828);
   mask-image:linear-gradient(black 81%,transparent);
 }
-body.v4 .local-sky::after {
-  content:"";position:absolute;inset:0;pointer-events:none;
-  background:linear-gradient(#041326b3,transparent 42%),linear-gradient(90deg,#03142c9c,transparent 71%);
-}
 body.v4 .local-sky .sky-caption {top:calc(86px + env(safe-area-inset-top));z-index:1;gap:3px}
 body.v4 .local-sky .scene-site {z-index:1;bottom:46px;right:12px}
-body.v4 .local-sky .site-credit {background:#091a2dbd;min-height:31px;max-width:44vw}
 body.v4 .ls-now b {font-weight:500}
 body.v4 .ls-now em {line-height:1.2}
 body.v4 .sky-caption small {font-size:.79rem;color:white}
@@ -1343,7 +1319,6 @@ body.v4 :is(.v4-root,.v4-nav,.v4-top) button:focus-visible {outline:3px solid #f
   body.v4 .shift-next,body.v4 .v4-month .v4-cell {transition:transform .16s ease,background-color .16s}
   body.v4 .shift-next:active,body.v4 .v4-month .v4-cell:active {transform:scale(.96);background-color:#ffffff20}
 }
-body.v4 .sky-time {display:block;margin-top:2px;color:#d1e4f6;font-size:.76rem}
 html:lang(id) body.v4 .v4-month .v4-cell .c-shift {font-size:clamp(.68rem,3.23vw,.92rem);letter-spacing:-.025em}
 body.v4 .v4-month .v4-cell {padding-block:4px 6px;min-height:61px}
 body.v4 .v4-month .v4-cell .c-tags {font-size:.72rem}
@@ -1359,45 +1334,11 @@ body.v4 .v4-hero .v4-count small {font-size:.43em}
 
 /* Local panorama. Use the browser's modal focus and Android back handling. */
 body.v4 .local-sky {height:calc(env(safe-area-inset-top) + clamp(304px,35svh,366px));mask-image:linear-gradient(black 87%,transparent)}
-body.v4 .local-sky .ls-expand:not([hidden]) {
-  position:absolute;left:16px;bottom:42px;z-index:2;pointer-events:auto;
-  display:flex;align-items:center;gap:7px;min-height:42px;padding:0 14px;
-  border:1px solid #dbf4ff5c;border-radius:22px;background:#071b32bc;
-  color:white;box-shadow:inset 0 1px #ffffff30,0 4px 14px #04102340;
-  font-size:.85rem;font-weight:650;backdrop-filter:blur(9px);
-}
 body.v4 .local-sky .scene-site {bottom:47px}
 body.v4 .local-sky .sky-caption {max-width:49%}
-body.v4 .ls-viewer[open] {
-  display:block;position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;
-  padding:0;margin:0;border:0;border-radius:0;background:#0d2237;color:#fff;
-  overflow:hidden;overscroll-behavior:contain;touch-action:manipulation;
-}
-html:has(.ls-viewer[open]) {overflow:hidden}
-body.v4 .ls-wide,body.v4 .ls-wide .ls-canvas {position:absolute;inset:0;width:100%;height:100%;display:block}
-body.v4 .ls-viewer header,body.v4 .ls-viewer footer {position:absolute;left:0;right:0;display:flex;align-items:center;padding:18px;color:white}
-body.v4 .ls-viewer header {top:0;justify-content:space-between;padding-top:calc(env(safe-area-inset-top) + 14px);background:linear-gradient(#041225aa,transparent)}
-body.v4 .ls-viewer strong {font-size:1.15rem;text-shadow:0 1px 5px #001323}
-body.v4 .ls-viewer footer {bottom:0;flex-direction:column;gap:10px;padding:26px 10px calc(16px + env(safe-area-inset-bottom));background:linear-gradient(transparent,#020d1dde)}
-body.v4 .ls-viewer footer p {color:white;text-shadow:0 1px 6px #000;font-size:.85rem;margin:0}
-body.v4 .ls-viewer footer div {display:grid;grid-template-columns:repeat(5,1fr);max-width:460px;width:100%;padding:4px}
-body.v4 .ls-viewer :is(header button,footer div) {background:#051729a8;backdrop-filter:blur(12px);border:1px solid #d6f0ff52;border-radius:32px}
-body.v4 .ls-viewer button {min-height:44px;color:white;font-weight:600;line-height:1.1}
-body.v4 .ls-viewer header button {width:44px;font-size:1.6rem}
-body.v4 .ls-viewer footer button {font-size:.86rem;border:0;padding:0;background:transparent;border-radius:26px}
-body.v4 .ls-viewer footer button[aria-pressed=true] {background:#c1ecf8;color:#0b2539}
-body.v4 .ls-viewer button:focus-visible {outline:2px solid #ffdb8d;outline-offset:-3px}
-@media(max-height:500px){
-  body.v4 .ls-viewer footer {padding:4px;gap:3px}
-  body.v4 .ls-viewer header {padding:6px 16px}
-}
 @media(max-width:360px){
   body.v4 .local-sky .sky-caption small {font-size:.74rem}
 }
-body.v4 .ls-wide {touch-action:none;cursor:grab}
-body.v4 .ls-wide:active {cursor:grabbing}
-body.v4 .ls-fallback img {position:absolute;bottom:12%;right:0;max-width:62%;max-height:56%;object-fit:contain;mask-image:linear-gradient(black 88%,transparent)}
-body.v4 .scene-night .ls-fallback img {filter:brightness(.66) saturate(.86)}
 @media(max-width:345px) {
   body.v4 .shift-next {display:grid;grid-template-columns:1fr auto;gap:3px 7px;padding:7px 12px}
   body.v4 .shift-next b {grid-area:2/1;margin:0;text-align:left;font-size:.96rem}
@@ -1479,7 +1420,6 @@ html body.v4 .app-main>.v4-hero .shift-next {background:linear-gradient(100deg,#
 /* Keep time controls inside the initial phone viewport at standard text size. */
 @media(max-width:600px){
   body.v4 .app-shell[data-screen=today] .local-sky {height:calc(env(safe-area-inset-top) + clamp(265px,30svh,320px))}
-  body.v4 .app-shell[data-screen=today] .ls-expand {bottom:36px}
   body.v4 .app-shell[data-screen=today] .scene-site {bottom:41px}
 }
 @media(max-width:360px){
@@ -1497,34 +1437,16 @@ html body.v4 .app-shell .local-sky {
   min-height:calc(var(--cap-top) + var(--caption-size,142px) + 32px);
 }
 html body.v4 .app-shell .local-sky .sky-caption {top:var(--cap-top);left:16px;max-width:53%;gap:3px}
-body.v4 .local-sky .sky-bottom {display:flex;align-items:center;gap:9px;margin-top:5px}
-html body.v4 .app-shell .local-sky .ls-expand:not([hidden]) {position:static;flex:none;padding-inline:11px;min-height:40px}
-body.v4 .sky-bottom .sky-time {margin:0;line-height:1.35;font-size:.75rem;max-width:6.5em;color:#fff;text-shadow:0 1px 4px #000}
 body.v4 .sky-caption .ls-now b {font-size:clamp(2.25rem,10vw,3rem)}
 body.v4 .sky-caption .ls-now {align-items:center}
 body.v4 .sky-caption .ls-place strong {overflow-wrap:anywhere}
 body.v4 .sky-caption .ls-now em {overflow-wrap:anywhere;font-size:.87rem}
 body.v4 .sky-caption small {font-weight:550;line-height:1.4}
 html body.v4 .app-shell .local-sky .scene-site {bottom:37px;right:10px}
-body.v4 .local-sky .site-credit {max-width:39vw}
 body.v4 .shift-tools {margin-top:7px}
-html body.v4 .app-main>.atmosphere-view .scene-canvas {display:block!important;z-index:0!important;filter:none!important;opacity:1!important}
-html body.v4 .app-main>.atmosphere-view .scene-caption,html body.v4 .app-main>.atmosphere-view .scene-heading {z-index:2!important;position:relative!important}
-html body.v4 .app-main>.atmosphere-view .scene-caption {background:linear-gradient(transparent,#031320cf)!important}
-html:not(.has-landscape) .open-landscape {display:none!important}
 body.v4 .app-main {scroll-padding-bottom:110px}
 body.v4 .app-main button,body.v4 .app-main a,body.v4 .app-main input {scroll-margin-bottom:110px}
 @media(max-height:830px) and (max-width:600px) {
   html body.v4 .app-shell[data-screen=today] .local-sky {height:calc(251px + env(safe-area-inset-top))}
   body.v4 .v4-hero .v4-count {font-size:clamp(1.8rem,8.2vw,2.15rem)}
-}
-html body.v4 .app-main>.atmosphere-view::before {display:none!important}
-html body.v4 .app-main>.atmosphere-view .scene-caption {background:linear-gradient(transparent,#02132594 50%,#021325d9)!important}
-html body.v4 .app-main>.atmosphere-view :is(.scene-heading,.scene-caption) button {min-height:44px}
-body.v4 .app-shell .sky-bottom .sky-time {max-width:4.5em;text-shadow:0 1px 5px black,0 1px 8px black}
-body.v4 .local-sky .sky-caption::before {background:radial-gradient(closest-side,#04101dac,#04101d60 60%,transparent)}
-@media(max-width:355px){
-  body.v4 .local-sky .sky-bottom {gap:5px}
-  html body.v4 .app-shell .local-sky .ls-expand:not([hidden]) {padding-inline:8px}
-  body.v4 .sky-bottom .sky-time {font-size:.72rem}
 }

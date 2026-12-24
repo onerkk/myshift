@@ -15,7 +15,7 @@ async def main():
             if '/vendor/firebase/' in u: return await r.fulfill(body=stub if "app-compat" in u else "",content_type="application/javascript")
             return await (r.continue_() if u.startswith('http://localhost:8765') else r.abort())
         await pg.route("**/*",rt);await pg.add_init_script(path="scripts/preview/seed.js")
-        await pg.goto("http://localhost:8765/index.html");await pg.wait_for_timeout(2500)
+        await pg.clock.set_fixed_time('2026-12-23T10:30:00+08:00');await pg.goto("http://localhost:8765/index.html");await pg.wait_for_timeout(2500)
         fx=open('scripts/preview/fixture.js').read();await pg.evaluate(fx);await pg.wait_for_timeout(600)
         await pg.evaluate("WxFx.setQuality('subtle');UI_TAB='calendar';render()");await pg.wait_for_timeout(3000)  # low quality: software rendering must stay responsive
         cdp=await c.new_cdp_session(pg)

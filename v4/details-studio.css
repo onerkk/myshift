@@ -236,15 +236,6 @@ html body.v4 .v4-setup #unitSel,html body.v4 .screen-more .v4-legacy #unitChg {
 }
 html body.v4 .v4-setup #unitSel:disabled {opacity:1;background:#263957!important;-webkit-text-fill-color:var(--ds-tone)}
 html body.v4 .v4-setup>.v4-setup-card.ds-annual {padding-block:4px}
-html body.v4 #ds-more-scene .atmosphere-view .scene-caption {
-  display:flex!important;flex-wrap:wrap;gap:10px!important;align-items:center;padding:16px 13px!important;
-}
-html body.v4 #ds-more-scene .scene-caption>div {min-width:0;flex:1 1 140px;overflow-wrap:anywhere}
-html body.v4 #ds-more-scene .scene-caption .scene-micro {flex-wrap:wrap}
-html body.v4 #ds-more-scene .scene-caption>button {
-  font-size:1.06rem;min-height:45px;margin-inline-start:auto;padding:8px 11px!important;
-}
-html body.v4 #ds-more-scene .scene-caption>button span {white-space:normal}
 
 /* Theme and weather choices reuse the same local skies as the live stage. */
 html body.v4 #ds-more-appearance .v4-seg button {

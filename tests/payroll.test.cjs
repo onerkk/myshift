@@ -2,6 +2,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const Payroll=require('../payroll.js');
+const payslips=require('./helpers/payslips.cjs');
 // Synthetic examples, unrelated to any employee's payslip.
 const official={baseSum:24000,proposal:400,otherIncome:0,otTaxFree:1800,otTaxable:600,holidayPay:1000,nightPay:1200,
   fixedDed:1000,leaveDed:400,laborPensionSelf:0,income:29000,deduction:1400,net:27600,
@@ -35,7 +36,7 @@ test('exact legacy calibration retires once with backup; fresh and custom profil
   assert.equal(fixed.monthly['2026-07'].reportedNet,34000);assert.equal(fixed.monthly['2026-08'],undefined);
   assert.deepEqual(Payroll.migrate(fixed),fixed);
   const custom=Payroll.migrate({...legacy,night:250});assert.equal(custom.night,250);assert.equal(custom.leaveWageBase,39280);
-  const fresh=Payroll.migrate({base:35090,meal:3000,transport:1000,position:500,monthly:{}});assert.deepEqual(fresh.monthly,{});assert.equal(fresh.night,undefined);
+  const fresh=Payroll.migrate({...payslips.wages,monthly:{}});assert.deepEqual(fresh.monthly,{});assert.equal(fresh.night,undefined);
 });
 test('migration archives monthly overrides and does not mutate source or repeat on reload',()=>{
   const source={schemaVersion:5,monthly:{'2026-08':{inputVersion:2,nightTotalOverride:0,sickHoursOverride:52,otFrontH:20,otBackH:20}}};
@@ -43,16 +44,6 @@ test('migration archives monthly overrides and does not mutate source or repeat 
   assert.equal(JSON.stringify(source),before);assert.equal(p.sickHoursOverride,undefined);assert.equal(p.nightTotalOverride,undefined);
   assert.equal(p.manualEstimateBackup.sickHoursOverride,52);assert.equal(p.manualEstimateBackup.nightTotalOverride,0);
   assert.deepEqual(Payroll.migrate(m),m);
-});
-test('v303 and v304 recover the prior setting only for the exact known profile, with uncertainty retained',()=>{
-  const profile={base:35090,meal:3000,transport:1000,position:500};
-  const old={...profile,schemaVersion:4,otWageBase:39530,leaveWageBase:39280,night:553,monthly:{'2026-07':{payrollCalibrationVersion:1}}};
-  const fixed=Payroll.migrate(old);assert.equal(fixed.night,489);assert.equal(fixed.nightRateSource,'legacy-unverified');
-  const v304={...profile,schemaVersion:5,otWageBase:0,leaveWageBase:0,night:0,retiredCalibration:fixed.retiredCalibration};
-  assert.equal(Payroll.migrate(v304).night,489);
-  assert.equal(Payroll.migrate({...v304,night:300}).night,300);
-  assert.equal(Payroll.migrate({...v304,base:24000}).night,0);
-  assert.deepEqual(Payroll.migrate(fixed),fixed);
 });
 test('missing night pay and rounding changes are accounted for separately',()=>{
   const failed={...oldEstimate,otPay:3010,nightPay:0,leaveDed:320,income:27010,deduction:1320,net:25690};
@@ -122,50 +113,50 @@ test('multi-month audit never treats equal net totals with wrong components as m
   assert.equal(Payroll.historyAudit([{month:'2026-07',slip:{net:27600},estimate:oldEstimate}]).valid,0);
 });
 test('the provided August sick deduction is reproduced without calibrating a free parameter',()=>{
-  const r=JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname,'../private-import/2026-08-payroll.json'),'utf8'));
+  const r=payslips.august;
   const expected=Math.round(r.slip.baseSum/240*r.slip.sickH*.5);assert.equal(expected,r.slip.leaveDed);
   // Independent cents-scale arithmetic, before rounding to whole dollars.
   assert.equal(Math.round(r.slip.baseSum*r.slip.sickH/480),r.slip.leaveDed);
 });
 
-test('September supplied slip explains the original 1601 difference and preserves the old setting beside an observed calibration',()=>{
-  const r=JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname,'../private-import/2026-09-payroll.json'),'utf8'));
+test('a supplied slip explains the original difference and preserves the old setting beside an observed calibration',()=>{
+  const r=payslips.september;
   assert.equal(Payroll.slip(r.slip).valid,true);
-  assert.equal(39590+400+9898+2969+4624,57481);
-  assert.equal(88+178+1145+1129+2639,5179);
-  assert.equal(57481-5179,52302);
-  const e={baseSum:39590,proposal:0,otherIncome:0,otPay:12867,holidayPay:0,nightPay:3423,fixedDed:2540,leaveDed:2639,laborPensionSelf:0,
-    income:55880,deduction:5179,net:50701,weekdayH:52,holidayH:0,sickPayH:32};
+  const {baseSum,fixedDed,nightPay,nights,oldNightRate}=payslips,otPay=payslips.overtime(13),leaveDed=payslips.sick(32),oldNight=nights*oldNightRate;
+  assert.equal(baseSum+300+otPay+nightPay-fixedDed-leaveDed,r.slip.net);
+  const income=baseSum+otPay+oldNight,deduction=fixedDed+leaveDed;
+  const e={baseSum,proposal:0,otherIncome:0,otPay,holidayPay:0,nightPay:oldNight,fixedDed,leaveDed,laborPensionSelf:0,
+    income,deduction,net:income-deduction,weekdayH:52,holidayH:0,sickPayH:32};
   const check=Payroll.reconcile(e,r.slip),diff=Object.fromEntries(check.rows.map(row=>[row.key,row.delta]));
-  assert.equal(diff.proposal,-400);assert.equal(diff.nightPay,-1201);assert.equal(check.deltas.net,-1601);
+  assert.equal(diff.proposal,-300);assert.equal(diff.nightPay,oldNight-nightPay);assert.equal(check.deltas.net,oldNight-nightPay-300);
   for(const key of ['baseSum','otPay','holidayPay','fixedDed','leaveDed','laborPensionSelf'])assert.equal(diff[key],0);
-  const saved=Payroll.attachReference({base:35090,night:489,nightRateSource:'unconfirmed',monthly:{}},r);
-  assert.equal(saved.night,489);assert.equal(saved.nightRateSource,'unconfirmed');
-  assert.equal(saved.monthly['2026-09'].proposal,400);assert.equal(saved.monthly['2026-10'],undefined);
+  const saved=Payroll.attachReference({base:payslips.wages.base,night:oldNightRate,nightRateSource:'unconfirmed',monthly:{}},r);
+  assert.equal(saved.night,oldNightRate);assert.equal(saved.nightRateSource,'unconfirmed');
+  assert.equal(saved.monthly['2026-09'].proposal,300);assert.equal(saved.monthly['2026-10'],undefined);
   assert.equal(saved.monthly['2026-09'].payPeriodEnd,undefined);
   assert.equal(saved.monthly['2026-09'].nightCalibration.sourceUnits,7);
   assert.equal(saved.monthly['2026-09'].nightCalibration.verified,false);
 });
 test('night calibration validates known components, uses a fixed observation and never mutates source data',()=>{
-  const r=JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname,'../private-import/2026-09-payroll.json'),'utf8'));
+  const r=payslips.september;
   const original=JSON.stringify(r),calibration=Payroll.calibrateNight(r.month,r.slip,r.sourceDetails.nightBaseline);
-  assert.equal(calibration.rate,4624/7);assert.equal(calibration.source,'payslip-calibrated');assert.equal(calibration.verified,false);
+  assert.equal(calibration.rate,payslips.nightPay/payslips.nights);assert.equal(calibration.source,'payslip-calibrated');assert.equal(calibration.verified,false);
   assert.equal(JSON.stringify(r),original);
-  for(const change of [{nightRate:0},{nightPay:0},{workedDays:6},{workedHours:157},{otPay:12868},{sickH:0},{periodStart:'2026-02-30'},{policy:'auto'}]){
+  for(const change of [{nightRate:0},{nightPay:0},{workedDays:6},{workedHours:157},{otPay:payslips.overtime(13)+1},{sickH:0},{periodStart:'2026-02-30'},{policy:'auto'}]){
     assert.equal(Payroll.calibrateNight(r.month,r.slip,{...r.sourceDetails.nightBaseline,...change}),null);
   }
   assert.equal(Payroll.calibrateNight(r.month,{...r.slip,net:1},r.sourceDetails.nightBaseline),null);
   const missing={...r.slip,sickH:null};assert.equal(Payroll.calibrateNight(r.month,missing,r.sourceDetails.nightBaseline),null);
 });
 test('automatic calibration excludes future and stale statements, preserves attachment identity and ignores editable attendance totals',()=>{
-  const r=JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname,'../private-import/2026-09-payroll.json'),'utf8'));
+  const r=payslips.september;
   const s=Payroll.attachReference({monthly:{}},r),original=JSON.stringify(s);
   assert.equal(Payroll.automaticNightCalibration(s,'2026-08'),null);
-  assert.equal(Payroll.automaticNightCalibration(s,'2026-10').rate,4624/7);
+  assert.equal(Payroll.automaticNightCalibration(s,'2026-10').rate,payslips.nightPay/payslips.nights);
   assert.deepEqual(Payroll.attachReference(s,r),s);assert.equal(JSON.stringify(s),original);
   s.monthly['2026-09'].payPeriodEnd='2026-09-19';s.monthly['2026-09'].nightCountOverride=100;s.monthly['2026-10']=null;
-  assert.equal(Payroll.automaticNightCalibration(s,'2026-10').rate,4624/7);
-  Object.assign(s.monthly['2026-09'].slip,{nightPay:4724,income:57581,net:52402});
+  assert.equal(Payroll.automaticNightCalibration(s,'2026-10').rate,payslips.nightPay/payslips.nights);
+  const paid=s.monthly['2026-09'].slip;Object.assign(paid,{nightPay:paid.nightPay+100,income:paid.income+100,net:paid.net+100});
   assert.equal(Payroll.automaticNightCalibration(s,'2026-10'),null);
   const newer=Payroll.attachReference({monthly:{'2026-09':{slip:s.monthly['2026-09'].slip}}},r);
   assert.equal(newer.monthly['2026-09'].nightCalibration,undefined);

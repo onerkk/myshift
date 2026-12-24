@@ -6,6 +6,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
+const payslips=require('./helpers/payslips.cjs');
 const {env,source,presenter,names,fixed,Clock}=require('./helpers/ui-env.cjs');
 function data(){return {temp:28,code:0,source:'Open-Meteo',provider:'open-meteo',updatedAt:fixed,sourceTime:fixed,lat:23.32,lon:120.27,locationSource:'manual',place:{display:'臺南市 鹽水區'},hTime:[],hPrec:[],days:Array.from({length:7},(_,i)=>({date:'2026-09-'+(10+i),code:i?3:0,hi:31,lo:24}))}}
 test('all five production screens render in both languages with optional services unavailable',()=>{
@@ -88,24 +89,25 @@ test('saved company records display consistently while the independent estimate 
   assert.match(h,/班表自動計算與公司差額/);assert.match(h,/班表估算實領<strong>\$27,700/);assert.match(h,/\+\$100/);assert.doesNotMatch(h,/公司實領 · 薪資條記錄|加入薪資條|undefined|NaN/);
   const home=c.uiPayPreviewHtml();assert.match(home,/\$27,600/);assert.doesNotMatch(home,/\$27,700/);
 });
-test('September company net is 52302 while the remaining unknown night-rule difference is shown explicitly',()=>{
-  const c=env(),slip=JSON.parse(fs.readFileSync(path.join(__dirname,'../private-import/2026-09-payroll.json'),'utf8')).slip;
-  Object.assign(c.estimate,{baseSum:39590,proposal:400,otherIncome:0,otPay:12867,holidayPay:0,nightPay:3423,fixedDed:2540,leaveDed:2639,laborPensionSelf:0,
-    income:56280,deduction:5179,net:51101,hasSlip:true,official:slip,incomplete:true,notes:['nightEstimate','nightAmountMismatch']});
+const cash=n=>n.toLocaleString('en-US'),oldNight=payslips.nights*payslips.oldNightRate,gap=payslips.nightPay-oldNight;
+test('September company net is shown while the remaining unknown night-rule difference is shown explicitly',()=>{
+  const c=env(),slip=payslips.september.slip;
+  Object.assign(c.estimate,{baseSum:slip.baseSum,proposal:300,otherIncome:0,otPay:payslips.overtime(13),holidayPay:0,nightPay:oldNight,fixedDed:slip.fixedDed,leaveDed:slip.leaveDed,laborPensionSelf:0,
+    income:slip.income-gap,deduction:slip.deduction,net:slip.net-gap,hasSlip:true,official:slip,incomplete:true,notes:['nightEstimate','nightAmountMismatch']});
   c.estimate.reconciliation=c.Payroll.reconcile(c.estimate,slip);
   for(const lang of ['zh','id']){c.lang=lang;const html=c.uiSalaryDashboardHtml(2026,9);
-    assert.match(html,/<strong class="salary-net">\$52,302<\/strong>/);assert.match(html,/\$51,101/);assert.match(html,/−\$1,201/);
+    assert.ok(html.includes('<strong class="salary-net">$'+cash(slip.net)+'</strong>'));assert.ok(html.includes('$'+cash(slip.net-gap)));assert.ok(html.includes('−$'+cash(gap)));
     assert.doesNotMatch(html,/NaN|undefined/);}
 });
 test('calibrated night amounts display their immutable source and cannot claim an independently verified match',()=>{
-  const c=env(),raw=JSON.parse(fs.readFileSync(path.join(__dirname,'../private-import/2026-09-payroll.json'),'utf8'));
+  const c=env(),raw=payslips.september;
   const model=c.Payroll.calibrateNight(raw.month,raw.slip,raw.sourceDetails.nightBaseline);
-  Object.assign(c.estimate,{baseSum:39590,proposal:400,otherIncome:0,otPay:12867,holidayPay:0,nightPay:4624,nightCount:7,
-    fixedDed:2540,leaveDed:2639,laborPensionSelf:0,income:57481,deduction:5179,net:52302,hasSlip:true,official:raw.slip,
+  Object.assign(c.estimate,{baseSum:raw.slip.baseSum,proposal:300,otherIncome:0,otPay:payslips.overtime(13),holidayPay:0,nightPay:payslips.nightPay,nightCount:7,
+    fixedDed:raw.slip.fixedDed,leaveDed:raw.slip.leaveDed,laborPensionSelf:0,income:raw.slip.income,deduction:raw.slip.deduction,net:raw.slip.net,hasSlip:true,official:raw.slip,
     incomplete:true,notes:['nightCalibratedEstimate'],nightCalibration:model});
   c.estimate.reconciliation=c.Payroll.reconcile(c.estimate,raw.slip);
   for(const lang of ['zh','id']){c.lang=lang;const html=c.uiSalaryDashboardHtml(2026,9);
-    assert.match(html,/\$52,302/);assert.match(html,/\$4,624/);assert.match(html,/660\.5714/);
+    assert.ok(html.includes('$'+cash(raw.slip.net)));assert.ok(html.includes('$'+cash(payslips.nightPay)));assert.match(html,/541\.1429/);
     assert.match(html,lang==='zh'?/校準估算/:/Estimasi terkalibrasi/);assert.doesNotMatch(html,/分項一致|已核對|NaN|undefined/);
   }
 });

@@ -154,20 +154,14 @@ function readout(now){
     previewSky(projected)}
 }
 // A preview is transient and never writes to wxData or addresses a weather service.
-function previewSky(dt){
-  const sky=document.querySelector('landmark-stage.local-sky');
-  if(!sky)return;
-  const zh=document.documentElement.lang!=='id';
+function previewSky(dt){ // 拖動時，整個背景換成那一刻的陽光與預報天氣
+  if(!window.WxFx||!WxFx.stage)return;
   const data=dt && typeof wxData!=='undefined' && wxData && !_wxStale()?wxData:null;
   const point=data?experienceWeatherAt(dt,data):null;
-  if(!point||point.code===null || point.code<0 ||sky.classList.contains('ls-nogl')){sky.preview=null;sky.removeAttribute('data-preview');if(reduce)window.dispatchEvent(new Event('myshift:scrub'));return}
+  if(!point||point.code===null||point.code<0){WxFx.stage(null);return}
   const n=point.index;
   const metric=a=>a?.[n]!=null && a[n]!=='' && Number.isFinite(+a[n])?Number(a[n]):null;
-  sky.preview={at:dt.getTime(),code:point.code,wind:point.wind,cover:metric(data.hCloud),bearing:metric(data.hWindDir),hum:metric(data.hHum)};
-  const label=(zh?'預報預覽':'Pratinjau')+' · '+dt.toLocaleTimeString(zh?'zh-TW':'id-ID',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
-  sky.dataset.preview=label+' · '+((zh?WXZ:WXD)[point.code]||'')+(point.temp!==null?' '+Math.round(point.temp)+'°':'');
-  if(reduce)window.dispatchEvent(new Event('myshift:scrub'));
-
+  WxFx.stage({at:dt.getTime(),code:point.code,wind:point.wind,cover:metric(data.hCloud),hum:metric(data.hHum)});
 }
 var visible=true;
 var observer=window.IntersectionObserver?new IntersectionObserver(function(entries){

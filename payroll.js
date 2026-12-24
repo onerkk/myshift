@@ -46,14 +46,6 @@
       }
     }
     if(old<6){
-      // The v304 migration erased the rate. This exact old profile had a documented
-      // pre-calibration setting of 489, before v303 inferred 553 from one month's total.
-      // Restore the setting, but do NOT call it a verified company rate.
-      const retired=s.retiredCalibration;
-      if(retired&&Number(retired.night)===553&&Number(retired.otWageBase)===39530&&Number(retired.leaveWageBase)===39280&&
-          Number(s.night)===0&&Number(s.base)===35090&&Number(s.meal)===3000&&Number(s.transport)===1000&&Number(s.position)===500){
-        s.night=489;s.nightRateSource='legacy-unverified';
-      }
       for(const [key,value] of Object.entries(s.monthly)){
         const p=Object.assign({},value),backup={};
         for(const k of optionalKeys.concat(['otHoursOverride','otTaxFreeOverride','otTaxableOverride','leaveDedOverride'])){
@@ -157,7 +149,7 @@
     }
     return minutes/60;
   }
-  // 2026-10 薪資條：10/22 晚班（20:00–翌日 08:00）做完，落在 10/23 停班日的 8h 列「假日給薪 8h、2,090」
+  // 2026-10 薪資條：10/22 晚班（20:00–翌日 08:00）做完，落在 10/23 停班日的 8h 列「假日給薪 8h」
   // ＝休息日倍率 2h×1.3334＋6h×1.6667；停班日之外的 4h 為正常工時、無平日加班。
   function suspensionWorkPay(worked,insideH,ordinaryOT,hourly,r1,r2){
     insideH=Math.max(0,Math.min(number(worked)||0,number(insideH)||0));

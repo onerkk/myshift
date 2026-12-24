@@ -1,0 +1,237 @@
+/* 在地實景（v452）。整個 App 的背景就是使用者附近的真實景點；按「全景」時介面退場，直接站在那個地方。
+   1. 依天氣地點，從 images/scene/index.json 挑附近的景點：有名、照片好、距離近的排前面，同類型不連續出現。
+   2. 照片來自維基共享資源（畫面上標示作者與授權），看過的存在手機裡，之後不必再下載，離線也看得到。
+   3. 景深與天空遮罩是事先做好的小圖；沒有收錄的地方，改用維基百科附近條目的照片，並在手機上簡單分出天空。
+   4. 鏡頭在這裡算好，繪圖在 sky-gl.js，天氣與前景特效在 nature-effects.js。
+   只使用使用者已選的天氣地點；不讀取、也不送出帳號、班表或薪資資料。 */
+(function(root){
+'use strict';
+const BASE='images/scene/',V='452',THUMB='https://thumb.wikimedia.org/wikipedia/commons/thumb/',FULL='https://upload.wikimedia.org/wikipedia/commons/',CACHE='myshift-scenes-v1',KEEP=26,DEG=38;
+const clamp=(v,a,b)=>v<a?a:v>b?b:v,mix=(a,b,t)=>a+(b-a)*t,zh=()=>typeof lang==='undefined'||lang==='zh',esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const km=(a,b,c,d)=>{const r=Math.PI/180,x=(d-b)*r*Math.cos((a+c)/2*r),y=(c-a)*r;return Math.hypot(x,y)*6371};
+const LIC=['','CC0','Public domain','CC BY 1.0','CC BY 2.0','CC BY 2.5','CC BY 3.0','CC BY 4.0','CC BY-SA 1.0','CC BY-SA 2.0','CC BY-SA 2.5','CC BY-SA 3.0','CC BY-SA 4.0','Attribution','CC BY-SA 2.0 TW'];
+const LICURL=l=>/^CC BY/.test(l)?'https://creativecommons.org/licenses/'+l.slice(3).toLowerCase().replace(/ tw$/,'/tw').replace(' ','/')+'/':l==='CC0'?'https://creativecommons.org/publicdomain/zero/1.0/':'';
+/* 沒有網路、也沒看過任何景點時的底圖：站內自帶的潟湖照片 */
+const HOME={id:'lagoon',zh:'鹽田濕地',en:'Lagoon',local:'images/atmosphere/lagoon-day.webp',map:BASE+'m/lagoon.webp',asp:.667,hz:.27,fx:.5,sub:.35,own:[.62,.74,.85],gain:1,top:1,water:1,by:'',lic:'',generic:true};
+let stamp=0,index=null,indexJob=null,sites=[],at=0,siteKey='',where=null,shown=null,wanted=0,busy=false,failed=new Set(),ui=null,pinned='';
+try{pinned=localStorage.getItem('myshift.vista.pin')||''}catch(e){}
+const seen=[]; // 已解碼的場景，最近使用的在最後
+
+/* ── 選景 ── */
+const row=r=>({id:r[0],zh:r[1],en:r[2]||r[1],lat:r[3],lon:r[4],file:r[5],w:r[6],hash:r[7],by:r[8],lic:LIC[r[9]]||'',asp:r[10],hz:r[11],fx:r[12],sub:r[13],own:[r[14]/255,r[15]/255,r[16]/255],gain:r[17],top:r[18],water:r[19],rank:r[20],kind:r[21],wiki:r[22]||'',map:BASE+'m/'+r[0]+'.webp?d='+stamp});
+function loadIndex(){return index?Promise.resolve(index):indexJob||(indexJob=fetch(BASE+'index.json?v='+V).then(r=>{if(!r.ok)throw Error('scene index '+r.status);return r.json()}).then(j=>{stamp=j.v;return index=j.items.map(row)}).catch(e=>{indexJob=null;throw e}))}
+/* 有名又近的優先；同一類（例如廟）已經選過就往後排，相距不到 250 公尺只留一個 */
+function choose(all,lat,lon,limit=9){
+  const near=all.map(s=>({...s,distance:km(lat,lon,s.lat,s.lon)})),pool=r=>near.filter(s=>s.distance<=r);
+  let set=pool(9);for(const r of[14,22,34,60])if(set.length<6)set=pool(r);
+  const out=[],left=set.map(s=>({s,v:s.rank-s.distance*(set.length>14?.26:.16)}));
+  while(out.length<limit&&left.length){
+    let b=-1,bv=-1e9;left.forEach((q,i)=>{const same=out.filter(o=>o.kind===q.s.kind).length;if(out.some(o=>km(o.lat,o.lon,q.s.lat,q.s.lon)<.25))return;const v=q.v-same*1.25;if(v>bv){bv=v;b=i}});
+    if(b<0)break;out.push(left.splice(b,1)[0].s);
+  }
+  return out;
+}
+/* 還不知道地點：先看全臺最有名的幾個，同類型不重複 */
+function anywhere(all,limit=9){
+  const out=[];for(const s of[...all].sort((a,b)=>b.rank-a.rank)){if(out.filter(o=>o.kind===s.kind).length>1||out.some(o=>km(o.lat,o.lon,s.lat,s.lon)<18))continue;out.push({...s,distance:null});if(out.length>=limit)break}
+  return out;
+}
+/* 每天從最好的幾個裡輪一個當背景；使用者固定的景點優先 */
+function first(list,day=Math.floor((Date.now()/864e5)+8/24)){const p=list.findIndex(s=>s.id===pinned);if(p>=0)return p;const n=Math.min(4,list.length);return n?day%n:0}
+const RE=/古蹟|歷史|文化資產|老街|古道|風景|景點|國家公園|森林|自然保護|瀑布|海灘|溫泉|山|步道|橋|博物館|美術館|公園|城|遺址|教堂|神社|水庫|大佛|寺|廟|宮|祠|古厝|紀念|堡|樓|塔|港|湖|島|palace|shrine|temple|church|cathedral|castle|lighthouse|monument|tower|memorial|museum|heritage|landmark|waterfall|beach|park|mountain|lake|bridge|mosque|masjid|candi|gunung|pantai/i;
+async function remote(lat,lon){
+  const l=lat>20&&lat<27&&lon>118&&lon<123?'zh':'en',q=new URLSearchParams({action:'query',generator:'geosearch',ggscoord:lat+'|'+lon,ggsradius:'10000',ggslimit:'50',prop:'pageimages|coordinates',piprop:'thumbnail|name|original',pilicense:'free',pithumbsize:'1280',format:'json',formatversion:'2',origin:'*'}),out=[];
+  for(const g of l==='zh'?['zh','en']:['en']){
+    const r=await timed('https://'+g+'.wikipedia.org/w/api.php?'+q,9000).then(x=>x.json());
+    for(const p of r.query&&r.query.pages||[]){
+      const c=p.coordinates&&p.coordinates[0],t=p.thumbnail,o=p.original;
+      if(!c||!t||!o||t.width<900||t.width/t.height<1.15||!/^https:\/\/(?:upload|thumb)\.wikimedia\.org\//.test(t.source)||!/\.jpe?g$/i.test(p.pageimage||'')||/(?:旗|徽|標誌|位置|地圖|locator|logo|flag|map)/i.test(p.pageimage)||!RE.test(p.title))continue;
+      if(out.some(s=>s.zh===p.title))continue;
+      out.push({id:'w'+p.pageid,zh:p.title,en:p.title,lat:c.lat,lon:c.lon,src:t.source,page:'https://commons.wikimedia.org/wiki/File:'+encodeURIComponent(p.pageimage),asp:t.width/t.height,hz:.34,fx:.5,sub:.4,own:[.6,.7,.8],gain:1.1,top:1,water:0,rank:5,kind:'w',wiki:g+':'+p.title,by:'',lic:'',distance:km(lat,lon,c.lat,c.lon),rough:true});
+    }
+    if(out.length>=4)break;
+  }
+  return out.sort((a,b)=>a.distance-b.distance).slice(0,9);
+}
+
+/* ── 取圖 ── */
+function timed(url,ms){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);return fetch(url,{signal:c.signal,mode:'cors',credentials:'omit'}).then(r=>{if(!r.ok)throw Error('http '+r.status);return r}).finally(()=>clearTimeout(t))}
+const enc=n=>encodeURIComponent(n.replace(/ /g,'_')).replace(/[!'()*]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase());
+function photoUrl(s,w){if(s.local)return s.local;if(s.src)return s.src;const n=enc(s.file),h=s.hash;return s.w>w?`${THUMB}${h[0]}/${h}/${n}/${w}px-${n}`:`${FULL}${h[0]}/${h}/${n}`}
+const small=s=>s.local||s.src?photoUrl(s,250).replace('/1280px-','/250px-'):photoUrl(s,250);
+const big=()=>innerWidth>=1100?1920:1280;
+async function photo(s){
+  if(s.local)return decode(await timed(s.local,9000).then(r=>r.blob()));
+  const url=photoUrl(s,big()),store=root.caches?await caches.open(CACHE).catch(()=>null):null,hit=store&&await store.match(url);
+  if(hit)return decode(await hit.blob());
+  const r=await timed(url,15000);if(store)try{await store.put(url,r.clone());const k=await store.keys();for(const q of k.slice(0,Math.max(0,k.length-KEEP)))await store.delete(q)}catch(e){}
+  return decode(await r.blob());
+}
+async function decode(blob){
+  if(root.createImageBitmap)try{return await createImageBitmap(blob,{imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:'none'}).then(b=>{b.flipped=true;return b})}catch(e){}
+  return new Promise((ok,no)=>{const i=new Image(),u=URL.createObjectURL(blob);i.onload=()=>{URL.revokeObjectURL(u);ok(i)};i.onerror=no;i.src=u});
+}
+const picture=url=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(Error('image '+url));i.src=url});
+/* 沒有事先做好的遮罩時：從上緣往下找連續的天空，景深用高低位置估。不求完美，只求沒有破洞與方框。 */
+function roughMap(bmp){
+  const w=384,h=256,c=document.createElement('canvas');c.width=768;c.height=768;const t=document.createElement('canvas');t.width=w;t.height=h;const x=t.getContext('2d',{willReadFrequently:true});
+  if(bmp.flipped){x.translate(0,h);x.scale(1,-1)}x.drawImage(bmp,0,0,w,h);const p=x.getImageData(0,0,w,h).data,n=w*h,sky=new Uint8Array(n),q=[];let r=0,g=0,b=0;
+  for(let i=0;i<w;i++){r+=p[i*4];g+=p[i*4+1];b+=p[i*4+2]}r/=w;g/=w;b/=w;const lum=.3*r+.6*g+.1*b,d2=(i,R,G,B)=>(p[i]-R)**2+(p[i+1]-G)**2+(p[i+2]-B)**2;
+  for(let i=0;i<w;i++)if(d2(i*4,r,g,b)<5200){sky[i]=1;q.push(i)}
+  for(let k=0;k<q.length;k++){const i=q[k],a=i%w,o=i*4;for(const j of[a?i-1:-1,a<w-1?i+1:-1,i+w<n?i+w:-1,i-w]){if(j<0||sky[j])continue;const e=j*4;if(d2(e,p[o],p[o+1],p[o+2])<330&&d2(e,r,g,b)<9000){sky[j]=1;q.push(j)}}}
+  let ok=q.length/n;if(ok<.04||ok>.8||lum<70){sky.fill(0);ok=0}
+  const im=new ImageData(w,h),de=new ImageData(w,h);let low=0;for(let i=0;i<n;i++){const y=1-(i/w|0)/h,v=sky[i]?255:0;if(v&&1-y>low)low=1-y;im.data[i*4]=im.data[i*4+1]=im.data[i*4+2]=v;im.data[i*4+3]=255;const d=sky[i]?0:255*clamp(.30+.55*(1-y*1.5),.22,.95);de.data[i*4]=de.data[i*4+1]=de.data[i*4+2]=d;de.data[i*4+3]=255}
+  const o=c.getContext('2d');x.setTransform(1,0,0,1,0,0);x.putImageData(im,0,0);o.filter='blur(1.4px)';o.drawImage(t,0,0,768,512);x.putImageData(de,0,0);o.filter='blur(3px)';o.drawImage(t,0,512,384,256);
+  return{map:c,top:ok?1:0,own:[r/255,g/255,b/255],hz:ok?clamp(1-low,.22,.5):.34};
+}
+async function open_(s){
+  const k=seen.findIndex(q=>q.id===s.id);if(k>=0){const q=seen.splice(k,1)[0];seen.push(q);return q}
+  let q;if(s.rough){const p=await photo(s);q={...s,photo:p,...roughMap(p)}}else{const[p,m]=await Promise.all([photo(s),picture(s.map)]);q={...s,photo:p,map:m}}
+  q.look=[q.hz,q.fx,q.sub,q.water||0];q.aspect=q.photo.width/q.photo.height;seen.push(q);while(seen.length>4){const o=seen.shift();if(o.photo.close&&o!==shown)o.photo.close()}return q;
+}
+/* 換到第 i 個景點；載不到就試下一個，都不行才用自帶的底圖 */
+async function go(i,tries=0){
+  const my=++wanted,s=sites[i]||HOME;at=sites[i]?i:0;busy=true;paint();
+  try{
+    const q=await open_(s);if(my!==wanted)return false;
+    const instant=!shown||matchMedia('(prefers-reduced-motion: reduce)').matches;cam.pan=0;cam.v=0;cam.born=performance.now();cam.old=shown;shown=q;busy=false;
+    if(root.SkyGL){SkyGL.setScene(q,instant)}root.WxFx&&WxFx.refresh&&WxFx.refresh();paint();ahead();return true;
+  }catch(e){
+    if(my!==wanted)return false;failed.add(s.id);
+    if(tries<4&&sites.length>1){for(let k=1;k<sites.length;k++){const j=(i+k)%sites.length;if(!failed.has(sites[j].id))return go(j,tries+1)}}
+    busy=false;if(!shown&&s!==HOME){sites=[];return go(-1)}paint();if(ui)say(zh()?'這張照片現在載不到，請稍後再試':'Foto belum bisa dimuat');return false;
+  }
+}
+/* 全景開著時，先把下一張抓進手機 */
+let aheadT=0;function ahead(){clearTimeout(aheadT);if(!ui||sites.length<2)return;aheadT=setTimeout(()=>{const s=sites[(at+1)%sites.length];if(s&&!s.local)photo(s).then(b=>b.close&&b.close()).catch(()=>{})},1800)}
+/* 天氣地點改變時呼叫；同一地點不重複 */
+async function locate(lat,lon){
+  if(!Number.isFinite(lat)||!Number.isFinite(lon))return;const key=lat.toFixed(2)+','+lon.toFixed(2);if(key===siteKey)return;siteKey=key;where=[lat,lon];clearTimeout(waiting);try{localStorage.setItem('myshift.vista.at',lat.toFixed(2)+','+lon.toFixed(2))}catch(e){}
+  let list=[];try{list=choose(await loadIndex(),lat,lon)}catch(e){}
+  if(siteKey!==key)return;
+  if(list.length<2){try{const r=await remote(lat,lon);if(siteKey!==key)return;list=list.concat(r)}catch(e){}}
+  failed.clear();sites=list;if(!list.length){if(!shown)go(-1);return}
+  if(shown&&list.some(s=>s.id===shown.id)){at=list.findIndex(s=>s.id===shown.id);paint();return}
+  go(first(list));
+}
+/* 開啟 App：上次的地點先用起來，不必等天氣回來；從沒選過地點就看全臺名景 */
+let waiting=0;
+async function start(){
+  let last='';try{last=localStorage.getItem('myshift.vista.at')||''}catch(e){}const p=last.split(',').map(Number);
+  if(last&&p.length===2&&p.every(Number.isFinite)){locate(p[0],p[1]);return}
+  waiting=setTimeout(async()=>{if(siteKey)return;let all=[];try{all=await loadIndex()}catch(e){}if(siteKey||sites.length)return;sites=anywhere(all);go(sites.length?first(sites):-1)},1200);
+}
+
+/* ── 天空 ── */
+let skyWant='',skyHave='';const SUN={clear:.93,fair:.83,cloud:.80,gold:.75,glow:.83,dusk:.70,gray:.5,storm:.5};
+function sky(key){if(key===skyWant)return;skyWant=key;picture(BASE+'sky/'+key+'.webp?v='+V).then(i=>{if(skyWant!==key)return;skyHave=key;SkyGL.setSky(key,i)}).catch(()=>{if(skyWant===key)skyWant=''})}
+
+/* ── 鏡頭 ── 位置以「照片在螢幕上的大小與左下角」表示，視窗與全景之間用彈簧過渡 */
+const cam={pan:0,v:0,born:0,s:0,x:0,y:0,old:null,idle:0};
+function fit(q,W,H,frame){ // 照片高度（像素）、左下角位置
+  const A=q.asp,narrow=W/H<.8;let s,x,y;
+  if(frame){s=Math.max(W/A*1.02,frame.h*(q.top>.5?.86:1.04));y=H-frame.y-frame.h-clamp((s-frame.h*1.04)*.45,0,s*.4)}
+  else{s=Math.max(H*(q.top<=.5?1.02:narrow?.63:W/H<1.25?.74:.84),W/A*1.04);y=0;if(s>H*1.02)y=-clamp((q.hz+.16)*s-H*.46,0,s-H)}
+  const w=s*A,mid=W/2-(q.fx+cam.pan)*w;x=clamp(mid,W-w,0);return{s,x,y,w};
+}
+/* 回傳 sky-gl.js 需要的鏡頭；沒有場景時回傳 null */
+function camera(st){
+  const{w:W,h:H,dt,time,tilt,azimuth,still}=st;if(!shown||!skyHave)return null;
+  const q=shown,frame=ui?null:windowFrame(W,H),T=fit(q,W,H,frame);
+  if(!cam.s||still||cam.for!==q.id&&!cam.keep){cam.s=T.s;cam.x=T.x;cam.y=T.y}
+  cam.for=q.id;const k=still?1:1-Math.exp(-dt*(drag?26:ui?5.5:7));cam.s=Math.exp(mix(Math.log(cam.s),Math.log(T.s),k));cam.x+=(T.x-cam.x)*k;cam.y+=(T.y-cam.y)*k;
+  const A=q.asp,s=cam.s,w=s*A,view=[-cam.x/w,-cam.y/s,W/w,H/s];
+  let viewB=view;if(cam.old){const o=cam.old,F=fit(o,W,H,frame);viewB=[-F.x/F.w,-F.y/F.s,W/F.w,H/F.s]}
+  // 天空：早上太陽在左、下午在右；左右看的時候天空跟著轉，但比地面慢一點
+  const morning=azimuth!=null&&azimuth<180,flip=morning?-1:1,hy=cam.y+q.hz*s,deg=Math.min(DEG/s,62/Math.max(60,H-hy)),wd=W*deg,low=['gold','glow','dusk'].includes(skyHave)?.74:.98,sun=(SUN[skyHave]-.5)*120;
+  let left=flip>0?sun-low*wd:-sun-(1-low)*wd;const slide=(view[0]-clamp(q.fx-view[2]/2,0,Math.max(0,1-view[2])))*A*DEG*.55;left=clamp(left+slide,-60,60-wd>-60?60-wd:-60);
+  const gaze=[left,-hy*deg,wd,H*deg],range=Math.max(.02,1-view[2]),side=((view[0]+view[2]/2)-.5)/range;
+  const sway=still?0:1,z=(performance.now()-cam.born)/2600,rise=still||z>=1?1:mix(.93,1,1-Math.pow(1-clamp(z,0,1),3));
+  const shift=[clamp(side,-1,1)*.030+sway*Math.sin(time*.19)*.010+tilt.x*.020,sway*Math.sin(time*.13+1.7)*.004+tilt.y*.010];
+  if(cam.old&&root.SkyGL&&!SkyGL.busy())cam.old=null;
+  return{view,viewB,gaze,gazeMid:left+wd*.62,shift,zoom:rise*(1-sway*.006*(1+Math.sin(time*.11))),flip};
+}
+/* 今天頁的「在地之窗」在畫面裡時，讓景點正好落在窗框內 */
+let winEl=null;function windowFrame(W,H){
+  if(!winEl||!winEl.isConnected)winEl=document.querySelector('[data-vista-window]');if(!winEl)return null;const r=winEl.getBoundingClientRect();if(!r.height)return null;
+  const seenH=Math.min(H,r.bottom)-Math.max(0,r.top);return seenH>r.height*.34?{y:r.top,h:r.height}:null;
+}
+
+/* ── 畫面上的字與按鈕 ── */
+const name=s=>zh()?s.zh:s.en,dir=s=>{if(!where||s.lat==null)return'';const y=s.lat-where[0],x=(s.lon-where[1])*Math.cos(where[0]*Math.PI/180),i=Math.round(((Math.atan2(x,y)*180/Math.PI)+360)%360/45)%8;return zh()?['北方','東北方','東方','東南方','南方','西南方','西方','西北方'][i]:['utara','timur laut','timur','tenggara','selatan','barat daya','barat','barat laut'][i]};
+const dist=s=>s.distance==null||s.generic?'':s.distance<.35?(zh()?'就在附近':'Di dekat sini'):`${s.distance<10?s.distance.toFixed(1):Math.round(s.distance)} km`;
+const far=s=>{const d=dist(s);if(s&&s.distance===null&&!s.generic)return zh()?'選好地點，就會換成你附近的風景':'Pilih lokasi untuk melihat tempat di sekitar Anda';return d&&s.distance>=.35?(zh()?`${dir(s)} ${d}`:`${d} ${dir(s)}`):d};
+const I={x:'M6 6l12 12M18 6L6 18',info:'M12 11v6M12 7.2v.1M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18',nav:'M12 21s-6.5-6.1-6.5-11.2a6.5 6.5 0 0 1 13 0C18.5 14.9 12 21 12 21zM12 7.6a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4',pin:'M9 3h6l-1 6 4 4H6l4-4zM12 13v8',wide:'M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4',sound:'M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11',mute:'M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5'};
+const ico=(n,s=22)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${I[n]}"/></svg>`;
+const obj=(n,s)=>root.UI3D?UI3D.icon(n,s):'';
+/* 頁首的小圓窗：目前背景是哪裡，點了就進去 */
+function chip(){const s=shown&&!shown.generic?shown:sites[at];return s?`<button type="button" class="x-site" data-vista-open aria-label="${esc((zh()?'進入全景：':'Buka panorama: ')+name(s))}"><i style="background-image:url('${esc(small(s))}')"></i><b>${esc(name(s))}</b><small>${esc(dist(s))}</small>${ico('wide',15)}</button>`:`<button type="button" class="x-site" data-vista-open><b>${zh()?'全景':'Panorama'}</b>${ico('wide',15)}</button>`}
+function caption(){const s=shown;if(!s)return`<p class="wait">${zh()?'正在找你附近的風景':'Mencari pemandangan di sekitar'}</p>`;return`<h3>${esc(name(s))}</h3><p>${esc(far(s)||(zh()?'示意風景':'Ilustrasi'))}${sites.length>1?`　${at+1}／${sites.length}`:''}</p>`}
+/* 今天頁：沒有任何東西擋住中央的窗 */
+function windowHtml(extra=''){return`<section class="v4-root x-window" data-vista-window aria-label="${zh()?'在地風景':'Pemandangan lokal'}"><div class="t">${extra}</div><div class="b"><div data-vista-cap>${caption()}</div><button type="button" class="enter" data-vista-open>${ico('wide',19)}${zh()?'進入全景':'Panorama'}</button></div></section>`}
+function paint(){
+  document.querySelectorAll('[data-vista-chip]').forEach(e=>{const h=chip();if(e.innerHTML!==h)e.innerHTML=h});document.querySelectorAll('[data-vista-cap]').forEach(e=>{const h=caption();if(e.innerHTML!==h)e.innerHTML=h});
+  if(!ui)return;const s=shown||HOME,h=ui.querySelector('.name');h.innerHTML=`<h2>${esc(name(s))}</h2><p>${esc(far(s)||(zh()?'示意風景':'Ilustrasi'))}</p>`;
+  ui.querySelectorAll('.strip button').forEach((b,i)=>{b.setAttribute('aria-pressed',String(i===at));b.classList.toggle('load',busy&&i===at)});ui.querySelector('.strip [aria-pressed=true]')?.scrollIntoView({behavior:'smooth',block:'nearest',inline:'center'});
+  const p=ui.querySelector('[data-v=pin]');p.setAttribute('aria-pressed',String(!!pinned&&pinned===s.id));p.disabled=!!s.generic;ui.querySelector('[data-v=nav]').disabled=s.lat==null;ui.querySelector('[data-v=info]').disabled=!!s.generic;
+  ui.querySelector('.by').innerHTML=s.generic?'':credit(s);const c=ui.querySelector('.about');if(!c.hidden&&c.dataset.id!==s.id)about(s);
+}
+function credit(s){const url=s.page||'https://commons.wikimedia.org/wiki/File:'+enc(s.file),l=LICURL(s.lic);return`${zh()?'攝影':'Foto'} <a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(s.by||'Wikimedia Commons')}</a>${s.lic?` · ${l?`<a href="${l}" target="_blank" rel="noopener noreferrer">${esc(s.lic)}</a>`:esc(s.lic)}`:''}${zh()?'　天空與光線為模擬':' · langit & cahaya simulasi'}`}
+
+/* ── 全景 ── */
+const LIGHTS=[['now','compass','現在','Kini'],['day','sun','晴天','Cerah'],['gold','sunset','夕陽','Senja'],['rain','wheavy','大雨','Hujan'],['fog','wfog','霧','Kabut'],['night','moon','夜晚','Malam']];
+const STAGE={day:{mode:'clear',cover:.26,elevation:46,azimuth:205},gold:{mode:'clear',cover:.36,elevation:3.5,azimuth:258},rain:{mode:'heavy',cover:1,elevation:24,azimuth:200,rain:.85,wind:24},fog:{mode:'fog',cover:.92,elevation:16,azimuth:120,humidity:98},night:{mode:'clear',cover:.22,elevation:-32,azimuth:330}};
+let quiet=0,drag=null;
+function say(t){const e=ui&&ui.querySelector('.say');if(!e)return;e.textContent=t;e.classList.add('on');clearTimeout(say.t);say.t=setTimeout(()=>e.classList.remove('on'),2600)}
+function calm(){clearTimeout(quiet);if(!ui)return;ui.classList.remove('quiet');quiet=setTimeout(()=>{if(ui&&ui.querySelector('.about').hidden&&!drag)ui.classList.add('quiet')},5200)}
+function enter(){
+  if(ui)return;const d=document.createElement('dialog');if(!d.showModal)return;ui=d;d.className='x-vista';d.setAttribute('aria-label',zh()?'在地全景':'Panorama lokal');
+  d.innerHTML=`<div class="touch" aria-hidden="true"></div><header><div class="name" role="status"></div><div class="hr"><button type="button" class="r" data-v="close" aria-label="${zh()?'關閉全景':'Tutup'}">${ico('x')}</button><button type="button" class="r" data-v="sound" aria-label="${zh()?'自然音':'Suara alam'}"></button><button type="button" class="r" data-v="info" aria-label="${zh()?'介紹':'Info'}">${ico('info')}</button><button type="button" class="r" data-v="nav" aria-label="${zh()?'地圖與導航':'Peta'}">${ico('nav')}</button><button type="button" class="r" data-v="pin" aria-label="${zh()?'固定當背景':'Jadikan latar tetap'}">${ico('pin')}</button></div></header><p class="say" role="status"></p>
+   <article class="about" hidden></article>
+   <footer><div class="lights" role="group" aria-label="${zh()?'光線與天氣':'Cahaya dan cuaca'}">${LIGHTS.map((l,i)=>`<button type="button" data-light="${l[0]}" aria-pressed="${!i}" ><span>${obj(l[1],30)}</span>${zh()?l[2]:l[3]}</button>`).join('')}</div>
+   <div class="strip" role="group" aria-label="${zh()?'附近景點':'Tempat sekitar'}">${sites.map((s,i)=>`<button type="button" data-site="${i}" aria-label="${esc(name(s)+' '+dist(s))}"><i style="background-image:url('${esc(small(s))}')"></i><span>${esc(name(s))}</span></button>`).join('')}</div><p class="by"></p></footer>`;
+  document.body.append(d);document.body.classList.add('vista-open');d.showModal();d.querySelector('[data-v=close]').blur();
+  const app=document.getElementById('app');if(app)app.inert=true;root.SkyGL&&SkyGL.theatre(true);
+  d.addEventListener('close',()=>{clearTimeout(quiet);ui=null;d.remove();document.body.classList.remove('vista-open');if(app)app.inert=false;light('now');cam.pan=0;root.SkyGL&&SkyGL.theatre(false);root.WxFx&&WxFx.refresh();document.dispatchEvent(new Event('myshift:panorama-end'));paint()},{once:true});
+  d.addEventListener('click',e=>{const b=e.target.closest('button,a');if(!b)return;calm();if(b.dataset.site!=null){const i=+b.dataset.site;if(i!==at||!shown)go(i);return}if(b.dataset.light){light(b.dataset.light);return}const v=b.dataset.v;if(v==='close')d.close();else if(v==='info'){const c=d.querySelector('.about');if(c.hidden)about(shown);else c.hidden=true}else if(v==='nav'&&shown)open('https://www.google.com/maps/search/?api=1&query='+shown.lat+','+shown.lon,'_blank','noopener');else if(v==='pin')pin();else if(v==='sound'&&root.WxSfx){WxSfx.toggle();ear();say(WxSfx.isMuted()?(zh()?'已關閉自然音':'Suara dimatikan'):(zh()?'自然音跟著這裡的天氣':'Suara mengikuti cuaca'))}});ear();
+  gestures(d.querySelector('.touch'));d.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();step(e.key==='ArrowRight'?1:-1)}});
+  root.WxFx&&WxFx.refresh();document.dispatchEvent(new Event('myshift:panorama-start'));paint();calm();ahead();
+  if(!shown)go(sites.length?at:-1);setTimeout(()=>say(zh()?(sites.length>1?'左右滑看四周，滑到底換下一個地方':'左右滑看四周'):'Geser untuk melihat sekeliling'),900);
+}
+function ear(){const b=ui&&ui.querySelector('[data-v=sound]');if(!b)return;const on=!!root.WxSfx&&!WxSfx.isMuted();b.hidden=!root.WxSfx;b.innerHTML=ico(on?'sound':'mute');b.setAttribute('aria-pressed',String(on))}
+function light(k){
+  const s=STAGE[k]||null;root.WxFx&&WxFx.stage&&WxFx.stage(s);if(!ui)return;ui.querySelectorAll('[data-light]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.light===k)));
+  const l=LIGHTS.find(q=>q[0]===k);if(k!=='now')say((zh()?l[2]+'（模擬）':l[3]+' (simulasi)'));else say(zh()?'跟著現在的天氣':'Mengikuti cuaca saat ini');
+}
+function pin(){const s=shown;if(!s||s.generic)return;pinned=pinned===s.id?'':s.id;try{pinned?localStorage.setItem('myshift.vista.pin',pinned):localStorage.removeItem('myshift.vista.pin')}catch(e){}paint();say(pinned?(zh()?'已固定當 App 背景':'Dijadikan latar tetap'):(zh()?'已取消固定，每天換一個景點':'Latar berganti setiap hari'))}
+function step(n){if(sites.length<2)return;go((at+n+sites.length)%sites.length)}
+function gestures(t){
+  t.addEventListener('pointerdown',e=>{if(!e.isPrimary)return;drag={x:e.clientX,x0:e.clientX,y0:e.clientY,t:e.timeStamp,t0:e.timeStamp,v:0,over:0,moved:false};try{t.setPointerCapture(e.pointerId)}catch(q){}cam.v=0});
+  t.addEventListener('pointermove',e=>{if(!drag||!e.isPrimary||!shown)return;const dx=e.clientX-drag.x,dt=Math.max(1,e.timeStamp-drag.t);if(Math.abs(e.clientX-drag.x0)>7&&!drag.moved){drag.moved=true;ui.classList.add('looking')}drag.x=e.clientX;drag.t=e.timeStamp;drag.v=drag.v*.7+dx/dt*.3;look(-dx)});
+  const end=e=>{if(!drag)return;const g=drag;drag=null;ui&&ui.classList.remove('looking');if(!ui)return;if(!g.moved){if(e.type==='pointerup'){const c=ui.querySelector('.about');if(!c.hidden){c.hidden=true;calm()}else if(ui.classList.contains('quiet'))calm();else{clearTimeout(quiet);ui.classList.add('quiet')}}return}
+    if(Math.abs(g.over)>64&&sites.length>1){step(g.over>0?1:-1);return}cam.v=clamp(-g.v,-2.4,2.4);glide()};
+  t.addEventListener('pointerup',end);t.addEventListener('pointercancel',end);
+}
+/* 往旁邊看 px 像素；到照片邊緣時記錄超出的量，用來換景點 */
+function look(px){
+  const W=innerWidth,H=innerHeight,F=fit(shown,W,H,null),view=W/F.w,lo=view/2-shown.fx,hi=1-view/2-shown.fx,n=cam.pan+px/F.w,c=clamp(n,Math.min(lo,hi),Math.max(lo,hi));cam.pan=c;if(drag){const o=(n-c)*F.w;drag.over=o?drag.over+o:drag.over*.8}return n!==c;
+}
+function glide(){let last=performance.now();const f=t=>{if(!ui||drag||Math.abs(cam.v)<.02)return;const dt=Math.min(40,t-last);last=t;if(look(cam.v*dt))cam.v=0;cam.v*=Math.exp(-dt*.0042);requestAnimationFrame(f)};requestAnimationFrame(f)}
+/* 介紹：維基百科條目的第一段 */
+async function about(s){
+  const c=ui.querySelector('.about');c.hidden=false;c.dataset.id=s.id;clearTimeout(quiet);ui.classList.remove('quiet');
+  const [g,t]=s.wiki?[s.wiki.slice(0,s.wiki.indexOf(':')),s.wiki.slice(s.wiki.indexOf(':')+1)]:['',''];const link=t?`https://${g}.wikipedia.org/${g==='zh'?'zh-tw':'wiki'}/${encodeURIComponent(t.replace(/ /g,'_'))}`:'';
+  c.innerHTML=`<h3>${esc(name(s))}</h3><p>${t?(zh()?'正在讀取介紹…':'Memuat…'):(zh()?'這個地方還沒有百科條目。':'Belum ada artikel.')}</p>`;if(!t)return;
+  try{const q=new URLSearchParams({action:'query',prop:'extracts',exintro:'1',explaintext:'1',exchars:'260',titles:t,redirects:'1',format:'json',formatversion:'2',origin:'*',...(g==='zh'?{variant:'zh-tw'}:{})}),r=await timed(`https://${g}.wikipedia.org/w/api.php?${q}`,9000).then(x=>x.json()),x=r.query&&r.query.pages&&r.query.pages[0]&&r.query.pages[0].extract;if(!ui||c.dataset.id!==s.id)return;
+    c.innerHTML=`<h3>${esc(name(s))}</h3><p>${esc((x||'').trim()||(zh()?'條目沒有簡介。':'Tidak ada ringkasan.'))}</p><a href="${esc(link)}" target="_blank" rel="noopener noreferrer">${zh()?'維基百科':'Wikipedia'}（CC BY-SA）</a>`}
+  catch(e){if(ui&&c.dataset.id===s.id)c.innerHTML=`<h3>${esc(name(s))}</h3><p>${zh()?'現在讀不到介紹。':'Tidak dapat dimuat.'}</p><a href="${esc(link)}" target="_blank" rel="noopener noreferrer">${zh()?'開啟維基百科':'Buka Wikipedia'}</a>`}
+}
+if(typeof document!=='undefined'&&document.body!==undefined&&root.addEventListener&&typeof fetch==='function')root.addEventListener('load',()=>setTimeout(start,60),{once:true});
+/* 今天頁的窗：左右滑換景點 */
+if(typeof document!=='undefined'&&document.addEventListener){
+  document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-vista-open]');if(b){e.preventDefault();e.stopPropagation();enter()}},true);
+  let sw=null;document.addEventListener('pointerdown',e=>{const w=e.target.closest&&e.target.closest('[data-vista-window]');sw=w&&!e.target.closest('button,a')?{x:e.clientX,y:e.clientY}:null},{passive:true});
+  document.addEventListener('pointerup',e=>{if(!sw)return;const dx=e.clientX-sw.x,dy=e.clientY-sw.y;sw=null;if(Math.abs(dx)>44&&Math.abs(dx)>Math.abs(dy)*1.6)step(dx<0?1:-1);else if(Math.abs(dx)<8&&Math.abs(dy)<8)enter()},{passive:true});
+}
+root.MyShiftVista={locate,camera,sky,choose,anywhere,start,row,first,photoUrl,enter,step,go:i=>go(i),chip,windowHtml,paint,fit:(q,W,H,f)=>fit(q,W,H,f),LIC,licenseUrl:LICURL,get isOpen(){return!!ui},get shown(){return shown},get sites(){return sites},get index(){return at},get ready(){return!!(shown&&skyHave)},_cam:cam};
+})(typeof window!=='undefined'?window:globalThis);

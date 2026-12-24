@@ -9,6 +9,8 @@
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rand=(a,b)=>a+Math.random()*(b-a),TAU=Math.PI*2;
   /* 頁面被面板或對話框蓋住時，背景、特效、地球、月曆台都不必再畫；全站共用這一個判斷，關閉時送出同一個事件讓大家接著動 */
   const COVER='#mr .modal-bg,.wx-detail,dialog[open]';
+  /* 全景開著時介面退場，只有背景與前景特效繼續動；其他畫布一律停 */
+  const inVista=()=>!!(root.MyShiftVista&&root.MyShiftVista.isOpen),bare=()=>inVista()||document.body.classList.contains('scene-theatre');
   root.MyShiftCovered=()=>typeof document!=='undefined'&&!!(document.querySelector&&document.querySelector(COVER));
   if(typeof document!=='undefined'&&document.addEventListener&&root.MutationObserver){
     let was=false,held=[];const check=()=>{const now=root.MyShiftCovered();
@@ -126,18 +128,19 @@
     let canvas,sky,ctx,bg,w=0,h=0,raf=0,last=0,time=0,frameCount=0,accum=0,dprFx=1,dprSky=1;
     let details={},weatherState=visualState(null),solar=null;
     let flow=windTransport(null,0,0),lastScene='',lastHud='',lastEvidence='',lastEvidenceNode=null;
-    const stale=()=>!!details.context&&(!details.context.expiresAt||Date.now()>details.context.expiresAt);
+    let stageView=null; // 全景裡選的光線，或拖動時間時的預報；不寫回任何資料
+    const stale=()=>!stageView&&!!details.context&&(!details.context.expiresAt||Date.now()>details.context.expiresAt);
     let code=null,temp=0,wind=0,mode='none',preview=null,previewUntil=0,quiet=[],glMask=null,glMaskCtx=null,layoutDirty=true,scrollDirty=true,maskTick=-1,maskScale=.25;
     let signatureMode='',signatureStart=0,theatre=true,sceneCaption=null,returnFocus=null,hud=null,previewStarted=0,hudTimer=0,sceneLighting='auto';
     let previewTimer=0,previewToken=0,seasonPreview=null,thunderTimer=0,lastIceStrike=-1;
-    let cloudX=0,cloudZ=0,viewTick=-1,gust=0,cloudBlend=.3,lightning=0,boltIndex=0,boltX=.5,nextLightning=25,interactionWind=0,lastLightUpdate=-1,failures=0;
-    const tilt={x:0,y:0,tx:0,ty:0};let pill=null,chromeTick=-10,realFrame={ema:33,slow:0};
+    let cloudX=0,cloudZ=0,gust=0,cloudBlend=.3,lightning=0,boltIndex=0,boltX=.5,nextLightning=25,interactionWind=0,lastLightUpdate=-1,failures=0;
+    const tilt={x:0,y:0,tx:0,ty:0};let elNow=null,rainNow=0,lastView=null,skipped=false;let pill=null,chromeTick=-10,realFrame={ema:33,slow:0};
     let plateKey='',plateFrom='',plateFade=1,gradeKey='',gradeCanvas=null,budget={ema:12,low:0,high:0},sessionLevel='';
     const previewModes=['clear','cloud','drizzle','rain','heavy','storm','typhoon','hail','snow','wind','fog','heat','cold','earthquake'];
     const labels={clear:['晴空','Cerah'],cloud:['雲層','Awan'],drizzle:['細雨','Gerimis'],rain:['降雨','Hujan'],heavy:['豪雨','Hujan lebat'],storm:['雷雨','Badai petir'],typhoon:['颱風','Topan'],hail:['冰雹','Hujan es'],snow:['飄雪','Salju'],wind:['強風','Angin kencang'],fog:['濃霧','Kabut'],heat:['熱浪','Panas'],cold:['寒流','Dingin'],earthquake:['地震情境','Simulasi gempa']};
     const reduced=matchMedia('(prefers-reduced-motion: reduce)');
     const sprites=new Map(),plates=new Map(),tints=new Map(),glows=new Map(),streaks=new Map();
-    let mask,maskCtx,pageRects=[],stickyEls=[],views=[],starsA=null,starsB=null,moonCanvas=null,moonKey='',raysCanvas=null;
+    let mask,maskCtx,pageRects=[],stickyEls=[],starsA=null,starsB=null,moonCanvas=null,moonKey='',raysCanvas=null;
     const rain=[],snow=[],hail=[],petals=[],beads=[],flies=[],splashes=[];
     let level='rich';try{level=localStorage.getItem('nature_quality')||level}catch(e){}
     // Low-memory phones start one step lighter for this session; the budget loop can still move either way.
@@ -145,7 +148,7 @@
     const allowed=k=>typeof root.isFxEnabled!=='function'||root.isFxEnabled(k);
     const effLevel=()=>sessionLevel||level;
     const rainModes=['drizzle','rain','heavy','storm','typhoon'];
-    const activeMode=()=>preview&&performance.now()<previewUntil?preview:stale()?'none':mode;
+    const activeMode=()=>preview&&performance.now()<previewUntil?preview:stageView?stageView.mode:stale()?'none':mode;
     const rainMode=()=>rainModes.includes(activeMode());
 
     const tw=key=>root.TaiwanFlora?root.TaiwanFlora.sprite(key):null; // v343 Taiwan ecology sprites (procedural)
@@ -219,7 +222,7 @@
       resize();addEventListener('resize',resize,{passive:true});addEventListener('scroll',()=>{scrollDirty=true},{passive:true,capture:true});
       document.addEventListener('transitionend',dirty,{passive:true});document.addEventListener('animationend',dirty,{passive:true});
       if(document.fonts)document.fonts.addEventListener('loadingdone',dirty);
-      document.addEventListener('myshift:panorama-end',resume);
+      document.addEventListener('myshift:panorama-end',()=>{layoutDirty=true;maskTick=-1;resume()});document.addEventListener('myshift:panorama-start',()=>{layoutDirty=true;maskTick=-1;resume()});
       document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(thunderTimer);lightning=0}resume()});reduced.addEventListener('change',resume);
       document.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'){tilt.tx=clamp(e.clientX/w*2-1,-1,1);tilt.ty=clamp(e.clientY/h*2-1,-1,1);if(e.target.closest&&e.target.closest('.atmosphere-view'))interactionWind=3}},{passive:true});
       addEventListener('deviceorientation',e=>{if(e.gamma==null)return;tilt.tx=clamp(e.gamma/30,-1,1);tilt.ty=clamp((e.beta-45)/30,-1,1)},{passive:true});
@@ -233,7 +236,7 @@
       canvas.width=Math.round(w*dprFx);canvas.height=Math.round(h*dprFx);canvas.style.width=w+'px';canvas.style.height=h+'px';ctx.setTransform(dprFx,0,0,dprFx,0,0);
       sky.width=Math.round(w*dprSky);sky.height=Math.round(h*dprSky);sky.style.width=w+'px';sky.style.height=h+'px';bg.setTransform(dprSky,0,0,dprSky,0,0);
       if(root.SkyGL&&root.SkyGL.ok)root.SkyGL.resize(w,h,effLevel());
-      mask.width=Math.ceil(w*maskScale);mask.height=Math.ceil(h*maskScale);gradeKey='';raysCanvas=null;layoutDirty=true;readViews();if(!raf)draw(0);
+      mask.width=Math.ceil(w*maskScale);mask.height=Math.ceil(h*maskScale);gradeKey='';raysCanvas=null;layoutDirty=true;if(!raf)draw(0);
     }
 
     // ---- text protection mask (quarter resolution, rebuilt only when layout changes) ----
@@ -251,7 +254,7 @@
         const range=document.createRange();let node;
         while((node=walker.nextNode())){range.selectNodeContents(node);for(const rect of range.getClientRects())push(rect,false)}
       }
-      stickyEls=[...document.querySelectorAll(stickySelector)];layoutDirty=false;readViews();
+      stickyEls=[...document.querySelectorAll(stickySelector)];layoutDirty=false;
     }
     function buildMask(){
       const sy=scrollY||0,sx=scrollX||0,m=maskScale,c=maskCtx;c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,mask.width,mask.height);c.fillStyle='#000';quiet=[];
@@ -264,7 +267,7 @@
         // birds and butterflies must keep flying in front of the panels at full strength.
         if(!glMask){glMask=document.createElement('canvas');glMaskCtx=glMask.getContext('2d')}
         if(glMask.width!==mask.width||glMask.height!==mask.height){glMask.width=mask.width;glMask.height=mask.height}
-        const g=glMaskCtx;g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,glMask.width,glMask.height);g.fillStyle='#000';g.globalAlpha=.5;const theatre=document.body.classList.contains('scene-theatre');
+        const g=glMaskCtx;g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,glMask.width,glMask.height);g.fillStyle='#000';g.globalAlpha=.5;const theatre=bare();
         // Theatre hides the app, so nothing needs protecting except the preview HUD.
         if(theatre){g.globalAlpha=1;const hudEl=document.getElementById('nature-preview-hud');if(hudEl){const r=hudEl.getBoundingClientRect();if(r.width>0)g.fillRect((r.left-6)*m,(r.top-6)*m,(r.width+12)*m,(r.height+12)*m)}root.SkyGL.setMask(glMask);return}
         for(const r of pageRects){if(!r.panel)continue;const top=r.t-sy,left=r.l-sx;if(top+r.h<0||top>h)continue;g.fillRect(left*m,top*m,r.w*m,r.h*m)}
@@ -293,18 +296,18 @@
       if(solar)return solar.elevation< -6?'night':solar.elevation<0?'dusk':solar.elevation<12?'golden':'day';
       return hour<5||hour>=19?'night':hour<6||hour>=18?'dusk':hour<8||hour>16?'golden':'day';
     }
-    function sceneTemp(m){if(preview)return m==='cold'?5:m==='heat'?37:m==='snow'?-1:26;if(stale())return null;const t=details.context?.temp;return known(t)?Number(t):null}
-    function sceneHumidity(){if(preview||stale())return null;const v=details.context?.humidity;return known(v)?Number(v):null}
+    function sceneTemp(m){if(stageView&&!preview)return null;if(preview)return m==='cold'?5:m==='heat'?37:m==='snow'?-1:26;if(stale())return null;const t=details.context?.temp;return known(t)?Number(t):null}
+    function sceneHumidity(){if(stageView&&!preview)return stageView.humidity;if(preview||stale())return null;const v=details.context?.humidity;return known(v)?Number(v):null}
     function windDir(){return flow.x}
     function rainSlope(m){
       return windDir()*clamp(gust/34+(m==='typhoon'?Math.sin(time*1.4)*.22:0),0,m==='typhoon'?1.6:.9);
     }
     function cloudCover(m){
       if(preview)return ({cloud:.58,drizzle:.76,rain:.90,heavy:.98,storm:1,typhoon:1,hail:.96,fog:.92,snow:.92,cold:.55,wind:.42}[m]??.12);
-      if(stale())return .18;
+      if(stageView)return stageView.cover;if(stale())return .18;
       return weatherState.cloud;
     }
-    function rainIntensity(m){return preview?(m==='drizzle'?.18:m==='typhoon'?1:m==='heavy'?.92:m==='storm'?.8:.5):weatherState.intensity}
+    function rainIntensity(m){return preview?(m==='drizzle'?.18:m==='typhoon'?1:m==='heavy'?.92:m==='storm'?.8:.5):stageView?stageView.rain:weatherState.intensity}
     function plateFor(m,phase,season){
       if(phase==='night')return 'night';
       if(m==='snow')return 'winter';
@@ -683,16 +686,16 @@
       const on=['weather','animals','seasonal'].some(allowed);
       if(preview&&(!on||!seasonPreview&&!allowed('weather'))){stopPreview();return}
       canvas.style.display=on?'':'none';sky.style.display=on?'':'none';if(root.SkyGL&&root.SkyGL.ok)root.SkyGL.show(on);
-      if(!on){ctx.clearRect(0,0,w,h);bg.clearRect(0,0,w,h);for(const v of views)labelScene(v,'none',seasonName());return}
+      if(!on){ctx.clearRect(0,0,w,h);bg.clearRect(0,0,w,h);return}
       const m=activeMode(),d=new Date(),hour=d.getHours()+d.getMinutes()/60,name=seasonName();
-      solar=solarPosition(d.getTime(),details.lat,details.lon);
+      solar=stageView?stageView.solar:solarPosition(d.getTime(),details.lat,details.lon);
       const phase=lightPhase(hour),cover=cloudCover(m),hum=sceneHumidity();
       // A preview owns its weather. Leaving the theatre cannot leak simulated
       // typhoon wind, lightning or cloud cover into the actual local reading.
       const scene=preview?'preview:'+m:stale()?'stale':'local';
       const reset=scene!==lastScene||reduced.matches;
       const sceneWind=preview?({typhoon:110,wind:45,storm:32,heavy:26,rain:17,drizzle:7}[m]??8)
-        :stale()?0:known(details.context?.wind)?Number(details.context.wind):wind;
+        :stageView?stageView.wind:stale()?0:known(details.context?.wind)?Number(details.context.wind):wind;
       const speed=clamp(sceneWind/3.6,0,52);
       if(reset){gust=speed;cloudBlend=cover;interactionWind=0;lightning=0;lastScene=scene}
       interactionWind*=Math.exp(-dt*.6);
@@ -712,19 +715,27 @@
       if(time-lastLightUpdate>1||lastLightUpdate<0){lastLightUpdate=time;document.documentElement.style.setProperty('--sun-x',Math.round(clamp((hour-5)/14,0,1)*70+15)+'%')}
       if(m!=='earthquake'&&document.documentElement.style.getPropertyValue('--quake-x')!=='0px'){document.documentElement.style.setProperty('--quake-x','0px');document.documentElement.style.setProperty('--quake-y','0px')}
       // background plane
-      bg.setTransform(dprSky,0,0,dprSky,0,0);bg.clearRect(0,0,w,h);
+      bg.setTransform(dprSky,0,0,dprSky,0,0);if(!(root.SkyGL&&root.SkyGL.ok))bg.clearRect(0,0,w,h);
       const weather=allowed('weather');
-      // v342: procedural WebGL sky (sun, twilight, stars, moon, lit clouds, ridges) when available;
-      // the v341 plate + sprite path stays as the fallback for devices without WebGL.
-      const photoKey=plateFor(weather?m:"none",phase,name);
       // Build the protection map before rendering the front glass, including
       // the first frame of a new screen or a preview.
       updateHud();
       if(layoutDirty&&(time-maskTick>.3||maskTick<0)){scanLayout();buildMask()}else if(scrollDirty&&time-maskTick>.065)buildMask();
-      const glSky=root.SkyGL&&root.SkyGL.ok&&root.SkyGL.render({time,hideDisc:!preview&&document.documentElement.classList.contains('sky-in-frame'),humidity:weather?hum:null,photoKey,photo:plate(photoKey),still:reduced.matches,cloudX,cloudZ,elevation:sceneElevation(phase,hour),azimuth:solar?solar.azimuth:fallbackAzimuth(hour),hourAngle:solar?solar.hourAngle:(hour-12)*Math.PI/12,moonPhase:moonPhase(Date.now()),cover:weather?cloudBlend:.15,wind:weather?gust*3.6:8,mode:weather?m:'clear',season:name,tilt,level:effLevel(),rain:weather&&rainModes.includes(m)?rainIntensity(m):0,slant:rainSlope(m),flash:weather?lightning:0,boltX,boltSeed:boltIndex,glass:!reduced.matches&&allowed('weather'),heat:weather&&m==='heat'?1:0,fog:weather&&m!=='fog'&&known(hum)&&hum>=92&&!rainModes.includes(m)?.25:0});
-      if(!glSky){drawPlates(weather?m:'none',phase,name,dt);drawGrade(weather?m:'none',phase,name)}
-      if(weather){if(!glSky){drawCelestial(m,phase,hour,cloudBlend,dt);drawClouds(m,phase,cloudBlend,dt)}if(!glSky){drawFogBanks(m,phase,hum);drawLightning(m,phase)}}
-      else if(!glSky)drawCelestial('clear',phase,hour,.15,dt);
+      // 背景是使用者所在地的實景（v4/vista.js 取景、sky-gl.js 繪圖）；沒有 WebGL 的裝置才用下面的靜態底圖。
+      const want=sceneElevation(phase,hour),wet=weather&&rainModes.includes(m)?rainIntensity(m):0,ease=reduced.matches||elNow===null?1:1-Math.exp(-dt*2.1);
+      elNow=elNow===null?want:elNow+(want-elNow)*ease;rainNow+=(wet-rainNow)*ease;
+      let glSky=false;const V=root.MyShiftVista,GL=root.SkyGL;
+      if(GL&&GL.ok&&V){
+        const az=solar?solar.azimuth:fallbackAzimuth(hour),st={time,still:reduced.matches,humidity:weather?hum:null,cloudX,cloudZ,elevation:elNow,azimuth:az,hourAngle:solar?solar.hourAngle:(hour-12)*Math.PI/12,moonPhase:moonPhase(stageView&&stageView.at||Date.now()),cover:weather?cloudBlend:.15,wind:weather?gust*3.6:8,mode:weather?m:'clear',season:name,level:effLevel(),rain:rainNow,slant:rainSlope(m),flash:weather?lightning:0,boltX,boltSeed:boltIndex,glass:!reduced.matches&&allowed('weather'),heat:weather&&m==='heat'?1:0,fog:weather&&m!=='fog'&&known(hum)&&hum>=92&&!rainModes.includes(m)?.25:0};
+        V.sky(GL.skyFor({...st,elevation:want,cover:weather?cover:.15}));
+        const camera=V.camera({w,h,dt,time,tilt,azimuth:az,still:reduced.matches});
+        // 沒有雨、沒有人在動它的時候，景只是極慢地漂移：隔一格畫一次就好，省一半電。
+        if(camera){const v=camera.view,p=lastView,still_=p&&Math.abs(p[0]-v[0])+Math.abs(p[1]-v[1])+Math.abs(p[2]-v[2])<4e-4&&Math.abs(want-elNow)<.05;lastView=v;
+          if(sky.classList.contains('off')&&still_&&!inVista()&&!wet&&rainNow<.01&&lightning<.02&&!GL.busy()&&(dt===0&&!reduced.matches||(skipped=!skipped)))glSky=true;else glSky=GL.render({...st,camera})}
+        sky.classList.toggle('off',glSky);
+        if(!glSky){const g=bg.createLinearGradient(0,0,0,h),c=phase==='night'?['#0a1628','#1c2c42']:phase==='day'?(cover>.7?['#8a97a3','#b9c3ca']:['#4f8fc6','#c3ddec']):['#6d6f98','#e2a884'];g.addColorStop(0,c[0]);g.addColorStop(1,c[1]);bg.fillStyle=g;bg.fillRect(0,0,w,h)}
+      }
+      if(!(GL&&GL.ok&&V)){sky.classList.remove('off');drawPlates(weather?m:'none',phase,name,dt);drawGrade(weather?m:'none',phase,name);if(weather){drawCelestial(m,phase,hour,cloudBlend,dt);drawClouds(m,phase,cloudBlend,dt);drawFogBanks(m,phase,hum);drawLightning(m,phase)}else drawCelestial('clear',phase,hour,.15,dt)}
       // v343: every effect is painted on the front plane (above the app) so it is actually seen;
       // the text-protection mask cuts it away wherever there is copy, panels or controls.
       ctx.setTransform(dprFx,0,0,dprFx,0,0);ctx.clearRect(0,0,w,h);
@@ -733,8 +744,7 @@
       drawSignature(weather?m:'none',phase,name);
       if(!reduced.matches){drawBeads(dt,m);drawButterflies(m,name,phase);drawNearBokeh(dt,m,name,phase)}
       if(lightning>.35&&!glSky){const cv=sprite('bolt-'+boltIndex);if(cv){const bh=h*.55,bw=bh*cv.width/cv.height;ctx.globalAlpha=Math.min(1,(lightning-.35)*2.5)*.95;ctx.drawImage(cv,w*boltX-bw/2,h*.02,bw,bh);ctx.globalAlpha=1}}
-      if(!document.body.classList.contains('scene-theatre')){ctx.globalCompositeOperation='destination-out';ctx.drawImage(mask,0,0,w,h);ctx.globalCompositeOperation='source-over'}
-      if(time-viewTick>.125||viewTick<0||reduced.matches){viewTick=time;for(const v of views){v.rect=v.cv.getBoundingClientRect();paintScene(v,m,phase)}}for(const v of views)labelScene(v,m,name);
+      if(!bare()){ctx.globalCompositeOperation='destination-out';ctx.drawImage(mask,0,0,w,h);ctx.globalCompositeOperation='source-over'}
     }
     // Sliding glass pill under the active dock item.
     function syncDock(){
@@ -759,7 +769,7 @@
       else{budget.high=Math.max(0,budget.high-1)}
     }
     function tick(now){
-      raf=0;if(document.hidden||root.MyShiftCovered()&&!preview||reduced.matches||!['weather','animals','seasonal'].some(allowed))return;
+      raf=0;if(document.hidden||root.MyShiftCovered()&&!preview&&!inVista()||reduced.matches||!['weather','animals','seasonal'].some(allowed))return;
       // Compositor cost (backdrop blur, GPU) is invisible to script timing; watch the real frame interval too.
       if(last){const gap=now-last;if(gap<1000){realFrame.ema+=(gap-realFrame.ema)*.05;if(realFrame.ema>48){if(++realFrame.slow>90){realFrame.slow=0;realFrame.ema=33;const order=['subtle','balanced','rich'],idx=order.indexOf(effLevel());if(idx>0){sessionLevel=order[idx-1];resize()}}}else realFrame.slow=Math.max(0,realFrame.slow-2)}}
       const elapsed=last?Math.min((now-last)/1000,.08):0;last=now;accum+=elapsed;
@@ -769,7 +779,7 @@
     }
     function resume(){
       if(raf)cancelAnimationFrame(raf);raf=0;last=0;if(!canvas)return;
-      if(document.hidden||root.MyShiftCovered()&&!preview){
+      if(document.hidden||root.MyShiftCovered()&&!preview&&!inVista()){
         if(root.WxSfx&&root.WxSfx.refresh)root.WxSfx.refresh();
         return;
       }
@@ -789,43 +799,16 @@
     function stopPreview(){clearTimeout(previewTimer);clearInterval(hudTimer);previewToken++;preview=null;seasonPreview=null;previewUntil=0;gradeKey='';document.querySelectorAll('.nature-controls .is-preview').forEach(el=>el.classList.remove('is-preview'));document.querySelectorAll('.nature-previews button,.nature-seasons button').forEach(el=>el.setAttribute('aria-pressed','false'));document.querySelectorAll('.nature-preview-state').forEach(el=>el.textContent='');document.documentElement.style.setProperty('--quake-x','0px');document.documentElement.style.setProperty('--quake-y','0px');syncSound();resume();updateHud();if(returnFocus&&returnFocus.isConnected)returnFocus.focus({preventScroll:true});returnFocus=null}
     function schedulePreviewEnd(ticket){clearInterval(hudTimer);hudTimer=setInterval(updateHud,1000);clearTimeout(previewTimer);previewTimer=setTimeout(()=>{if(ticket===previewToken)stopPreview()},20050)}
 
-    // Optional in-card scene canvases (hidden by current CSS); kept lightweight.
-    function readViews(){
-      views=[];
-      // Frame the entire shoreline independently of the card's scroll position.
-      document.querySelectorAll('.scene-canvas').forEach(cv=>{
-        const r=cv.getBoundingClientRect();if(r.width<1||r.height<1)return;
-        const ratio=Math.min(devicePixelRatio||1,1.5),cw=Math.round(r.width*ratio),ch=Math.round(r.height*ratio);
-        if(cv.width!==cw||cv.height!==ch){cv.width=cw;cv.height=ch}
-        views.push({cv,c:cv.getContext('2d'),w:cw,h:ch,dpr:ratio,rect:r});
-      });
-    }
-    function labelScene(v,m,season){
-      const parent=v.cv.closest('.atmosphere-view');if(!parent)return;const zh=document.documentElement.lang!=='id',active=preview&&performance.now()<previewUntil;
-      const names={spring:['春季','Musim semi'],summer:['夏季','Musim panas'],autumn:['秋季','Musim gugur'],winter:['冬季','Musim dingin']},modes={clear:['晴空','Cerah'],cloud:['雲層','Awan'],rain:['雨幕','Hujan'],heavy:['大雨','Hujan lebat'],storm:['雷雨','Badai'],wind:['風葉','Angin'],snow:['降雪','Salju'],fog:['霧景','Kabut'],cold:['冷空氣','Dingin'],heat:['盛夏暖光','Cahaya hangat'],none:['光景','Suasana']};
-      for(const [selector,value] of [['[data-scene-season]',names[season][zh?0:1]+' · '+(zh?'示意預覽':'Pratinjau')],['[data-scene-weather]',seasonPreview?(zh?'四季光景':'Suasana musim'):(modes[m]||modes.none)[zh?0:1]],['[data-scene-temperature]',zh?'查看天氣':'Lihat cuaca']]){
-        const el=parent.querySelector(selector);if(!el)continue;const text=active?value:el.dataset.liveText;if(el.textContent!==text)el.textContent=text;
-      }
-    }
-    function paintScene(v,m,phase){
-      if(v.rect.bottom<0||v.rect.top>h)return;const c=v.c,W=v.w,H=v.h;c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,W,H);
-      const g=root.SkyGL&&root.SkyGL.ok&&root.SkyGL.canvas();
-      if(g){
-        try{
-          const crop=Math.min(g.height,g.width*H/W);
-          const sourceY=Math.max(0,Math.min(g.height-crop,g.height*.716-crop*.55));
-          c.drawImage(g,0,sourceY,g.width,crop,0,0,W,H);
-          return;
-        }catch{}
-      }
-      const im=plate(plateKey);
-      if(im){
-        const crop=Math.min(im.naturalHeight,im.naturalWidth*H/W);
-        c.drawImage(im,0,Math.min(im.naturalHeight-crop,im.naturalHeight*.716-crop*.55),im.naturalWidth,crop,0,0,W,H);
-      }else{c.fillStyle=phase==='night'?'#0f2238':'#7aa3bf';c.fillRect(0,0,W,H)}
+    /* 全景的光線：{mode,cover,elevation,azimuth,rain,wind,humidity}；拖動時間：{at,code,wind,cover,hum}；null 恢復現在 */
+    function stage(o){
+      if(!o){if(!stageView)return;stageView=null}
+      else if(o.at){const w0=known(o.wind)?Number(o.wind):8,s0=visualState(o.code,{cloud:o.cover});stageView={at:o.at,mode:classify(o.code,temp,w0),cover:known(o.cover)?clamp(Number(o.cover)/100,0,1):s0.cloud,rain:s0.intensity,wind:w0,humidity:known(o.hum)?Number(o.hum):60,solar:solarPosition(o.at,details.lat,details.lon)}}
+      else stageView={mode:o.mode,cover:o.cover,rain:o.rain||0,wind:o.wind||9,humidity:o.humidity||60,solar:{elevation:o.elevation,azimuth:o.azimuth,hourAngle:(o.azimuth-180)/15*Math.PI/12*(o.elevation<0?1.35:1)}};
+      if(stageView&&!stageView.solar)stageView.solar={elevation:30,azimuth:180,hourAngle:0};
+      syncSound();if(!raf||reduced.matches)resume();
     }
 
-    return{update,stopPreview,previewModes:()=>previewModes.slice(),previewSeason,getSeason:seasonName,getMode:activeMode,refresh:resume,setQuality,getQuality:()=>level,preview:previewMode,_forceSilence(){if(root.WxSfx)root.WxSfx._forceSilence()},
-      _debug:()=>({mode,active:activeMode(),frames:frameCount,running:!!raf,quality:level,effectiveQuality:effLevel(),frameMs:Math.round(budget.ema*10)/10,frameInterval:Math.round(realFrame.ema),tilt:{x:tilt.x,y:tilt.y},cloud:weatherState.cloud,cloudBlend,cloudX,cloudZ,intensity:weatherState.intensity,solar,reduced:reduced.matches,sceneLighting,plateCacheSize:plates.size,spriteCount:sprites.size,canvasCount:document.querySelectorAll('#wxfx').length,protectedRects:quiet.length,views:views.length,season:seasonName(),plate:plateKey,skyGL:root.SkyGL?root.SkyGL._debug():null,evidence:details.context||null,gust,preview:!!preview,dpr:{fx:dprFx,sky:dprSky}})};
+    return{update,stage,stopPreview,previewModes:()=>previewModes.slice(),previewSeason,getSeason:seasonName,getMode:activeMode,refresh:resume,setQuality,getQuality:()=>level,preview:previewMode,_forceSilence(){if(root.WxSfx)root.WxSfx._forceSilence()},
+      _debug:()=>({mode,active:activeMode(),frames:frameCount,running:!!raf,quality:level,effectiveQuality:effLevel(),frameMs:Math.round(budget.ema*10)/10,frameInterval:Math.round(realFrame.ema),tilt:{x:tilt.x,y:tilt.y},cloud:weatherState.cloud,cloudBlend,cloudX,cloudZ,intensity:weatherState.intensity,solar,reduced:reduced.matches,sceneLighting,plateCacheSize:plates.size,spriteCount:sprites.size,canvasCount:document.querySelectorAll('#wxfx').length,protectedRects:quiet.length,season:seasonName(),plate:plateKey,skyGL:root.SkyGL?root.SkyGL._debug():null,evidence:details.context||null,gust,preview:!!preview,staged:!!stageView,elevation:elNow,dpr:{fx:dprFx,sky:dprSky}})};
   }};
 })(window);

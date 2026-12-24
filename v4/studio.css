@@ -48,9 +48,6 @@ html body.v4.studio .app-shell[data-screen] .local-sky{
  mask-image:linear-gradient(#000 91%,transparent);
 }
 html body.v4.studio .app-shell[data-screen]:not([data-screen=today]):not([data-screen=weather]) .local-sky{height:calc(206px + var(--safe-top))}
-html body.studio .app-shell .local-sky::after{
- background:linear-gradient(180deg,#020b20a8,transparent 40%,transparent 60%,#06172b9e),linear-gradient(90deg,#031127a3,transparent 75%);
-}
 html body.v4.studio .app-shell .local-sky .sky-caption{left:calc(var(--margin) + 3px);max-width:55%;gap:2px;align-items:start}
 html body.studio .local-sky .ls-place{pointer-events:auto;display:inline-flex;width:fit-content;max-width:100%;text-align:left;gap:5px;padding:5px 0;min-height:34px;border:0;background:none;color:white;font:inherit;font-weight:740;text-shadow:inherit}
 html body.studio .ls-place svg:first-child{width:17px;height:17px;color:var(--ice)}
@@ -60,20 +57,7 @@ html body.studio .sky-caption .ls-now{align-items:center;gap:9px;margin:0}
 html body.studio .sky-caption .ls-now b{font:500 clamp(2.7rem,11.8vw,3.55rem)/1 var(--v4-num);letter-spacing:-.065em}
 html body.studio .sky-caption .ls-now em{font-size:.94rem;line-height:1.24}
 html body.studio .app-shell .sky-caption small{font-size:.785rem;letter-spacing:.015em;color:#eaf5ff;line-height:1.35;opacity:1}
-html body.studio .app-shell .local-sky .sky-bottom{gap:8px;margin-top:6px}
-html body.studio .app-shell .local-sky .ls-expand:not([hidden]),html body.studio .app-shell .local-sky .site-credit{
- color:white;background:linear-gradient(150deg,#324863ce,#0a1829c4);border-radius:14px;box-shadow:var(--raised);border:1px solid var(--hair-strong);backdrop-filter:blur(9px);min-height:37px;
-}
-html body.v4.studio .app-shell[data-screen] .local-sky .ls-expand:not([hidden]){position:relative;inset:auto;min-height:42px}
 html body.v4.studio .app-shell[data-screen] .local-sky .scene-site{bottom:25px;right:var(--margin)}
-html body.studio .app-shell .local-sky .site-credit{font-size:.76rem;max-width:min(38vw,240px)}
-html body.studio .app-shell .local-sky .sky-time{font-size:.73rem;max-width:8em;line-height:1.25;font-variant-numeric:tabular-nums;color:#e0efff}
-html body.studio .local-sky[data-preview] .sky-caption{visibility:hidden}
-html body.studio .local-sky[data-preview]::before{position:absolute;z-index:2;left:var(--margin);top:calc(12px + var(--cap-top));content:attr(data-preview);max-width:53%;color:white;line-height:1.5;font-weight:700;padding:9px 12px;background:#0e2149cf;border-left:3px solid var(--apricot);border-radius:6px 14px 14px 6px;box-shadow:var(--edge)}
-html body.studio .local-sky.ls-nogl .ls-fallback{background:linear-gradient(0deg,#0a1e3a22,#0a1e3a11),url(../images/atmosphere/lagoon-day.webp) center 40% / cover}
-html body.studio .local-sky.scene-night.ls-nogl .ls-fallback{background-image:url(../images/atmosphere/lagoon-night.webp)}
-html body.studio .local-sky:is([data-code^="6"],[data-code^="9"],[data-code="82"]).ls-nogl .ls-fallback{background-image:url(../images/atmosphere/lagoon-storm.webp)}
-html body.studio .local-sky.ls-nogl .ls-fallback img{max-width:56%;max-height:62%;object-fit:contain;object-position:right bottom;filter:drop-shadow(0 5px 5px #06151fbd)}
 /* Finder shelf and two-state density control */
 html body.v4.studio .shift-tools{
  gap:6px;margin:5px var(--margin) 12px;padding:3px 5px 3px 6px;border-radius:19px;
@@ -108,7 +92,6 @@ html body.studio .hero-leave-number{margin:0;font-size:.84rem}
 html body.studio .hero-leave-overview span:first-child{font-size:.77rem}
 html body.studio .sky-caption button.ls-now{pointer-events:auto;border:none;background:transparent;text-align:left;cursor:pointer;color:white;padding:0;text-shadow:inherit}
 html body.studio .sky-caption .ls-now em{font-weight:650}
-html body.studio .app-shell .sky-caption .sky-time{max-width:8.8em}
 html body.studio .v4-hero .v4-orbit-canvas{inset:0;width:100%}
 html body.studio .v4-hero .v4-count{white-space:normal;letter-spacing:-.045em;font-size:clamp(1.6rem,9.85cqw,3.6rem)}
 html body.studio .v4-hero .v4-count.text{font-size:clamp(1.35rem,7.2cqw,2.44rem)}
@@ -139,7 +122,6 @@ html body.studio .v4-week-row .v4-day{padding:9px 0 8px;border-radius:14px;gap:7
 html body.studio .v4-week-row .v4-day.now{background:linear-gradient(165deg,color-mix(in srgb,var(--s) 22%,#192941),#112342);border-color:var(--s);box-shadow:inset 0 1px #ffffff59,0 2px 7px #0004}
 html body.studio .v4-day-tags{width:100%;grid-template-columns:minmax(0,1fr)}
 html body.studio .v4-day-tags:empty{display:none}
-html body.studio :is(.v4-tile,.v4-point,.v4-insight,.v4-agenda-item,.v4-notice-go,.v4-btn,.v4-kicker.in button,.v4-fday,.ls-viewer button){box-shadow:var(--raised)}
 html body.studio .v4-tile,html body.studio .v4-point,html body.studio .v4-agenda-item{background:var(--key);border-color:var(--hair);border-radius:17px}
 html body.studio .v4-kicker.in button{background:var(--key);border-color:var(--hair-strong);border-radius:13px;min-height:42px}
 html body.studio .v4-insight{background:var(--panel);border:1px solid var(--hair)}
@@ -166,12 +148,10 @@ html body.studio .v4-guide details,html body.studio .v4-guide footer{border-colo
 html body.studio .v4-guide .guide-progress{background:#07142c}
 html body.studio .v4-guide .guide-progress i{background:linear-gradient(90deg,var(--ice),var(--apricot))}
 html body.studio .v4-guide .guide-demo{background:linear-gradient(135deg,#08192e,#152845);border:1px solid var(--hair);border-radius:18px;box-shadow:var(--inset);color:#deecff}
-html body.studio .v4-guide .guide-demo.route i,html body.studio .v4-guide .guide-demo.hold b,html body.studio .v4-guide footer button:last-child,html body.studio .ls-viewer [aria-pressed=true]{background:linear-gradient(140deg,#d9f6ff,#8cc5ff);color:#0b2340;border:1px solid #dcfbff8a;box-shadow:var(--raised);border-radius:13px}
+html body.studio .v4-guide .guide-demo.route i,html body.studio .v4-guide .guide-demo.hold b,html body.studio .v4-guide footer button:last-child{background:linear-gradient(140deg,#d9f6ff,#8cc5ff);color:#0b2340;border:1px solid #dcfbff8a;box-shadow:var(--raised);border-radius:13px}
 html body.studio .v4-guide select{color-scheme:dark}
 html body.studio .v4-guide select option{color:white;background:#142641}
-html body.studio .v4-guide footer button,html body.studio .ls-viewer footer button{border-radius:13px}
-html body.studio .ls-viewer footer>div{padding-bottom:5px}
-html body.studio .ls-viewer footer button:not([aria-pressed=true]){background:var(--key)}
+html body.studio .v4-guide footer button{border-radius:13px}
 html body.studio .v4-guide .guide-demo i svg{color:#09284c!important}
 html body.studio .v4-guide .guide-demo.hold small{color:#125440}
 html body.studio #splash{background:radial-gradient(ellipse at 50% 42%,#254771,#0a152e 57%,#050d1b)}
