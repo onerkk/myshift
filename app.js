@@ -3496,7 +3496,7 @@ const WX_API_TIMEOUT_MS=12000;
 const _wxClient=WeatherData.createClient();
 let _wxPromise=null,_wxLoading=false,_wxErrorCode='',_wxLastAttemptAt=0,_wxRetryAt=0,_wxFailures=0;
 let _wxRevision=0,_wxFlightRevision=0,_wxAuxPromise=null,_wxTideAt=0;
-let _wxLocationResults=[],_wxSearchVersion=0,_wxSceneExpiry=0;
+let _wxLocationResults=[],_wxSearchVersion=0,_wxSceneExpiry=0,_wxSceneTimer=0;
 function _readWxJson(key){try{return JSON.parse(localStorage.getItem(key))}catch(e){return null}}
 function _readWxManual(){const p=_readWxJson('_wxManual');return WeatherData.validPosition(p)?p:null}
 function _wxRecentFix(ts,now=Date.now()){
@@ -3884,6 +3884,8 @@ function _syncWeatherFx(){
     }catch(_){}
     const context=_wxCurrentView(wxData,typhoon).context;
     _wxSceneExpiry=context.expiresAt;
+    // 讀數一到期就馬上用剩下的資料重算；只靠每 15 秒檢查一次，雨會先停幾秒再回來。
+    if(typeof setTimeout==='function'){clearTimeout(_wxSceneTimer);const left=context.expiresAt-Date.now();if(left>0&&left<7200000)_wxSceneTimer=setTimeout(()=>_refreshExpiredScene(),left+30)}
     fx.update(context.code,context.temp,0,context.wind,{...context,context,cloud:context.cloud,rain:context.rain,lat:wxData.lat,lon:wxData.lon});
     try{if(window.MyShiftAppearance)MyShiftAppearance.apply()}catch(_){}
   }catch(e){console.log('sync weather fx err',e)}

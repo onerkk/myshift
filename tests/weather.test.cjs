@@ -24,7 +24,9 @@ function deferred(){let resolve,reject;const promise=new Promise((ok,no)=>{resol
 function adapterEnv(fetch){const c={Date,Math,Number,console,URL,URLSearchParams,AbortController,Response,setTimeout,clearTimeout,fetch};vm.createContext(c);vm.runInContext(adapterSource,c);return c.WeatherData}
 function appEnv(){
   const values=new Map(),renders=[];
-  const c={Date,Math,Number,String,Array,Object,Set,Map,Promise,console,URL,URLSearchParams,AbortController,Response,setTimeout,clearTimeout,
+  // 讀數到期的計時器可能是二十分鐘後，不要讓測試等它
+  const later=(run,ms)=>{const t=setTimeout(run,ms);if(ms>60000)t.unref();return t};
+  const c={Date,Math,Number,String,Array,Object,Set,Map,Promise,console,URL,URLSearchParams,AbortController,Response,setTimeout:later,clearTimeout,
     WeatherData:{...W},lang:'zh',wxData:null,wxErr:false,typhoonData:null,earthquakeData:null,window:{},document:{hidden:false,getElementById:()=>null},
     navigator:{onLine:true,geolocation:{},permissions:{query:async()=>({state:'granted'})}},localStorage:{getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)},
     render(){renders.push(c.wxData)},loadCwaData(){},checkAndNotifyAlerts(){},studioIcon(){return ''},studioWeatherIcon(){return ''},studioWeatherSculpture(){return ''},uiIcon(){return ''},esc:x=>String(x),

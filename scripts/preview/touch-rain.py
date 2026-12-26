@@ -44,6 +44,11 @@ async def main():
             ('dry station, model says rain',{'r10':0,'text':'陰','model':61},('cloud','多雲')),('no station within 10 km, model says rain',{'r10':0,'text':'陰','km':18,'model':61},('rain','小雨')),('dry',{'r10':0,'text':'陰'},('cloud','多雲'))]:
             s=await weather(pg,pay,'calendar',700);ok(name,(s['fx'],s['label'])==want and s['splash']==(want[0] in('rain','heavy','drizzle')),s)
         s=await weather(pg,{'r10':1,'text':'陰有雨'},'calendar',2500);s=await weather(pg,{'r10':0,'text':'陰','hum':78},'calendar',4500);ok('the rain layer is put away once it is dry',not s['glass'] and not s['splash'],s)
+        # the station report expires a minute before the next one arrives: the rain must not stop in between
+        await pg.evaluate(SET,[{'r10':0,'text':'陰有雨'},'calendar']);await pg.evaluate("()=>{const iso=s=>new Date(Date.now()-s*1000).toISOString(),o=typhoonData.weatherObservation;o.obsTime=o.time=iso(1170);typhoonData.rainObservation.obsTime=iso(570);_rememberWet(typhoonData,wxData);_syncWeatherFx()}")
+        seen=[]
+        for _ in range(60): await pg.clock.run_for(1000);seen.append(await pg.evaluate("WxFx.getMode()"))
+        ok('rain keeps falling when a reading expires',set(seen)=={'drizzle'},{m:seen.count(m) for m in set(seen)})
         # panorama keeps the rain but not the splashes that belong to the cards
         await weather(pg,{'r10':1,'text':'陰有雨'},'today');await pg.evaluate("MyShiftVista.enter()");await run(pg,1500);s=await pg.evaluate(STATE);ok('panorama: rain yes, card splashes no',s['glass'] and not s['splash'],s);ok('no page errors',not errs,errs);await c.close()
         # a hand-picked place reads the station beside it

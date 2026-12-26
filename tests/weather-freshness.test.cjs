@@ -91,7 +91,8 @@ test('switching places starts a new request immediately, shares duplicates, and 
 test('a GPS sample retains its capture time and cannot be renewed by a cached browser fix',async()=>{
   const {c,store,run}=env();store.clear();
   const ts=now-29*60000;
-  c.setTimeout=setTimeout;c.clearTimeout=clearTimeout;
+  // 讀數到期的計時器在二十分鐘後，不要讓測試等它
+  c.setTimeout=(run,ms)=>{const t=setTimeout(run,ms);if(ms>60000)t.unref();return t};c.clearTimeout=clearTimeout;
   c.navigator.geolocation={getCurrentPosition:cb=>cb({coords:{latitude:gps.lat,longitude:gps.lon,accuracy:50},timestamp:ts})};
   c.model=model;
   run('_wxClient.get=async p=>model(p)');
