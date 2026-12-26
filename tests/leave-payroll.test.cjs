@@ -705,19 +705,25 @@ test('dated rate inputs recalculate shifts without installing the target-month s
 
 test('personal ledger sums only signed-in records and compares both payroll scenarios',()=>{
   const c=env(),day='2026-09-10';
-  Object.assign(c,{window:c,studioIcon:()=>'',uiIcon:()=>'',esc:String,getAL:()=>({total:0}),curALY:()=>2025,
+  Object.assign(c,{window:c,studioIcon:()=>'',uiIcon:()=>'',esc:String,getAL:()=>({total:0}),curALY:()=>2025,t:()=>['日','一','二','三','四','五','六'],
     PAY_VIEW:{y:2026,m:9},payrollLeaveState:{uid:'me',ownHistoryLoaded:true}});
   vm.runInContext("PAY_VIEW={y:2026,m:9}",c);
   c.leavesCache[day]=[record('sick',0,480),record('annual',480,720),record('personal',0,720,{uid:'other'})];
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../v4/more.js'),'utf8'),c);
   const html=c.uiLeaveSummaryHtml();
   assert.match(html,/病假/);assert.match(html,/特休/);assert.doesNotMatch(html,/事假/);
-  assert.match(html,/請假時數<\/small><strong>8 h/);assert.match(html,/未加班時數<\/small><strong>4 h/);
-  assert.match(html,/NT\$ 1,000/);
+  assert.match(html,/請假時數<\/small><strong>8<i>h/);assert.match(html,/沒加班時數<\/small><strong>4<i>h/);
+  assert.match(html,/x-ml-num">\$1,000</);
   const amounts=c.personalDayAmounts(day);
   assert.deepEqual(Array.from(amounts.values()),[400,600]);
-  for(const amount of amounts.values())assert.ok(html.includes(c.personalLossLabel(amount)));
-  c.fbUser={uid:'other'};assert.doesNotMatch(c.uiLeaveSummaryHtml(),/NT\$|病假/);
+  assert.deepEqual([...html.matchAll(/<span class="v"><b class="">−\$([\d,]+)</g)].map(m=>+m[1].replace(',','')).sort((x,y)=>x-y),[400,600]);
+  assert.equal([...html.matchAll(/<li style="--c:[^"]+"><small>[^<]+<\/small><b>\$([\d,]+)/g)].reduce((n,m)=>n+(+m[1].replace(',','')),0),1000,'the parts add up to the total');
+  // one column per day of the pay period, one bar on the only day with leave, and the row opens that day
+  assert.equal((html.match(/<i class="v4-s-/g)||[]).length,31);assert.equal((html.match(/<u><\/u><\/i>/g)||[]).length,1);
+  assert.equal((html.match(/data-a="openDate" data-y="2026" data-m="9" data-d="10"/g)||[]).length,2);
+  c.payrollLeaveState={uid:'me',ownHistoryLoaded:false,loading:true};assert.doesNotMatch(c.uiLeaveSummaryHtml(),/\$|病假/);
+  c.payrollLeaveState={uid:'me',ownHistoryLoaded:true};delete c.leavesCache[day];assert.match(c.uiLeaveSummaryHtml(),/這一期沒有請假/);
+  c.fbUser={uid:'other'};assert.doesNotMatch(c.uiLeaveSummaryHtml(),/\$|病假/);
 });
 
 test('draft amount follows presets and invalid ranges without saving',()=>{

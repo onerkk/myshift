@@ -6,6 +6,7 @@ from playwright.async_api import async_playwright
 ROOT=os.path.dirname(os.path.abspath(__file__));A=sys.argv[1:]+['']*3
 WIDTHS=[int(w) for w in (A[0] or '320,360,412,1440').split(',')];LANGS=(A[1] or 'zh,id').split(',');ONLY=A[2].split(',') if A[2] else None
 TIDE=open(ROOT+'/touch-panels.py').read().split('TIDE="""')[1].split('"""')[0]
+PAY="Object.assign(SAL,{enabled:true,base:33060,meal:2400,transport:1200,position:900,union:100,welfare:150,laborIns:1000,healthIns:800,night:480,nightPolicy:'prorated'});normalizeSal();" # invented figures, same as tests/helpers/payslips.cjs
 page=lambda t:f"UI_TAB='{t}';render()"
 SCREENS=[('today',page('today'),'.app-shell'),('calendar',page('calendar'),'.app-shell'),('people',"UI_CAL_VIEW='people';"+page('calendar'),'.app-shell'),('agenda',"UI_CAL_VIEW='agenda';"+page('calendar'),'.app-shell'),('month',"UI_CAL_VIEW='month';"+page('calendar'),None),
  ('pay',page('pay')+";setTimeout(()=>document.querySelectorAll('.v4-pay details').forEach(d=>d.open=true),500)",'.app-shell'),('weather',page('weather'),'.app-shell'),('more',page('more'),'.app-shell'),
@@ -29,7 +30,7 @@ async def main():
                 return await (r.continue_() if u.startswith(('http://localhost:8765','data:','blob:')) else r.abort())
             await pg.route("**/*",rt);await pg.add_init_script(path=ROOT+"/seed.js");await pg.clock.set_fixed_time("2026-12-24T10:30:00+08:00")
             async def load(L):
-                await pg.goto("http://localhost:8765/index.html");await pg.wait_for_timeout(2200);await pg.evaluate(open(ROOT+"/fixture.js").read());await pg.evaluate(open(ROOT+"/text-fit.js").read()+";0");await pg.evaluate(f"lang='{L}';render()")
+                await pg.goto("http://localhost:8765/index.html");await pg.wait_for_timeout(2200);await pg.evaluate(open(ROOT+"/fixture.js").read());await pg.evaluate(open(ROOT+"/text-fit.js").read()+";0");await pg.evaluate(f"lang='{L}';{PAY}render()")
             for L in LANGS:
                 await load(L)
                 for name,js,sel in SCREENS:

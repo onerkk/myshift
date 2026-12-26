@@ -74,44 +74,43 @@ window.personalDayAmounts=function(date){
   }
   return new Map();
 };
+/* ── 我的請假：這一期少領多少、少在哪、哪一天最多 ── */
+const LV={cut:'#ff9a86',ot:'#58bdf0',night:'#4cd49a'},KEY={'早':'early','中':'mid','晚':'night','休':'off'};
 window.uiLeaveSummaryHtml=function(){
-  const tr=(zh,id)=>lang==='zh'?zh:id;
-  const shell=content=>`<section class="v4-root x-card personal-leave" id="ds-more-leave" tabindex="-1"><header class="v4-sec-head"><span class="v4-sec-ic">${obj('leave',42,studioIcon('leave',20))}</span><h2>${tr('我的請假','Cuti saya')}</h2></header>${content}</section>`;
-  if(!fbUser)return shell(`<button class="v4-btn" onclick="fbLogin()">${tr('使用 Google 登入查看','Masuk dengan Google')}</button>`);
-  const {y,m}=PAY_VIEW, range=getSalaryPeriodRange(y,m);
-  const nav=`<div class="pl-period"><button class="v4-round prev" data-a="payPrev" aria-label="${tr('上一期','Sebelumnya')}">${uiIcon('chevron',16)}</button><div><b>${salPeriodKey(y,m)}</b><small>${range.start} – ${range.end}</small></div><button class="v4-round" data-a="payNext" aria-label="${tr('下一期','Berikutnya')}">${uiIcon('chevron',16)}</button></div>`;
-  if(payrollLeaveState.error)return shell(nav+`<button class="v4-btn" onclick="loadLeaves()">${tr('資料載入失敗，重新載入','Gagal memuat. Coba lagi')}</button>`);
-  if(payrollLeaveState.loading||payrollLeaveState.uid!==fbUser.uid||!payrollLeaveState.ownHistoryLoaded)return shell(nav+`<p role="status">${tr('正在讀取個人紀錄…','Memuat catatan Anda…')}</p>`);
-  const rows=[];
-  const {current,baseline,amounts}=personalImpact(y,m);
-  let regular=0,missed=0;
-  const hour=n=>Number(n.toFixed(2))+' h';
-  for(const key of Object.keys(leavesCache).sort().reverse()){
-    if(key<range.start||key>range.end)continue;
-    const entries=myLeave(key);
-    if(!entries.length)continue;
-    const [yy,mm,dd]=key.split('-').map(Number),rule=getShiftWorkRule(yy,mm,dd);
-    const scheduled=rule.overtimeMinutes/60;
-    const missedDay=Math.max(0,scheduled-getActualOTForDay(key,scheduled,rule.shiftHours,fbUser.uid,entries));
-    missed+=missedDay;
-    const records=orderedLeaves(key).map(l=>{
-      const h=leaveHoursDetail(l),lt=getLT(l.leaveType);
-      regular+=h.regularHours;
-      const onlyOT=h.regularHours===0&&h.overtimeHours>0;
-      const label=onlyOT?tr('未加班','Tidak lembur'):lt?tr(lt.name,lt.nameId||lt.name):l.leaveType;
-      return `<div class="pl-entry"><strong>${esc(label||tr('未加班','Tidak lembur'))}</strong><span>${esc(formatLeaveRange(l,key))}</span><small>${onlyOT?'':tr('請假','Cuti')+' '+hour(h.regularHours)}${onlyOT?tr('未加班','Tidak lembur')+' '+hour(h.overtimeHours):h.overtimeHours?' · '+tr('未加班','Tidak lembur')+' '+hour(h.overtimeHours):''}</small>${personalLossLabel(amounts.get(l))}</div>`;
-    }).join('');
-    rows.push(`<article><header><b>${key}</b><span>${tr('當日未加班','Tidak lembur')} ${hour(missedDay)}</span></header>${records}</article>`);
+  const zh=lang==='zh',tr=(a,b)=>zh?a:b,hour=n=>Number(n.toFixed(2)),money=n=>'$'+Math.abs(n).toLocaleString('en-US'),cur=curALY();
+  const {y,m}=PAY_VIEW,range=getSalaryPeriodRange(y,m),md=key=>{const [,a,b]=key.split('-').map(Number);return zh?a+'/'+b:b+'/'+a};
+  const annual=ay=>{const has=getAL(ay).total>0;return `<button type="button" class="tap" data-a="alEdit" data-ay="${ay}"><small>${ay>cur?tr('明年度特休','Cuti tahun depan'):tr('特休剩下','Sisa cuti tahunan')}</small><strong>${has?hour(alRem(ay))+'<i>h</i>':tr('還沒設定','Atur')}</strong></button>`};
+  const left=()=>annual(cur)+(window.MyShiftV4Dialog&&MyShiftV4Dialog.annual.showNext()?annual(cur+1):'');
+  const nav=`<div class="x-month"><button type="button" class="v4-round prev" data-a="payPrev" aria-label="${tr('上一期','Sebelumnya')}">${uiIcon('chevron',18)}</button><div aria-live="polite"><h3>${zh?m+' 月薪資期':'Periode gaji '+m+'/'+y}</h3><p>${md(range.start)} – ${md(range.end)}</p></div><button type="button" class="v4-round" data-a="payNext" aria-label="${tr('下一期','Berikutnya')}">${uiIcon('chevron',18)}</button></div>`;
+  const shell=(body,own=true)=>`<section class="v4-root x-card x-ml personal-leave" id="ds-more-leave" tabindex="-1"><div class="x-head"><h2>${tr('我的請假','Cuti saya')}</h2></div>${own?nav:''}${body}</section>`;
+  const note=(icon,title,body,btn='')=>`<div class="x-ml-none">${obj(icon,68)}<p role="status"><strong>${title}</strong>${body?`<span>${body}</span>`:''}</p>${btn}</div>`;
+  if(!fbUser)return shell(note('user',tr('登入後才看得到自己的紀錄','Masuk untuk melihat catatan Anda'),'',`<button class="v4-btn primary" onclick="fbLogin()">${tr('使用 Google 登入','Masuk dengan Google')}</button>`),false);
+  if(payrollLeaveState.error)return shell(note('leave',tr('請假紀錄沒有載入','Catatan cuti gagal dimuat'),tr('沒有網路時會這樣，紀錄都還在','Data tetap aman'),`<button class="v4-btn" onclick="loadLeaves()">${tr('再試一次','Coba lagi')}</button>`));
+  if(payrollLeaveState.loading||payrollLeaveState.uid!==fbUser.uid||!payrollLeaveState.ownHistoryLoaded)return shell(note('leave',tr('正在讀取你的請假紀錄…','Memuat catatan Anda…'),''));
+  const {current,baseline,amounts}=personalImpact(y,m),days=[],WK=t('wk');let regular=0,missed=0;
+  for(let q=new Date(range.start+'T12:00'),end=new Date(range.end+'T12:00');q<=end;q.setDate(q.getDate()+1)){
+    const a=q.getFullYear(),b=q.getMonth()+1,c=q.getDate(),key=ek(a,b,c),entries=myLeave(key),rule=getShiftWorkRule(a,b,c),day={key,a,b,c,dw:q.getDay(),s:KEY[rule.shift||gs(a,b,c)]||'none',rows:[],loss:0};days.push(day);if(!entries.length)continue;
+    const ot=rule.overtimeMinutes/60,span=Math.max(1,rule.shiftHours*60);missed+=Math.max(0,ot-getActualOTForDay(key,ot,rule.shiftHours,fbUser.uid,entries));
+    for(const l of orderedLeaves(key)){
+      const h=leaveHoursDetail(l),lt=getLT(l.leaveType),only=h.regularHours===0&&h.overtimeHours>0,amount=amounts.get(l),at=Number(l.startOffset),to=Number(l.endOffset);regular+=h.regularHours;if(amount>0)day.loss+=amount;
+      day.rows.push({name:only?tr('沒加班','Tidak lembur'):(lt?tr(lt.name,lt.nameId||lt.name):l.leaveType)||tr('沒加班','Tidak lembur'),c:only?'#ffb454':lt?lt.color:'#8fb8e8',time:formatLeaveRange(l,key),amount,part:Number.isFinite(at)&&to>at?[at/span*100,Math.min(100,to/span*100)]:null,reg:rule.regularMinutes!=null?rule.regularMinutes/span*100:null,
+        hours:[h.regularHours?hour(h.regularHours)+'h':'',h.overtimeHours?(only?'':tr('加班 ','lembur '))+hour(h.overtimeHours)+'h':''].filter(Boolean).join(tr('＋',' + '))});
+    }
   }
-  const loss=baseline?baseline.net-current.net:rows.length?null:0;
-  const money=n=>'NT$ '+n.toLocaleString('en-US');
-  const metrics=(label,value)=>`<div><small>${label}</small><strong>${value}</strong></div>`;
-  const breakdown=baseline?`<dl class="ds-impact-lines">${[
-    [tr('請假扣薪','Potongan cuti'),current.leaveDed-baseline.leaveDed],
-    [tr('少領加班費','Selisih lembur'),baseline.otPay+baseline.holidayPay-current.otPay-current.holidayPay],
-    [tr('夜點費差額','Selisih tunjangan malam'),baseline.nightPay-current.nightPay]
-  ].map(([label,amount])=>`<div><dt>${label}</dt><dd>${money(amount)}</dd></div>`).join('')}</dl>`:'';
-  return shell(nav+`<div class="pl-impact"><small>${loss<0?tr('預估實領增加','Estimasi kenaikan bersih'):tr('請假造成的預估實領損失','Estimasi kehilangan gaji bersih')}</small><strong>${loss===null?tr('尚無計薪資料','Data gaji belum tersedia'):money(Math.abs(loss))}</strong>${breakdown}</div><div class="pl-hours">${metrics(tr('請假時數','Jam cuti'),hour(regular))}${metrics(tr('未加班時數','Jam tidak lembur'),hour(missed))}</div><div class="pl-records">${rows.join('')||tr('本薪資期沒有個人請假紀錄','Tidak ada cuti pada periode ini')}</div><div class="x-alpills"><button class="v4-pill" data-a="alEdit" data-ay="${curALY()}">${tr('特休餘額','Sisa cuti tahunan')} · ${getAL().total>0?hour(alRem()):tr('設定','Atur')}</button>${window.MyShiftV4Dialog&&MyShiftV4Dialog.annual.showNext()?`<button class="v4-pill" data-a="alEdit" data-ay="${curALY()+1}">${tr('明年度特休','Cuti tahun depan')} · ${getAL(curALY()+1).total>0?hour(alRem(curALY()+1)):tr('設定','Atur')}</button>`:''}</div>`);
+  const had=days.filter(d=>d.rows.length);
+  if(!had.length)return shell(note('mug',tr('這一期沒有請假','Tidak ada cuti pada periode ini'),'')+`<div class="x-ml-hours">${left()}</div>`);
+  const loss=baseline?baseline.net-current.net:null,parts=baseline?[['cut',tr('請假扣薪','Potongan'),current.leaveDed-baseline.leaveDed],['ot',tr('少領加班費','Lembur'),baseline.otPay+baseline.holidayPay-current.otPay-current.holidayPay],['night',tr('少領夜點費','Malam'),baseline.nightPay-current.nightPay]]:[],sum=parts.reduce((n,p)=>n+Math.max(0,p[2]),0);
+  const top=loss===null?`<div class="x-ml-top"><p>${tr('填好薪資設定，就會算出少領多少','Isi data gaji untuk menghitung selisih')}</p><button type="button" class="v4-btn" data-a="salOpen">${tr('薪資設定','Atur gaji')}</button></div>`
+    :`<div class="x-ml-top"><p>${loss<0?tr('請假後，預估實領反而多','Perkiraan gaji bersih bertambah'):tr('請假讓這期實領少了大約','Cuti mengurangi gaji bersih sekitar')}</p><strong class="x-ml-num">${money(loss)}</strong>
+     ${sum>0?`<div class="x-ml-mix" aria-hidden="true">${parts.filter(p=>p[2]>0).map(p=>`<i style="--c:${LV[p[0]]};flex:${p[2]}"></i>`).join('')}</div>`:''}<ul class="x-ml-key">${parts.filter(p=>p[2]).map(p=>`<li style="--c:${LV[p[0]]}"><small>${p[1]}</small><b>${p[2]<0?'+':''}${money(p[2])}</b></li>`).join('')}</ul></div>`;
+  // 每天少領多少：底座是那天的班別，往上的柱子是少領的錢。相連的日子共用一個日期標籤，放不下的不硬擠。
+  const max=Math.max(1,...days.map(d=>d.loss)),labels=[];let last=-99;
+  for(let q=0;q<days.length;q++){if(!days[q].rows.length)continue;let z=q;while(z+1<days.length&&days[z+1].rows.length&&days[z+1].b===days[q].b)z++;const text=md(days[q].key)+(z>q?(zh?'–'+days[z].c:''):''),mid=(q+z+1)/2/days.length*100,half=text.length*1.15+1;if(mid-half>last){labels.push(`<span style="--x:${Math.max(half,Math.min(100-half,mid)).toFixed(1)}%">${text}</span>`);last=mid+half}q=z}
+  const chart=loss===null?'':`<div class="x-ml-eq" role="img" aria-label="${esc(tr('每天少領多少：','Selisih per hari: ')+had.map(d=>md(d.key)+' '+money(d.loss)).join(zh?'、':', '))}"><div style="--n:${days.length}">${days.map((d,q)=>`<i class="v4-s-${d.s}${d.rows.length?' has':''}" style="--q:${q}${d.loss?`;--h:${Math.max(7,d.loss/max*100).toFixed(0)}`:''}">${d.loss?'<u></u>':''}</i>`).join('')}</div>${labels.join('')}</div>`;
+  const row=(d,r)=>`<button type="button" class="x-ml-row v4-s-${d.s}" data-a="openDate" data-y="${d.a}" data-m="${d.b}" data-d="${d.c}"><span class="d"><b>${md(d.key)}</b><small>${zh?'週':''}${WK[d.dw]}</small></span><span class="t" style="--c:${esc(r.c)}"><strong>${esc(r.name)}</strong><small>${r.hours}</small>${r.part?`<i aria-hidden="true"${r.reg?` style="--reg:${r.reg.toFixed(1)}%"`:''}><u style="left:${r.part[0].toFixed(1)}%;width:${(r.part[1]-r.part[0]).toFixed(1)}%"></u></i>`:''}<em>${esc(r.time)}</em></span><span class="v">${r.amount==null?'':r.amount?`<b class="${r.amount<0?'plus':''}">${r.amount<0?'+':'−'}${money(r.amount)}</b>`:`<b class="zero">$0</b>`}${uiIcon('chevron',15)}</span></button>`;
+  const list=had.slice().reverse().flatMap(d=>d.rows.map(r=>row(d,r)));
+  return shell(top+chart+`<div class="x-ml-hours"><div><small>${tr('請假時數','Jam cuti')}</small><strong>${hour(regular)}<i>h</i></strong></div><div><small>${tr('沒加班時數','Tidak lembur')}</small><strong>${hour(missed)}<i>h</i></strong></div>${left()}</div>
+   <div class="x-ml-list">${list.slice(0,6).join('')}${list.length>6?`<details><summary>${zh?`還有 ${list.length-6} 筆`:`${list.length-6} catatan lain`}${uiIcon('chevron',16)}</summary>${list.slice(6).join('')}</details>`:''}</div>`);
 };
 window.uiMoreHtml=function(y,m){
   const zh=lang==='zh',lunarOn=!!S.showLunar,soundOn=!WxSfx.isMuted(),appearance=typeof MyShiftAppearance!=='undefined'?MyShiftAppearance.get():'auto',compact=!!(document.documentElement.hasAttribute&&document.documentElement.hasAttribute('data-compact'));

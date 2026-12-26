@@ -50,7 +50,7 @@ html body.v4 .v4-pay .v4-payhead-nav {
 }
 html body.v4 .v4-pay .v4-payhead-nav h2 {font-size:1.24rem!important}
 body.v4 .v4-pay .v4-payhead-nav p {font-size:clamp(.74rem,3.3vw,.87rem);margin:3px 0 0;color:var(--ds-tone)}
-body.v4 :is(.v4-payhead-nav,.pl-period) .v4-round {flex:none;box-shadow:var(--ds-trim);background:var(--ds-face)}
+body.v4 .v4-payhead-nav .v4-round {flex:none;box-shadow:var(--ds-trim);background:var(--ds-face)}
 html body.v4 :is(.v4-setup,.screen-more) .v4-seg button[aria-pressed=true] {
   background:linear-gradient(160deg,#d6f7ff,#8dd3ff 66%,#83b6fc)!important;color:#09274a!important;
   box-shadow:inset 0 1px 1px #ffffffa6,inset 0 -2px 3px #2054aa55,0 3px 7px #04102896;
@@ -110,20 +110,6 @@ body.v4 .screen-more .v4-feature-grid b {font-size:.9rem;line-height:1.35}
 body.v4 .screen-more .v4-feature-grid small {font-size:.77rem;line-height:1.4;color:var(--ds-tone)}
 body.v4 .screen-more .v4-seg button {white-space:normal;min-height:44px;padding:5px;font-size:.83rem}
 body.v4 #ds-more-appearance .v4-seg button {display:grid;justify-items:center;gap:5px;padding-block:10px}
-body.v4 .screen-more .pl-period {padding:8px 0;gap:4px}
-body.v4 .screen-more .pl-period small {font-size:clamp(.7rem,3.15vw,.85rem);color:var(--ds-tone)}
-body.v4 .screen-more .pl-impact {
-  background:radial-gradient(ellipse at 96% 0,#f6bd8230,transparent 70%),var(--ds-face);
-  border-radius:17px;box-shadow:var(--ds-trim);padding:14px;
-}
-body.v4 .ds-impact-lines {margin:10px 0 0;font-size:.83rem}
-body.v4 .ds-impact-lines div {display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid #c9ddff26}
-body.v4 .ds-impact-lines dd {margin:0;white-space:nowrap;font-weight:700;color:var(--ds-gold)}
-body.v4 .screen-more .pl-hours div {border-color:var(--ds-ice)}
-body.v4 .screen-more .pl-hours strong {font-size:1.18rem}
-body.v4 .screen-more .pl-records {font-size:.88rem;color:var(--ds-tone);margin-bottom:12px}
-body.v4 .screen-more .pl-records .pl-entry {grid-template-columns:minmax(0,1fr) minmax(0,auto);overflow-wrap:anywhere}
-body.v4 .screen-more .pl-entry>.pl-cost {max-width:140px}
 html body.v4 .screen-more #ds-more-scene .nature-master {margin-inline:0!important;width:100%!important;min-height:58px;padding:9px 12px!important}
 html body.v4 .screen-more #ds-more-scene .nature-master small {font-size:.76rem!important;line-height:1.35}
 html body.v4 .screen-more #ds-more-scene .nature-observation-state:empty {display:none!important}
@@ -214,8 +200,6 @@ body.v4 .v4-setup .v4-opt.num strong {white-space:nowrap;color:var(--s)}
   body.v4 .v4-pay .ds-pay-tools {gap:4px}
   body.v4 .ds-pay-tools button {font-size:.72rem}
   body.v4 .v4-setup>.v4-setup-card {padding-inline:12px}
-  body.v4 .screen-more .pl-records .pl-entry {grid-template-columns:1fr;gap:4px}
-  body.v4 .screen-more .pl-entry>.pl-cost {max-width:none;grid-column:1;grid-row:auto;text-align:left;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 }
 @media(prefers-reduced-motion:no-preference) {
   body.v4 .v4-setup .v4-opts .v4-opt {animation:ds-rise .32s cubic-bezier(.2,.7,.28,1) backwards}
