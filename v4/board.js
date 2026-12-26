@@ -231,8 +231,8 @@ function read(first){
     const today=cl.contains('today'),adj=cl.contains('adj'),mark=cl.contains('marked'),dimmed=marking&&!mark,chosen=cl.contains('sel');
     const heat=mode==='people'?(cl.contains('unknown')?-.0:Number(el.querySelector('.c-leave b')?.textContent)||0):-1;
     let half=adj?3:kind===4||!kind?4.5:7.5;if(mode==='people')half=adj?3:4.5+Math.min(heat,5)*2.2;if(today)half=Math.max(half,8.5);if(mark)half+=2.5;if(dimmed)half=Math.min(half,3.4);
-    const o=old[i]||{half,z:-46,vz:0,lift:0,press:0,flip:0};
-    return {el,key:el.dataset.date,x:ex+cellHalf[0]-PW/2,y:ey+cellHalf[1]-PH/2,kind,prev:o.kind??kind,today,wasToday:o.today,adj,mark,dimmed,heat,chosen,want:half,half:o.half,z:o.z,vz:0,lift:o.lift,press:0,flip:o.flip||0,wait:0,css:null,wx:Number(el.dataset.wx)||0,seed:h(i),i};
+    const o=old[i]||{half,z:-20,vz:0,lift:0,press:0,flip:0,wait:0};
+    return {el,key:el.dataset.date,x:ex+cellHalf[0]-PW/2,y:ey+cellHalf[1]-PH/2,kind,prev:o.kind??kind,today,wasToday:o.today,adj,mark,dimmed,heat,chosen,want:half,half:o.half,z:o.z,vz:o.vz,lift:o.lift,press:0,flip:o.flip||0,wait:o.wait,css:null,wx:Number(el.dataset.wx)||0,seed:h(i),i};
   });
   // One glass-fibre rail per unbroken run of the same shift inside a week.
   segs=[];
@@ -243,7 +243,7 @@ function read(first){
     const dir=pending||0;
     tiles.forEach((x,i)=>{const col=i%7,row=i/7|0;
       if(still()){x.flip=0;x.z=0;x.half=x.want}
-      else if(!page||!old.length){x.z=-46;x.wait=.05+(col+row*1.35)*.028;x.flip=0;x.prev=x.kind}
+      else if(!page||!old.length){x.z=-20;x.vz=0;x.wait=(col+row*1.35)*.017;x.flip=0;x.prev=x.kind} // a wave from the top left; every date is on its block, readable, from the first frame
       else{x.flip=Math.PI*(dir<0?-1:1);x.wait=(dir<0?col:6-col)*.032+row*.02}});
     if(page&&old.length&&!still()&&host.dataset.gl){const g=plane;g.classList.remove('turn-l','turn-r');void g.offsetWidth;g.classList.add(dir<0?'turn-l':'turn-r');setTimeout(()=>g.classList.remove('turn-l','turn-r'),900)}
     if(dir)cam.vdrag=dir*-10;pending=0;page=now;
@@ -362,8 +362,8 @@ function attach(){
   if(io&&host)io.unobserve(host);if(ro)ro.disconnect();
   if(!el){host=plane=null;cells=[];return}
   const again=!!host;host=el;plane=el.querySelector('.v4-cells');seen=true;
-  if(!init())return;
-  el.prepend(cv);el.dataset.gl='1';if(io)io.observe(el);if(ro)ro.observe(el);
+  if(!init()){el.removeAttribute('data-gl');return}
+  el.prepend(cv);if(!el.dataset.gl)el.dataset.gl='1';if(io)io.observe(el);if(ro)ro.observe(el);
   if(!again){page='';tiles=[]}
   read(!again);sky.at=0;last=0;
   // Pose the words in this same frame, so a refresh never shows them flat for a moment.
@@ -376,12 +376,13 @@ addEventListener('deviceorientation',e=>{if(e.gamma==null)return;cam.gx=Math.max
 document.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'&&host){const r=host.getBoundingClientRect();cam.gx=Math.max(-1,Math.min(1,(e.clientX-r.left)/r.width*2-1));cam.gy=-Math.max(-1,Math.min(1,(e.clientY-r.top)/r.height*2-1))*.6}},{passive:true});
 calmQ.addEventListener?.('change',()=>{read(false);kick()});
 root.MyShiftBoard={
+  ready:()=>!!gl, // the page markup can then arrive with data-gl already set, so it is styled once, not twice
   refresh(){if(gl&&host){read(false);kick()}},
   turn(dir){pending=dir},
   drag(dx){cam.drag=Math.max(-150,Math.min(150,dx));moving=true;kick()},
   release(){if(cam.drag){cam.vdrag=cam.drag*.08;cam.drag=0;moving=true;kick()}},
   touch(key,amp=1){const x=tiles.find(v=>v.key===key);if(!x||still())return;rip[ripAt=(ripAt+1)%4]={x:x.x,y:x.y,t:0,a:amp};x.press=1;moving=true;kick()},
-  state:()=>({gl:!!gl,failed,level,ema:Math.round(ema),tiles:tiles.length,page,cam:{...cam},sky:{...sky},canvas:cv?[cv.width,cv.height]:null}),
+  state:()=>({gl:!!gl,failed,level,ema:Math.round(ema),tiles:tiles.length,unseen:tiles.filter(x=>x.wait>0&&x.z<-20).length,page,cam:{...cam},sky:{...sky},canvas:cv?[cv.width,cv.height]:null}),
   _sky(o){Object.assign(sky,o);sky.at=1e12}
 };
 attach();

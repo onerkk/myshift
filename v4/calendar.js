@@ -173,7 +173,7 @@ function monthGridHtml(days,pick){
   const zh=lang==='zh',weeks=[];
   for(let i=0;i<days.length;i+=7)weeks.push(calendarWeekHtml(days.slice(i,i+7),pick));
   return `<div class="v4-grid"><div class="v4-wk" aria-label="${zh?'星期':'Hari'}">${t('wk').map((w,i)=>`<div class="${i===0||i===6?'we':''}">${w}</div>`).join('')}</div>
-    <div class="cal-board"><div class="v4-cells">${weeks.join('')}</div></div></div>`;
+    <div class="cal-board"${typeof MyShiftBoard!=='undefined'&&MyShiftBoard.ready()?' data-gl="1"':''}><div class="v4-cells">${weeks.join('')}</div></div></div>`;
 }
 
 /* 當日艙：選到的那一天，全部用看得清楚的字寫出來。 */

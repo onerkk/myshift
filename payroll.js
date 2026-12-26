@@ -278,7 +278,17 @@
   }
   function forecastRevision(source,month,user){
     if(!isReferenceOwner(user)||(source.referenceOwnerUid&&source.referenceOwnerUid!==user.uid))return null;
-    return month>=novemberTerms.sourceMonth?novemberTerms:null;
+    const terms=savedTerms(source)||novemberTerms;
+    return month>=terms.sourceMonth?terms:null;
+  }
+  // 這組金額正從程式搬到本人帳號（SAL.datedTerms）。帳號裡有了就只讀帳號的；下一版把程式裡的刪掉。
+  function savedTerms(source){
+    const t=source&&source.datedTerms;
+    return t&&/^\d{4}-(0[1-9]|1[0-2])$/.test(t.sourceMonth||'')&&['nightRate','shiftHours','previousHealthIns','healthIns'].every(k=>number(t[k])>0)?t:null;
+  }
+  function moveTermsToAccount(source,user){
+    if(!isReferenceOwner(user)||savedTerms(source)||(source.referenceOwnerUid&&source.referenceOwnerUid!==user.uid))return null;
+    return Object.assign({},source,{datedTerms:Object.assign({},novemberTerms),referenceOwnerUid:user.uid});
   }
   function automaticNightCalibration(source,month,revision){
     if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month||''))return null;
@@ -464,5 +474,5 @@
     const hourMismatches=Object.keys(hourValues).filter(k=>s[k]!==null&&number(hourValues[k])!==null&&Math.abs(s[k]-hourValues[k])>.001);
     return{...checked,rows,deltas,hourMismatches,matched:checked.valid&&!est.incomplete&&!hourMismatches.length&&rows.every(r=>r.delta===0)&&totalKeys.every(k=>deltas[k]===0)};
   }
-  return{number,money,isReferenceOwner,forecastRevision,standardPayRules,hourlyWage,monthlyLeaveDeductions,migrate,period,slip,parseImport,dailyOT,fullShiftOtCents,suspensionHours,suspensionWorkPay,nightUnits,roundPay,salaryAt,monthSalary,ruleAt,ruleSnapshot,ruleKeys,attendanceRanges,nightAllowance,calibrateNight,automaticNightCalibration,attachReference,inferNightRule,validateNightRule,historyAudit,fixedKeys,reconcile,incomeKeys,deductionKeys,totalKeys,hourKeys,optionalKeys};
+  return{number,money,isReferenceOwner,forecastRevision,moveTermsToAccount,standardPayRules,hourlyWage,monthlyLeaveDeductions,migrate,period,slip,parseImport,dailyOT,fullShiftOtCents,suspensionHours,suspensionWorkPay,nightUnits,roundPay,salaryAt,monthSalary,ruleAt,ruleSnapshot,ruleKeys,attendanceRanges,nightAllowance,calibrateNight,automaticNightCalibration,attachReference,inferNightRule,validateNightRule,historyAudit,fixedKeys,reconcile,incomeKeys,deductionKeys,totalKeys,hourKeys,optionalKeys};
 });

@@ -193,15 +193,11 @@ html:lang(id) body.studio .app-shell .shift-next b{font-size:.82rem}
 @media(prefers-reduced-motion:no-preference){
  html:not(.ui-still) body.studio .v4-nav .v4-nav-item.moved::before{animation:nav-travel .34s cubic-bezier(.18,.8,.22,1) both}
  @keyframes nav-travel{0%{transform:translateX(calc(var(--travel,0)*102%)) scaleX(.9);opacity:.2}70%{transform:translateX(0) scaleX(1.04)}}
- html:not(.ui-still) body.studio .ui-enter .shift-display{animation:display-in .33s cubic-bezier(.18,.72,.31,1)}
- @keyframes display-in{from{opacity:.5;transform:translateY(9px) perspective(950px) rotateX(-7deg)}}
  html:not(.ui-still) body.studio .v4-nav-item.moved svg{animation:instrument-in .36s ease-out both}
  @keyframes instrument-in{0%{transform:translateY(4px) scale(.88)}65%{transform:translateY(-2px)}}
  html:not(.ui-still) body.studio .app-shell button,html:not(.ui-still) body.studio .app-shell summary{transition:transform .15s ease-out,filter .18s,box-shadow .18s}
  html:not(.ui-still) body.studio .app-shell button:not(:disabled):active{transform:translateY(1.5px) scale(.978);filter:brightness(1.16)}
  html:not(.ui-still) body.studio .shift-tools [data-density] i::before{transition:transform .21s ease}
- html:not(.ui-still) body.studio .ui-enter .forecast-profile .trace{animation:trace-in .68s ease both}
- @keyframes trace-in{from{stroke-dasharray:0 600}to{stroke-dasharray:600 0}}
 }
 @media(hover:hover) and (pointer:fine){
  html body.studio .app-shell button:not(:disabled):hover,html body.studio .app-shell a:not(:disabled):hover,html body.studio .app-shell summary:not(:disabled):hover{filter:brightness(1.12);cursor:pointer}

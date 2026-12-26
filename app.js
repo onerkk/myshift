@@ -1858,7 +1858,12 @@ async function loadPayrollReference(suppliedUnlock){
   }
   // 薪資條只存在本人帳號的雲端資料裡。網站不放明文薪資檔；新的月份用加密檔＋私人連結匯入，匯入後即存進本人帳號。
   const REFERENCE_VERSION=353;
-  if(!unlock){payrollReferenceState='ready';return;}
+  if(!unlock){
+    // 11 月起的夜點單價與健保費原本寫在公開的程式裡：雲端資料還原後，存進本人帳號一次。
+    const moved=Payroll.moveTermsToAccount(SAL,user);
+    if(moved){SAL=moved;await sSAL();}
+    payrollReferenceState='ready';return;
+  }
   const request=++payrollReferenceRequest;
   payrollReferenceState='loading';
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),6000);
@@ -2508,7 +2513,8 @@ function _bindActions(root){
 function _doRender(){
   _renderRAF=null;
   if(window.myshiftStylesReady===false)return;
-  document.documentElement.lang=lang==='zh'?'zh-Hant':'id';
+  // 語言沒變就不要重寫：每寫一次，整頁的 :lang() 樣式都要重算。
+  const pageLang=lang==='zh'?'zh-Hant':'id';if(document.documentElement.lang!==pageLang)document.documentElement.lang=pageLang;
   const a=document.getElementById("app"),mr=document.getElementById("mr");
   // ═══ WIDGET MODE：URL ?w=1 → 只渲染巨型今日顯示 ═══
   // 不等 Firebase，直接從 localStorage 讀本地班別設定渲染

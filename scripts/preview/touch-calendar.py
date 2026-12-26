@@ -62,6 +62,10 @@ async def main():
         await pg.evaluate("document.getElementById('cal-date-2026-12-16').click()");await pg.wait_for_timeout(400);await pg.evaluate("wxData.temp=23;wxData.currentCloud=35;render()");await pg.wait_for_timeout(500);s=await st();ok('refresh keeps the chosen day',s['stage']=='2026-12-16' and s['gl'],s)
         # keyboard
         await pg.evaluate("document.getElementById('cal-date-2026-12-16').focus()");await pg.keyboard.press('ArrowDown');await pg.keyboard.press('Enter');await pg.wait_for_timeout(400);s=await st();ok('keyboard moves and selects',s['stage']=='2026-12-23',s)
+        # coming back from another tab: every date is on a visible block in the very first frame, and the words do not trail behind the glass
+        await pg.evaluate("UI_TAB='today';render()");await pg.wait_for_timeout(900)
+        v=await pg.evaluate("""()=>new Promise(done=>{const host=document.getElementById('app');new MutationObserver((_,o)=>{const b=host.querySelector('.cal-board');if(!b)return;o.disconnect();queueMicrotask(()=>{const s=MyShiftBoard.state();done([b.dataset.gl,s.tiles,s.unseen,getComputedStyle(b.querySelector('.v4-cell')).transitionDuration,document.querySelectorAll('.ui-enter').length])})}).observe(host,{childList:true,subtree:true});UI_TAB='calendar';render()})""")
+        ok('dates readable in the first frame after a tab change',v[0]=='1' and v[1]>=28 and v[2]==0 and v[3]=='0s' and v[4]==0,v)
         ov=await pg.evaluate("document.documentElement.scrollWidth-innerWidth");ok('no sideways overflow',ov<=0,ov)
         print('errors:',errs[:6]);await b.close()
 asyncio.run(main())

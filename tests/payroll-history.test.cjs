@@ -18,11 +18,28 @@ function context(){
   return c;
 }
 test('signing in never downloads payroll: statements come only from the account itself',async()=>{
+  // context() throws on any request, so finishing at all proves nothing was fetched.
   const c=context();c.SAL=Payroll.attachReference(c.SAL,september);c.SAL.referenceOwnerUid='owner-test';
-  const before=JSON.stringify(c.SAL);await c.loadPayrollReference();
-  assert.equal(JSON.stringify(c.SAL),before);assert.equal(c.writes.length,0);
+  const before=JSON.parse(JSON.stringify(c.SAL));await c.loadPayrollReference();
+  const {datedTerms,...rest}=JSON.parse(JSON.stringify(c.SAL));assert.deepEqual(rest,before);
   assert.equal(vm.runInContext('payrollReferenceState',c),'ready');
-  const empty=context();await empty.loadPayrollReference();assert.deepEqual(empty.SAL,{monthly:{}});assert.equal(empty.writes.length,0);
+});
+test('the dated rates move from the public code into the owner account once, and the account wins from then on',async()=>{
+  const c=context();c.SAL=Payroll.attachReference(c.SAL,september);
+  const plan=JSON.stringify(Payroll.forecastRevision(c.SAL,'2026-12',c.fbUser));
+  await c.loadPayrollReference();
+  assert.equal(c.writes.length,1);assert.equal(c.SAL.referenceOwnerUid,'owner-test');
+  assert.equal(JSON.stringify(JSON.parse(c.writes[0]).datedTerms),plan);                    // what was saved is what was in use
+  assert.equal(JSON.stringify(Payroll.forecastRevision(c.SAL,'2026-12',c.fbUser)),plan);    // so nothing on the pay page changes
+  await c.loadPayrollReference();assert.equal(c.writes.length,1);
+  c.SAL.datedTerms={sourceMonth:'2026-11',nightRate:111,shiftHours:12,previousHealthIns:222,healthIns:333};
+  assert.equal(Payroll.forecastRevision(c.SAL,'2026-12',c.fbUser).nightRate,111);
+  assert.equal(Payroll.forecastRevision(c.SAL,'2026-10',c.fbUser),null);
+  c.SAL.datedTerms={sourceMonth:'2026-11',nightRate:0};                                     // damaged: fall back, then repair
+  await c.loadPayrollReference();assert.equal(JSON.stringify(c.SAL.datedTerms),plan);
+  const other=context();other.fbUser={uid:'someone',email:'someone@example.com',emailVerified:true};
+  await other.loadPayrollReference();assert.equal(other.writes.length,0);assert.deepEqual(other.SAL,{monthly:{}});
+  assert.equal(Payroll.moveTermsToAccount({referenceOwnerUid:'someone-else'},c.fbUser),null);
 });
 test('the published site holds no readable payroll: only encrypted statements may sit in private-import',()=>{
   const dir=path.join(__dirname,'../private-import');

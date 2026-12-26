@@ -7,12 +7,11 @@
   let lightFrame = 0;
   function motionOff() { return reduceMotion.matches || document.documentElement.classList.contains('ui-still'); }
   let lastIndex=-1,deck;
-  const measureDeck=window.ResizeObserver?new ResizeObserver(entries=>{
-    for(const {target} of entries){
-      const parent=target.closest('.app-shell');
-      if(parent)parent.style.setProperty('--studio-deck-height',Math.ceil(target.getBoundingClientRect().height)+'px');
-    }
-  }):null;
+  // Only the two-column layout reads this height. On a phone, writing it would restyle the whole page after every tab change.
+  const twoColumns=window.matchMedia('(min-width:960px) and (min-height:580px)');
+  const setDeckHeight=target=>{const parent=target.closest('.app-shell');if(parent&&twoColumns.matches)parent.style.setProperty('--studio-deck-height',Math.ceil(target.getBoundingClientRect().height)+'px')};
+  const measureDeck=window.ResizeObserver?new ResizeObserver(entries=>{for(const {target} of entries)setDeckHeight(target)}):null;
+  twoColumns.addEventListener?.('change',()=>{if(deck)setDeckHeight(deck)});
   function sync() {
     scheduled = false;
     const visualOff = typeof window.anyVisualFxEnabled === 'function' && !window.anyVisualFxEnabled();
@@ -23,11 +22,6 @@
     const panel=shell.querySelector('.sky-deck');
     if(deck!==panel&&measureDeck){measureDeck.disconnect();deck=panel;if(deck)measureDeck.observe(deck)}
     if (screen !== lastScreen) {
-      const main = shell.querySelector('.app-main');
-      if (main && !motionOff()) {
-        main.classList.add('ui-enter');
-        window.setTimeout(() => main.classList.remove('ui-enter'), 750);
-      }
       const items=[...shell.querySelectorAll('.v4-nav-item')],idx=items.findIndex(el=>el.getAttribute('aria-current')==='page');
       if(idx!==-1 && lastIndex!==-1 && !motionOff()){
         const button=items[idx];
