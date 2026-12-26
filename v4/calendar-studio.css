@@ -213,6 +213,8 @@ body.v4 .v4-hl .v4-hl-tile .i3{grid-area:o;filter:drop-shadow(0 6px 5px #0008)}
 html body.v4 .v4-hl .v4-hl-tile span{grid-area:t;display:block;font-size:.86rem;font-weight:650;color:#e9f1ff!important}
 html body.v4 .v4-hl .v4-hl-tile strong{grid-area:d;font:780 1.3rem/1.25 var(--v4-num);color:#fff;white-space:nowrap}
 html body.v4 .v4-hl .v4-hl-tile small{grid-area:m;font-size:.82rem;color:#cfdff3}
+@media(max-width:345px){body.v4 .calendar-utils{gap:5px}html:lang(id) body.v4 .calendar-utils button{font-size:.7rem}html:lang(id) body.v4 .v4-hl .v4-hl-tile .i3{--is:36px!important}}
+html body.v4 .v4-hl .v4-hl-tile strong.none{font-size:1.06rem;line-height:1.5}html:lang(id) body.v4.studio .v4-hl .v4-hl-tile{grid-template:"t t" auto "d o" auto "m o" auto/minmax(0,1fr) auto}
 html body.v4 .tl-toggle{min-height:38px;padding:0 11px;border-radius:13px;border:1px solid #cfe6ff40;background:linear-gradient(160deg,#ffffff24,#ffffff0a);color:#c9ebff;font-size:.82rem;font-weight:650;white-space:nowrap}
 body.v4 .tl-rows{position:relative;gap:0}
 html body.v4 .tl-row{position:relative;display:grid;grid-template-columns:46px minmax(0,1fr) auto;align-items:start;gap:10px;width:100%;min-height:58px;padding:7px 2px;border:0;background:none;text-align:left;color:#fff}
@@ -246,7 +248,7 @@ body.v4 .v4-month .v4-aday.today .v4-aday-date strong,body.v4 .v4-month .v4-aday
 body.v4 .v4-month .v4-aday-body{display:grid;gap:5px;min-width:0}
 body.v4 .v4-month .v4-aday-head{display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap}
 body.v4 .v4-month .v4-aday-head b{font-size:1.02rem}
-body.v4 .v4-month .v4-aday-head small{font:620 .86rem/1.3 var(--v4-num);color:#d5e4f5}
+body.v4 .v4-month .v4-aday-head small{margin-left:auto;font:620 .86rem/1.3 var(--v4-num);color:#d5e4f5}body.v4 .v4-month .v4-aday-head small+span{margin-left:0}
 body.v4 .v4-month .v4-aday-head>span{display:inline-flex;align-items:center;gap:2px;margin-left:auto;font-size:.82rem;color:#b9cde4}
 body.v4 .v4-month .v4-aday-head>span.has{color:#ffd58f;font-weight:700}
 body.v4 .v4-month .v4-aday-body .v4-chips{display:flex;flex-wrap:wrap;gap:5px;margin:0}
@@ -269,7 +271,9 @@ html[data-compact] body.v4 .calendar-utils .i3{--is:28px!important}
   html body.v4 .cal-board .v4-cell .c-shift{font-size:.86rem}
   body.v4 .ds-acts button .i3{display:none}
   body.v4 .ds-copy h2{font-size:1.24rem}body.v4 .ds-run i{width:6px;height:6px}
-  body.v4 .calendar-utils{gap:5px}
+  html body.v4 .cal-board .v4-cell .c-num:not(.dated){font-size:1.02rem}html body.v4 .cal-board .c-ico{margin-right:-3px}
+  html:lang(id) body.v4 .ds-when em,html:lang(id) body.v4 .ds-acts .full svg{display:none}
+  html:lang(id) body.v4 .v4-month[data-cal-mode] .cal-bar .v4-switch{grid-template-columns:repeat(3,38px)!important}
   html body.v4 .ds-wx{display:none}
 }
 @container month (min-width:500px){

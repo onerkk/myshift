@@ -260,6 +260,15 @@ test('pay page with a slip: one verdict, effects that add up to it, and a ledger
   // a slip that is not filled in yet keeps the old field-by-field table instead of a verdict
   const half=build('zh',{},{...slip,net:null}).screen('pay');assert.doesNotMatch(half,/公司比班表|完全一致/);assert.match(half,/薪資條欄位尚未填齊|payroll-callout/);
 });
+test('Indonesian screens write the day before the month everywhere a bare date is shown',()=>{
+  const wx=c=>{c.wxData=weather();c._popSourceLabel=()=>'x';c._popSourceAt=(d,i)=>d.hPopSource[i]},zh=v4env('zh',wx),id=v4env('id',wx);
+  assert.equal(zh.experienceDateRange('2026-12-26','2026-12-27'),'12/26 – 12/27');assert.equal(id.experienceDateRange('2026-12-26','2026-12-27'),'26/12 – 27/12');
+  assert.equal(zh.experienceDateRange('2026-12-31','2027-01-02'),'12/31 – 2027/1/2');assert.equal(id.experienceDateRange('2026-12-31','2027-01-02'),'31/12 – 2/1/2027');assert.equal(id.experienceDateRange('2026-12-26','2026-12-26'),'26/12');
+  const list=c=>[...c.screen('weather').matchAll(/<span class="d"><b>[^<]*<\/b><small>(\d+)\/(\d+)<\/small>/g)].map(m=>[+m[1],+m[2]]),a=list(zh),b=list(id);
+  assert.ok(a.length&&a.length===b.length);a.forEach(([m,d],i)=>assert.deepEqual(b[i],[d,m]));
+  // The month is a word in the Indonesian header, so the year is written once.
+  assert.match(id.screen('today'),/<strong>[A-Z][a-z]{2} · (Jan|Feb|Mar|Apr|Mei|Jun|Jul|Agu|Sep|Okt|Nov|Des)<\/strong>/);
+});
 test('pay history: newest month first, and a bigger deduction counts as less pay',()=>{
   const c=v4env('zh');c.salaryHistoryAudit=()=>({total:3,valid:2,matched:1,rows:[{month:'2026-07',valid:false,pending:false,matched:false,differences:[],hourMismatches:[]},{month:'2026-08',valid:true,pending:false,matched:false,actual:27600,estimate:27700,differences:[{key:'leaveDed',delta:-100}],hourMismatches:['sickH']},{month:'2026-09',valid:true,pending:false,matched:true,actual:28000,estimate:28000,differences:[],hourMismatches:[]}]});
   const h=c.screen('pay');assert.deepEqual([...h.matchAll(/data-pay-month="([^"]+)"/g)].map(m=>m[1]),['2026-9','2026-8','2026-7']);

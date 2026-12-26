@@ -69,7 +69,7 @@ window.modalLeaveHtml=function(y,m,d){
     const realPeople=uniqueCount(realLeaves);
     html+=`<section class="v4-card v4-leave-list"><h3>${obj('leave',30,studioIcon('leave',17))}${zh?'今日 '+realPeople+' 人請假':realPeople+' orang cuti'}</h3>${realLeaves.map(l=>{
       const lt=getLT(l.leaveType);let timeStr='';
-      if(l.ts&&l.ts.toDate){const dt=l.ts.toDate();timeStr=`${dt.getMonth()+1}/${dt.getDate()} ${String(dt.getHours()).padStart(2,'0')}:${String(dt.getMinutes()).padStart(2,'0')}`}
+      if(l.ts&&l.ts.toDate){const dt=l.ts.toDate();timeStr=`${zh?`${dt.getMonth()+1}/${dt.getDate()}`:`${dt.getDate()}/${dt.getMonth()+1}`} ${String(dt.getHours()).padStart(2,'0')}:${String(dt.getMinutes()).padStart(2,'0')}`}
       return `<div class="v4-leave-row" style="--lt:${lt?lt.color:'#999'}"><b>${esc(l.name)} ${esc(leaveRecordLabel(l))}${l.unit&&l.unit!==S.unit?' ['+esc(l.unit)+']':''}</b><small>🕒 ${esc(formatLeaveRange(l,date))}</small>${timeStr?`<small class="dim">${zh?'登記 ':'Dicatat '}${timeStr}</small>`:''}${l.reason?`<small class="reason">💬 ${esc(l.reason)}</small>`:''}</div>`;
     }).join('')}</section>`;
   }

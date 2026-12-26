@@ -237,7 +237,7 @@ body.v4 .v4-aday-date{flex:none;width:40px;display:grid;justify-items:center;gap
 body.v4 .v4-aday-date strong{font:750 1.55rem/1.15 var(--v4-num);color:var(--v4-strong)}
 body.v4 .v4-aday-date small{font-size:.875rem;font-weight:700;color:var(--cal-muted)}
 body.v4 .v4-aday-body{flex:1;min-width:0;display:grid;gap:6px}
-body.v4 .v4-aday-head{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:2px 8px}
+body.v4 .v4-aday-head{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px}
 body.v4 .v4-aday-head b{font-size:1.0625rem;font-weight:800;color:var(--s)}
 body.v4 .v4-aday-head span{font-size:.9375rem;color:var(--cal-muted)}body.v4 .v4-aday-head span.has{color:var(--c-gold);font-weight:700}
 body.v4 .v4-aday>svg{flex:none;color:var(--cal-muted)!important}
@@ -1195,7 +1195,7 @@ body.v4 .v4-gauges b{font:800 .98rem/1 var(--v4-num);color:var(--v4-strong)}
 body.v4 .v4-gauges b small{margin-left:1px;font-size:.52em;font-weight:700;color:var(--v4-ink3)}
 .g-hum .v4-gauge-v b,.g-cloud .v4-gauge-v b{font-size:.86rem}
 .g-hum .v4-gauge-v b small,.g-cloud .v4-gauge-v b small{font-size:.6em}
-body.v4 .v4-gauges .v4-gauge-l{font-size:.66rem;font-weight:700;color:var(--v4-ink3);white-space:nowrap}
+body.v4 .v4-gauges .v4-gauge-l{font-size:.66rem;font-weight:700;line-height:1.3;text-align:center;color:var(--v4-ink3);white-space:nowrap}
 .g-hum .v4-gauge-l,.g-cloud .v4-gauge-l{margin-top:2px}
 .v4-compass{position:relative;width:30px;height:30px;margin:9px 0 1px;border-radius:50%;background:radial-gradient(circle at 40% 35%,rgba(255,255,255,.14),rgba(255,255,255,.03));border:1px solid rgba(255,255,255,.22);box-shadow:inset 0 2px 4px #0006}
 .v4-compass .n{position:absolute;top:-10px;left:50%;transform:translateX(-50%);font:700 .48rem/1 sans-serif;font-style:normal;color:#ff9b8a}

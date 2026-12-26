@@ -273,7 +273,7 @@ function tell(force){
     const p=list.find(q=>q.h===h),desc=zh?WXZ:WXD;if(!p){set('when',two(h)+':00');set('temp','—');set('desc',zh?'這一小時沒有預報':'Tidak ada data');for(const k of['pop','wind','hum'])set(k,'—');return}
     const night=typeof UI3D!=='undefined'&&UI3D.nightAt(p.ms),dirs=zh?['北','東北','東','東南','南','西南','西','西北']:['U','TL','T','TG','S','BD','B','BL'];
     set('when',two(h)+':00'+tag(p.shift));set('temp',p.temp===null?'—':Math.round(p.temp)+'<small>°</small>');set('desc',p.code===null?'':esc(desc[p.code]||''));if(p.code!==null&&typeof UI3D!=='undefined')set('icon',UI3D.icon(UI3D.weather(p.code,night),74));
-    set('pop',p.pop!==null?Math.round(p.pop)+'<small>%</small>':p.mm!==null?(p.mm>=10?Math.round(p.mm):p.mm.toFixed(1))+'<small>mm</small>':'—');set('popt',p.pop===null&&p.mm!==null?(zh?'預估雨量':'Perkiraan'):(zh?'降雨機率':'Peluang hujan'));const g=p.gust??p.wind;
+    set('pop',p.pop!==null?Math.round(p.pop)+'<small>%</small>':p.mm!==null?(p.mm>=10?Math.round(p.mm):p.mm.toFixed(1))+'<small>mm</small>':'—');set('popt',p.pop===null&&p.mm!==null?(zh?'預估雨量':'Hujan'):(zh?'降雨機率':'Hujan'));const g=p.gust??p.wind;
     set('wind',g===null?'—':Math.round(g)+'<small>km/h</small>');set('windt',(p.gust!==null?(zh?'陣風':'Angin'):(zh?'風速':'Angin'))+(p.dir!==null?` · ${dirs[Math.round(p.dir/45)%8]}${zh?'風':''}`:''));set('hum',p.hum===null?'—':Math.round(p.hum)+'<small>%</small>');
     track.setAttribute('aria-valuetext',`${two(h)}:00 ${p.temp===null?'':Math.round(p.temp)+'°'} ${p.code===null?'':desc[p.code]||''} ${p.pop===null?'':(zh?'降雨 ':'hujan ')+p.pop+'%'}`);
   }else{

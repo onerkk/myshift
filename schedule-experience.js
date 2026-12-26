@@ -50,6 +50,7 @@ function experienceRestRun(y,m,d){
 }
 function experienceDateRange(start,end){
   const a=start.split('-').map(Number),b=end.split('-').map(Number),same=start===end;
+  if(lang!=='zh')return `${a[2]}/${a[1]}${same?'':` – ${b[2]}/${b[1]}${a[0]!==b[0]?'/'+b[0]:''}`}`; // 印尼文是日／月
   return `${a[1]}/${a[2]}${same?'':` – ${a[0]!==b[0]?b[0]+'/':''}${b[1]}/${b[2]}`}`;
 }
 function uiDayFocusHtml(){

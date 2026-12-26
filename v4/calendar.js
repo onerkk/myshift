@@ -101,7 +101,7 @@ window.calendarHighlightsHtml=function(days){
     const found=days.filter(day=>day.events.some(e=>e.id===type)),next=found.filter(day=>day.key>=ek(TY,TM,TD)),shown=(next.length?next:found).slice(0,2);
     const dates=shown.map(day=>shortDate(day.m,day.d)).join('、');
     const done=found.length&&!next.length&&month<=ek(TY,TM,TD).slice(0,7);
-    return `<button class="v4-hl-tile tone-${type}" data-a="calendarFilter" data-filter="${type}">${ico(type,46)}<span>${type==='meeting'?(zh?'班股會議':'Rapat regu'):(zh?'健康檢查':'Pemeriksaan')}</span><strong>${dates||(!known?(zh?'待同步':'Menunggu'):(zh?'未安排':'Belum ada'))}</strong><small>${found.length?(done?(zh?'本月已結束':'Sudah selesai'):(zh?`本月 ${found.length} 天`:`${found.length} hari bulan ini`)):(zh?'點此查看日期':'Lihat tanggal')}</small></button>`;
+    return `<button class="v4-hl-tile tone-${type}" data-a="calendarFilter" data-filter="${type}">${ico(type,46)}<span>${type==='meeting'?(zh?'班股會議':'Rapat regu'):(zh?'健康檢查':'Pemeriksaan')}</span><strong${dates?'':' class="none"'}>${dates||(!known?(zh?'待同步':'Menunggu'):(zh?'未安排':'Belum ada'))}</strong><small>${found.length?(done?(zh?'本月已結束':'Sudah selesai'):(zh?`本月 ${found.length} 天`:`${found.length} hari bulan ini`)):(zh?'點此查看日期':'Lihat tanggal')}</small></button>`;
   }).join('')}</div>`;
 };
 window.calendarDataNoticeHtml=function(y,m){
