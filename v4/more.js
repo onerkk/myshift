@@ -24,6 +24,7 @@ window.uiFeatureDirectoryHtml=function(){
    +tile('onclick="openWxLocation()"','pin',zh?'天氣地點':'Lokasi cuaca')
    +tile('data-a="prefs"','bell',zh?'天氣警報':'Peringatan')
    +tile('href="radar2.html"','umbrella',zh?'立體雷達':'Radar 3D','','a')
+   +tile('href="index.html?w=1"','sunset',zh?'今日顯示':'Layar hari ini','','a')
    +tile('data-a="featureGuide"','compass',zh?'功能導覽':'Panduan')
    +tile('data-a="help"','book',zh?'使用說明':'Bantuan')
    +(isAdmin()?tile('data-a="leavesOv"','people',zh?'單位請假':'Cuti unit'):'')

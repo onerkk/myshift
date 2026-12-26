@@ -9,6 +9,8 @@ body.v4{
   --v4-r-slab:30px;--v4-r-chip:16px;--v4-blur:blur(22px) saturate(1.35);
   --v4-num:"SF Pro Rounded","Roboto Flex","Roboto","Noto Sans TC",system-ui,sans-serif;
 }
+/* 段落最後一行不要只剩一兩個字（會繼承到所有文字） */
+body.v4{text-wrap:pretty}
 body.v4 .v4-s-early{--s:var(--v4-early)}body.v4 .v4-s-mid{--s:var(--v4-mid)}body.v4 .v4-s-night{--s:var(--v4-night)}body.v4 .v4-s-off{--s:var(--v4-off)}body.v4 .v4-s-none{--s:var(--v4-none)}
 
 /* 舊版對 .app-main 直屬子元素的通用卡片樣式不套到新元件（新元件一律帶 v4-root） */

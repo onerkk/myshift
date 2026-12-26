@@ -65,12 +65,28 @@
   ],
   "shortcuts": [
     {
-      "name": "我的班表",
-      "url": "/myshift/index.html",
+      "name": "今日顯示",
+      "short_name": "今日顯示",
+      "description": "用整個畫面看時間、今天的班和倒數",
+      "url": "/myshift/index.html?w=1",
       "icons": [
         {
-          "src": "icons/icon-96x96.png",
-          "sizes": "96x96"
+          "src": "icons/shortcut-today.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "立體雷達",
+      "short_name": "立體雷達",
+      "description": "看雨什麼時候到",
+      "url": "/myshift/radar2.html",
+      "icons": [
+        {
+          "src": "icons/shortcut-radar.png",
+          "sizes": "192x192",
+          "type": "image/png"
         }
       ]
     }

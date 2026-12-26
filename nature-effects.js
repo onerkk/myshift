@@ -253,7 +253,10 @@
       for(const e of document.querySelectorAll('#app *,#mr *')){
         if(outer&&outer.contains(e))continue; // 只記最外層，裡面的按鈕已經在它的範圍內
         const r=e.getBoundingClientRect();if(r.width<38||r.height<26||r.width>=w-2||!painted(e))continue;outer=e;push(r,false,true);
-        if(!e.closest(stickySelector))ledges.push({l:r.left+sx,t:r.top+sy,w:r.width,b:r.bottom+sy}); // 雨會打在面板的上緣濺開
+        if(e.closest(stickySelector))continue;
+        // 雨會打在面板的上緣濺開；圓形的面板只有中間那一段真的在最上面
+        const q=getComputedStyle(e).borderTopLeftRadius,round=parseFloat(q)>=(q.endsWith('%')?45:.45*Math.min(r.width,r.height)),in_=round?r.width*.38:0;
+        ledges.push({l:r.left+sx+in_,t:r.top+sy,w:r.width-in_*2,b:r.bottom+sy});
       }
       document.querySelectorAll(fullSelector).forEach(e=>{if(!e.matches(stickySelector))push(e.getBoundingClientRect(),true)});
       document.querySelectorAll('.status-switch,.pref-switch,.header-actions,.brand-mark,.account-avatar,#app button svg,#app [role="button"] svg,.dial-face svg').forEach(e=>push(e.getBoundingClientRect(),false));

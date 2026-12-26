@@ -7,8 +7,9 @@ const root=typeof window!=='undefined'?window:globalThis,obj=(n,s)=>typeof UI3D!
 /* [圖示, 中文問題, 中文答案, 印尼文問題, 印尼文答案, 打開哪裡, 按鈕中文, 按鈕印尼文, 其他搜尋字]；答案是陣列＝步驟 */
 const HELP=[
 ['班表','Jadwal',[
+ ['sunset','把手機立著當班表鐘','「更多 → 今日顯示」用整個畫面顯示時間、班別、還有多久上下班，和接下來五天，直放橫放都可以。按「常亮」螢幕就不會熄，晚上 10 點到早上 6 點會自動變暗，點一下會亮回來。','Ponsel sebagai jam shift di meja','Lainnya → Layar hari ini: jam, shift, sisa waktu dan lima hari ke depan, tegak atau mendatar. Tekan "Nyala" agar layar tidak mati; pukul 22–06 layar meredup, sentuh untuk terang lagi.','glance','打開今日顯示','Buka layar hari ini','桌鐘 時鐘 常亮 床頭 立架 橫放 捷徑'],
  ['cal','看某一天上什麼班、幾點下班','到班表頁點那一天，下方會寫班別、上下班時間、天氣和請假人數；再點一次開明細。左右滑換月，按住日期再滑可以一天一天看過去。','Melihat shift dan jam kerja suatu hari','Buka Jadwal lalu ketuk tanggalnya. Shift, jam, cuaca dan jumlah cuti tampil di bawah; ketuk lagi untuk rincian. Geser ke samping untuk ganti bulan.','tab:calendar','打開班表','Buka jadwal','月曆 換月 時間'],
- ['search','查幾個月後的某一天，或下次連休','快速查班把 90 天排成一面牆。最上面先回答下次休假、最長連休、哪個週末剛好休；按「查某一天」可以直接選日期，按左右箭頭看前後 90 天。','Mencari tanggal jauh atau libur panjang berikutnya','Cari jadwal menampilkan 90 hari sekaligus, dengan jawaban libur berikutnya di atas. Pilih "Tanggal" untuk hari tertentu.','find','打開快速查班','Cari jadwal','未來 連假 休假 搜尋'],
+ ['search','查幾個月後的班，或下次連休','快速查班把 90 天排成一面牆。最上面先回答下次休假、最長連休、哪個週末剛好休；按「查某一天」可以直接選日期，按左右箭頭看前後 90 天。','Mencari tanggal jauh atau libur panjang berikutnya','Cari jadwal menampilkan 90 hari sekaligus, dengan jawaban libur berikutnya di atas. Pilih "Tanggal" untuk hari tertentu.','find','打開快速查班','Cari jadwal','未來 連假 休假 搜尋'],
  ['moon','只看早班、晚班或休假','點班表上方的早班、晚班、輪休，同一種日子會亮起來，再點一次取消。「人力」看每天幾人請假，「清單」列出節日、會議、請假和備註。','Hanya melihat satu jenis shift','Ketuk Pagi, Malam atau Libur di atas kalender; ketuk lagi untuk batal. Ada juga tampilan jumlah cuti dan daftar.','tab:calendar','打開班表','Buka jadwal','篩選 人力 清單'],
  ['swap','臨時換班，改某一天的班別',['班表頁點那一天','按「調班」，選新的班別'],'Mengubah shift pada satu hari',['Ketuk tanggalnya di jadwal','Pilih "Ubah shift" lalu shift baru'],'date','打開今天的明細','Buka hari ini','改班 代班 調班','只影響那一天，工時和薪資會自動重算。','Hanya hari itu; jam dan gaji dihitung ulang.'],
  ['note','記上課、公出、備註或颱風假','點日期 → 事項。可以標記上課、公出、發薪日、特休、颱風假，或寫最多 50 字的備註。班股會議與體檢由管理員設定，大家都看得到。','Mencatat kelas, dinas, memo atau cuti topan','Ketuk tanggal → Agenda. Memo maksimal 50 huruf. Rapat dan pemeriksaan kesehatan diatur admin.','date','打開今天的明細','Buka hari ini','事項 標記 颱風 天災'],
@@ -37,7 +38,7 @@ const HELP=[
 ]],
 ['分享、手機與帳號','Berbagi & akun',[
  ['plane','把班表傳給家人','分享班表有兩種：月曆海報含你的假別與事項；手機桌布只有班別和節日，適合放鎖定畫面。都有三種風格。','Mengirim jadwal ke keluarga','Dua jenis: poster bulanan (termasuk cuti Anda) dan wallpaper ponsel (hanya shift dan hari libur). Tiga gaya warna.','a:share','分享班表','Bagikan','桌布 海報 圖片 PNG'],
- ['compass','把 App 放到手機桌面','用 Chrome 打開，選單裡選「加到主畫面」；iPhone 用 Safari 的分享選單。只想看今天的班別：在網址結尾加上 ?w=1 再加一次主畫面，就是一個只顯示今天的捷徑。','Memasang di layar utama','Chrome: menu → Tambahkan ke layar utama. iPhone: Safari → Bagikan. Tambahkan ?w=1 di akhir alamat untuk pintasan "hari ini".','','','','安裝 捷徑 主畫面'],
+ ['compass','把 App 放到手機桌面','用 Chrome 打開，選單裡選「加到主畫面」；iPhone 用 Safari 的分享選單。裝好後長按桌面圖示，會出現「今日顯示」和「立體雷達」兩個捷徑。','Memasang di layar utama','Chrome: menu → Tambahkan ke layar utama. iPhone: Safari → Bagikan. Tekan lama ikon untuk pintasan "Layar hari ini" dan "Radar 3D".','','','','安裝 捷徑 主畫面'],
  ['user','換手機，資料會不見嗎','用同一個 Google 帳號登入就會回來：輪班、請假、備註、特休、警報設定都有。薪資也會同步，但只有你本人讀得到。','Ganti ponsel, data hilang?','Masuk dengan akun Google yang sama dan data kembali. Data gaji hanya bisa dibaca oleh Anda.','tab:more','打開更多','Buka lainnya','備份 同步 登入'],
  ['gear','太亮、太吵，或想省電','「更多 → 畫面與聲音」可以固定日間或夜間、開關聲音；「天氣警報」最下面可以關掉動畫與音效。','Terlalu terang, berisik, atau ingin hemat baterai','Lainnya → Tampilan & suara untuk mode siang/malam dan suara; matikan animasi di bagian bawah Peringatan cuaca.','tab:more','打開更多','Buka lainnya','夜間 音效 動畫 耗電'],
 ]]];
@@ -66,7 +67,7 @@ function go(to){
   setTimeout(()=>{
     const act=a=>handle({currentTarget:{dataset:{a}}}),[k,v]=to.split(':');
     if(k==='a')act(v);else if(k==='tab')act({calendar:'tabCalendar',pay:'tabPay',weather:'tabWeather',more:'tabMore'}[v]);else if(k==='date')handle({currentTarget:{dataset:{a:'openDate',y:TY,m:TM,d:TD}}});
-    else if(k==='wx'){if(wxData)showWxDetail();else act('tabWeather')}else if(k==='loc')openWxLocation();else if(k==='radar')location.href='radar2.html';else if(k==='vista')window.MyShiftVista?.enter();else if(k==='find'){const b=document.createElement('button');b.hidden=true;b.setAttribute('data-find','');document.body.append(b);b.click();b.remove()}
+    else if(k==='wx'){if(wxData)showWxDetail();else act('tabWeather')}else if(k==='loc')openWxLocation();else if(k==='radar')location.href='radar2.html';else if(k==='glance')location.href='index.html?w=1';else if(k==='vista')window.MyShiftVista?.enter();else if(k==='find'){const b=document.createElement('button');b.hidden=true;b.setAttribute('data-find','');document.body.append(b);b.click();b.remove()}
   },90);
 }
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-help-go]');if(b){e.preventDefault();go(b.dataset.helpGo)}},true);

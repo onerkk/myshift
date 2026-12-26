@@ -240,7 +240,7 @@ test('a cycle that repeats the same shift lists every possible position, and the
 test('help: every answer opens something that exists, in both languages, and search covers both',()=>{
   const c=v4env('zh'),H=c.MyShiftHelp;let n=0;
   for(const [zh,id,list] of H.items)for(const q of list){n++;assert.ok(zh&&id&&q[1]&&q[2]&&q[3]&&q[4],q[1]);const go=q[5];if(!go)continue;assert.ok(q[6]&&q[7],q[1]+' has button text');
-    const [k,v]=go.split(':');if(k==='a')assert.ok(ACTIONS.has(v),go);else assert.ok(['tab','date','wx','loc','radar','find','vista'].includes(k),go)}
+    const [k,v]=go.split(':');if(k==='a')assert.ok(ACTIONS.has(v),go);else assert.ok(['tab','date','wx','loc','radar','glance','find','vista'].includes(k),go)}
   assert.ok(n>=20);const hit=w=>H.items.flatMap(g=>g[2]).filter(q=>H.match(q,w)).map(q=>q[1]);
   assert.ok(hit('桌布').length&&hit('夜點').length&&hit('cuti').length>1);assert.equal(hit('沒有這個詞xyz').length,0);
   for(const lang of ['zh','id']){c.lang=lang;const h=c.rHelp();for(const a of actionsIn(h))assert.ok(ACTIONS.has(a),a);assert.ok(h.includes('id="unitHelpChg"')&&h.includes('data-a="reset"')&&!/undefined/.test(h))}
