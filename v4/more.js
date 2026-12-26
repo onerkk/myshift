@@ -1,5 +1,5 @@
 /* MyShift v4 — 更多頁（帳號、外觀、偏好、功能捷徑、工具列）
-   動作與原版相同。只剩「查看單位」沿用原輸出，包在 .v4-legacy 內。 */
+   動作與原版相同。 */
 (function(){
 'use strict';
 const obj=(name,size,fallback)=>typeof UI3D!=='undefined'?UI3D.icon(name,size):fallback;
@@ -133,20 +133,22 @@ function volumesHtml(zh){
   const v=(name,get,set,icon)=>{const n=Math.round(get*100);return `<label class="x-vol">${icon}<span>${name}</span><input type="range" min="0" max="100" value="${n}" style="--v:${n}%" aria-label="${name}" oninput="${set}(this.value/100);this.style.setProperty('--v',this.value+'%');this.nextElementSibling.value=this.value+'%'"><output>${n}%</output></label>`};
   return `<div class="x-vols">${v(zh?'自然音':'Suara alam',WxSfx.getVolume(),'WxSfx.setVolume',obj('wave',30))}${v(zh?'按鍵聲':'Suara tombol',WxSfx.getButtonVolume(),'WxSfx.setButtonVolume',obj('bell',30))}<small class="nature-audio-status">${zh?'自然錄音與情境擬音依模式切換':'Rekaman mengikuti cuaca dan waktu'}</small></div>`;
 }
+/* 查看哪個單位：一個單位一顆按鈕，不用先打開下拉選單 */
+window.uiUnitControlHtml=function(){
+  if(!fbUser||typeof APP_CFG==='undefined')return'';
+  const zh=lang==='zh',locked=!!S.lockedUnit,list=[...(isAdmin()?['__all']:[]),...(getUnits()||[])],name=u=>u==='__all'?(zh?'全部單位':'Semua unit'):u,ready=isAdmin()||unitConfigAvailable(),gone=!!S.unit&&!list.includes(S.unit);
+  const sub=locked?(zh?'由管理員指定':'Diatur admin'):ready?(zh?'班表上的請假人數看這個單位':'Jumlah cuti di kalender mengikuti unit ini'):'';
+  return `<section class="v4-root x-card x-unit"><div class="x-row x-static">${obj('people',44)}<span><strong>${locked?esc(S.unit):zh?'查看單位':'Unit yang ditampilkan'}</strong>${sub?`<small>${sub}</small>`:''}</span></div>${locked?'':`${ready?`<div class="x-unit-list" role="group" aria-label="${zh?'選擇查看單位':'Pilih unit'}">${list.map(u=>`<button type="button" data-unit="${esc(u)}" aria-pressed="${u===S.unit}" onclick="if(changeSelectedUnit(this.dataset.unit))render()">${esc(name(u))}</button>`).join('')}</div>`:''}${!ready||gone?`<div id="unitConfigHint">${unitConfigStatusHtml()}</div>`:''}`}</section>`;
+};
 window.uiMoreHtml=function(y,m){
   const zh=lang==='zh',lunarOn=!!S.showLunar,soundOn=!WxSfx.isMuted(),appearance=typeof MyShiftAppearance!=='undefined'?MyShiftAppearance.get():'auto',compact=!!(document.documentElement.hasAttribute&&document.documentElement.hasAttribute('data-compact'));
   const sw=rowSwitch;
-  const legacy=(html,id)=>html?`<div class="v4-root v4-slab v4-legacy"${id?` id="ds-more-${id}" tabindex="-1"`:''}>${html}</div>`:'';
-  const scene=natureControlsHtml(),unit=uiUnitControlHtml();
-  const unitPanel=unit&&fbUser&&!S.lockedUnit&&!isAdmin()&&!unitConfigAvailable()
-    ?`<section class="unit-control"><span>${studioIcon('shield',19)}</span><div><strong>${zh?'查看單位':'Unit yang ditampilkan'}</strong><div id="unitConfigHint">${unitConfigStatusHtml()}</div></div></section>`
-    :unit;
   const looks=`<section class="v4-root x-card x-looks" id="ds-more-appearance" tabindex="-1"><div class="x-head"><h2>${zh?'畫面與聲音':'Tampilan & suara'}</h2></div>
     <div class="x-skies" role="group" aria-label="${zh?'外觀模式':'Mode tampilan'}">${[['auto',zh?'自動':'Otomatis','sunset'],['light',zh?'日間':'Terang','sun'],['dark',zh?'夜間':'Gelap','moon']].map(([value,label,icon])=>`<button type="button" class="is-${value}" onclick="MyShiftAppearance.set('${value}')" aria-pressed="${appearance===value}">${obj(icon,52,studioIcon(icon==='moon'?'moon':'sun',24))}<b>${label}</b></button>`).join('')}</div>
     <p class="x-tip">${zh?'自動：依所在地日出日落切換（沒有定位時 05:00／19:00）':'Otomatis mengikuti matahari terbit/terbenam (tanpa lokasi 05.00 / 19.00)'}</p>
     <div class="x-row x-static">${obj('user',44,uiIcon('user',22))}<span><strong>${zh?'顯示語言':'Bahasa'}</strong></span><div class="x-lang" role="group" aria-label="${zh?'顯示語言':'Bahasa'}"><button data-a="lzh" aria-pressed="${lang==='zh'}">中文</button><button data-a="lid" aria-pressed="${lang==='id'}">Indonesia</button></div></div>
     ${sw('data-a="lunar"','lunar',zh?'農曆與宜忌':'Kalender lunar',lunarOn?(zh?'在班表中顯示':'Tampil di kalender'):(zh?'目前隱藏':'Disembunyikan'),lunarOn)}${sw('data-a="sfx"','bell',zh?'自然音與按鍵聲':'Suara alam & tombol',soundOn?(zh?'已開啟':'Aktif'):(zh?'已靜音':'Dimatikan'),soundOn)}${soundOn?volumesHtml(zh):''}${sw('data-density','cal',zh?'精簡班表':'Kalender ringkas',zh?'月曆只留日期、班別與重點':'Hanya tanggal, shift dan tanda',compact)}</section>`;
-  return uiFeatureDirectoryHtml()+legacy(unitPanel)+uiLeaveSummaryHtml()+looks+scene;
+  return uiFeatureDirectoryHtml()+uiUnitControlHtml()+uiLeaveSummaryHtml()+looks+natureControlsHtml();
 };
 if(typeof render==='function')render();
 })();

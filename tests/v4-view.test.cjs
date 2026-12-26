@@ -260,6 +260,14 @@ test('pay page with a slip: one verdict, effects that add up to it, and a ledger
   // a slip that is not filled in yet keeps the old field-by-field table instead of a verdict
   const half=build('zh',{},{...slip,net:null}).screen('pay');assert.doesNotMatch(half,/公司比班表|完全一致/);assert.match(half,/薪資條欄位尚未填齊|payroll-callout/);
 });
+test('unit card: one button per unit, only admins may pick all units, and a unit fixed by the admin cannot be changed',()=>{
+  const card=(set={})=>{const c=v4env('zh');c.fbUser={uid:'me',displayName:'我'};Object.assign(c.S,{unit:'測試單位',lockedUnit:''},set.S||{});Object.assign(c,{isAdmin:()=>false,getUnits:()=>['測試單位','A<b>'],unitConfigAvailable:()=>true,unitConfigStatusHtml:()=>'STATUS'},set.c||{});const h=c.screen('more'),i=h.indexOf('x-unit');return i<0?'':h.slice(i,h.indexOf('</section>',i))},units=h=>[...h.matchAll(/data-unit="([^"]+)" aria-pressed="(true|false)"/g)].map(m=>[m[1],m[2]]);
+  const h=card();assert.deepEqual(units(h),[['測試單位','true'],['A&lt;b&gt;','false']]);assert.ok(!h.includes('STATUS')&&!h.includes('A<b>'));
+  assert.deepEqual(units(card({c:{isAdmin:()=>true}})).map(u=>u[0]),['__all','測試單位','A&lt;b&gt;']);
+  const locked=card({S:{lockedUnit:'測試單位'}});assert.deepEqual(units(locked),[]);assert.match(locked,/測試單位<\/strong><small>由管理員指定/);
+  const none=card({c:{unitConfigAvailable:()=>false,getUnits:()=>[]}});assert.deepEqual(units(none),[]);assert.ok(none.includes('STATUS'));
+  assert.ok(card({S:{unit:'撤掉的單位'}}).includes('STATUS'),'a unit that no longer exists is explained');
+});
 test('scenes and theatre: the tiles open the panorama, follow the switches, and volumes appear only with sound on',()=>{
   const scenes=[{g:'t',k:'now',icon:'compass',zh:'現在',en:'Kini'},{g:'t',k:'day',icon:'sun',zh:'晴天',en:'Cerah'},...['cloud','fog','rain'].map(k=>({g:'w',k,icon:'wrain',zh:k,en:k})),...['spring','winter'].map(k=>({g:'s',k,icon:'flower',zh:k,en:k}))];
   const build=(lang,set={})=>{const c=v4env(lang);c.MyShiftVista={scenes,chip:()=>'',windowHtml:()=>'',locate(){},thumb:()=>({url:"https://x/y'z.jpg",name:'<廟>'})};Object.assign(c,set);return c.screen('more')},open=h=>[...h.matchAll(/data-vista-open="([^"]+)"[^>]*?( disabled)?>/g)].map(m=>m[1]+(m[2]?'!':''));

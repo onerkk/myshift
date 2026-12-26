@@ -833,7 +833,9 @@
       else{budget.high=Math.max(0,budget.high-1)}
     }
     function tick(now){
-      raf=0;if(document.hidden||root.MyShiftCovered()&&!preview&&!inVista()||reduced.matches||!['weather','animals','seasonal'].some(allowed))return;
+      raf=0;const on=['weather','animals','seasonal'].some(allowed);
+      if(!on&&canvas&&canvas.style.display!=='none')try{draw(0)}catch(e){} // switched off between two frames: take the last picture down, do not just stop
+      if(document.hidden||root.MyShiftCovered()&&!preview&&!inVista()||reduced.matches||!on)return;
       // Compositor cost (backdrop blur, GPU) is invisible to script timing; watch the real frame interval too.
       if(last){const gap=now-last;if(gap<1000){realFrame.ema+=(gap-realFrame.ema)*.05;if(realFrame.ema>48){if(++realFrame.slow>90){realFrame.slow=0;realFrame.ema=33;const order=['subtle','balanced','rich'],idx=order.indexOf(effLevel());if(idx>0){sessionLevel=order[idx-1];resize()}}}else realFrame.slow=Math.max(0,realFrame.slow-2)}}
       const elapsed=last?Math.min((now-last)/1000,.08):0;last=now;accum+=elapsed;

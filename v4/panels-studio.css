@@ -219,7 +219,6 @@ html body.v4 .wx-detail .v4-wxsheet .v4-daytabs{touch-action:auto}
   html body.v4 #mr .share-sheet .share-style-picker small{font-size:.84rem}
   html body.v4 #mr .share-sheet .share-style-swatch{width:33px;height:45px}
 }
-
 /* 年度特休：先選哪一年，再填總時數；剩幾小時放最大 */
 html body.v4 #v4-dialog.v4-dlg-scrim:has(.x-aldlg){padding-top:max(12px,calc((100dvh - 650px)/2));padding-bottom:12px}
 html body.v4 #v4-dialog .x-aldlg{padding:14px 16px 0;overflow:visible;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:12px;align-content:start}
