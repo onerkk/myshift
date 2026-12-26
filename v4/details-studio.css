@@ -110,14 +110,6 @@ body.v4 .screen-more .v4-feature-grid b {font-size:.9rem;line-height:1.35}
 body.v4 .screen-more .v4-feature-grid small {font-size:.77rem;line-height:1.4;color:var(--ds-tone)}
 body.v4 .screen-more .v4-seg button {white-space:normal;min-height:44px;padding:5px;font-size:.83rem}
 body.v4 #ds-more-appearance .v4-seg button {display:grid;justify-items:center;gap:5px;padding-block:10px}
-html body.v4 .screen-more #ds-more-scene .nature-master {margin-inline:0!important;width:100%!important;min-height:58px;padding:9px 12px!important}
-html body.v4 .screen-more #ds-more-scene .nature-master small {font-size:.76rem!important;line-height:1.35}
-html body.v4 .screen-more #ds-more-scene .nature-observation-state:empty {display:none!important}
-html body.v4 .screen-more #ds-more-scene .nature-controls details {background:var(--ds-face)!important;box-shadow:var(--ds-trim)}
-html body.v4 .screen-more #ds-more-scene .nature-controls summary {min-height:48px}
-html body.v4 .screen-more #ds-more-scene .nature-controls button[aria-pressed=true] {
-  background:linear-gradient(160deg,#46779b,#263d5e)!important;box-shadow:var(--ds-trim)!important;
-}
 /* Setup reveals carry-over annual hours before choosing a rotation advances the wizard. */
 body.v4 .v4-setup {
   padding:calc(env(safe-area-inset-top,0px) + 22px) 14px calc(50px + env(safe-area-inset-bottom,0px));
@@ -212,7 +204,6 @@ body.v4 .v4-setup .v4-opt.num strong {white-space:nowrap;color:var(--s)}
 }
 @keyframes ds-net-sweep {from{stroke-dasharray:0 100}}
 @keyframes ds-rise {from{opacity:.25;transform:perspective(700px) translateY(10px) rotateX(8deg)}}
-
 /* Keep disabled server fields readable over a bright landscape. */
 html body.v4 .v4-setup #unitSel,html body.v4 .screen-more .v4-legacy #unitChg {
   background:#10233f!important;color:#eff7ff!important;border-color:#bce8ff50!important;
@@ -220,7 +211,6 @@ html body.v4 .v4-setup #unitSel,html body.v4 .screen-more .v4-legacy #unitChg {
 }
 html body.v4 .v4-setup #unitSel:disabled {opacity:1;background:#263957!important;-webkit-text-fill-color:var(--ds-tone)}
 html body.v4 .v4-setup>.v4-setup-card.ds-annual {padding-block:4px}
-
 /* Theme and weather choices reuse the same local skies as the live stage. */
 html body.v4 #ds-more-appearance .v4-seg button {
   --ds-sky:url('../images/atmosphere/lagoon-overcast.webp');
@@ -241,38 +231,4 @@ html body.v4 #ds-more-appearance .v4-seg button[aria-pressed=true]::after {
   content:'';position:absolute;bottom:4px;height:3px;width:18px;border-radius:4px;
   background:#b6f5ff;box-shadow:0 0 7px #76daff;
 }
-html body.v4 #ds-more-scene .nature-previews {
-  align-items:stretch!important;gap:9px!important;padding:0!important;
-}
-html body.v4 #ds-more-scene .nature-previews button[data-effect] {
-  --ds-photo:url('../images/atmosphere/lagoon-overcast.webp');
-  --ds-emitter:#c5eaff;
-  background:linear-gradient(180deg,#08153029,#0a1734d9 60%,#07122a 100%),
-    var(--ds-photo) center 30%/cover,#152c47!important;
-  box-shadow:var(--ds-trim)!important;display:flex!important;flex-direction:column!important;
-  align-items:start!important;justify-content:flex-start!important;gap:10px!important;
-  padding:11px!important;height:100%!important;min-width:0;text-align:left;
-}
-html body.v4 #ds-more-scene .nature-previews button[data-effect=clear],html body.v4 #ds-more-scene .nature-previews button[data-effect=heat] {
-  --ds-photo:url('../images/atmosphere/lagoon-day.webp');--ds-emitter:#ffe5aa;
-}
-html body.v4 #ds-more-scene .nature-previews button[data-effect=storm],html body.v4 #ds-more-scene .nature-previews button[data-effect=typhoon],html body.v4 #ds-more-scene .nature-previews button[data-effect=heavy],html body.v4 #ds-more-scene .nature-previews button[data-effect=earthquake],html body.v4 #ds-more-scene .nature-previews button[data-effect=hail] {
-  --ds-photo:url('../images/atmosphere/lagoon-storm.webp');--ds-emitter:#eedaff;
-}
-html body.v4 #ds-more-scene .nature-previews button[data-effect=snow],html body.v4 #ds-more-scene .nature-previews button[data-effect=cold] {
-  --ds-photo:url('../images/atmosphere/lagoon-winter.webp');--ds-emitter:#f1faff;
-}
 html body.v4 #ds-more-scene button[data-effect]::before {display:none!important}
-html body.v4 #ds-more-scene .nature-previews button .effect-tile-icon {
-  position:static;width:38px!important;height:38px!important;flex:none!important;
-  border-radius:12px!important;box-shadow:var(--ds-trim)!important;
-  background:#0e24439e!important;display:grid;place-items:center;color:var(--ds-emitter)!important;
-}
-html body.v4 #ds-more-scene .effect-tile-icon svg {color:inherit!important}
-html body.v4 #ds-more-scene .effect-copy {padding:0!important;overflow-wrap:anywhere;min-width:0;max-width:100%}
-html body.v4 #ds-more-scene .nature-previews .effect-copy b {font-size:.94rem!important;letter-spacing:0;line-height:1.3}
-html body.v4 #ds-more-scene .nature-previews .effect-copy small {font-size:.76rem!important;line-height:1.4;margin-top:4px}
-html body.v4 #ds-more-scene .nature-level {gap:5px!important;padding:4px!important}
-html body.v4 #ds-more-scene .nature-level button {padding:5px!important;min-height:44px!important}
-html body.v4 #ds-more-scene .nature-seasons {gap:5px!important;display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))}
-html body.v4 #ds-more-scene .nature-seasons button {padding:7px 3px!important;min-width:0;overflow-wrap:anywhere}

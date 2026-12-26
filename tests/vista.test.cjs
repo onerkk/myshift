@@ -100,6 +100,15 @@ test('the photograph always covers the whole screen, whatever the phone and wher
     if(!top)assert.ok(f.y+f.s>=H-.01,`a photo without sky must reach the top ${W}x${H} ${asp} ${hz}`);
   }
 });
+test('the weather theatre offers every scene the effects engine can play, with a drawn icon and both languages',()=>{
+  const {V}=page(),S=V.scenes,fx=fs.readFileSync(path.join(root,'nature-effects.js'),'utf8'),icons=fs.readFileSync(path.join(root,'v4/icons3d.js'),'utf8');
+  const modes=JSON.parse(/const previewModes=(\[[^\]]+\])/.exec(fx)[1].replace(/'/g,'"'));
+  assert.deepEqual([...S.filter(s=>s.g==='w').map(s=>s.k)].sort(),modes.filter(m=>m!=='clear').sort());assert.deepEqual([...S.filter(s=>s.g==='s').map(s=>s.k)],['spring','summer','autumn','winter']);
+  assert.equal(S[0].k,'now');assert.equal(new Set(S.map(s=>s.k)).size,S.length);
+  for(const s of S){assert.ok(s.zh&&s.en&&(s.k==='now'||s.noteZh&&s.noteEn&&Number.isFinite(s.el)&&Number.isFinite(s.az)),s.k);assert.match(icons,new RegExp("['\\s,\\[]"+s.icon+"['\\s,\\]]"),s.icon)}
+  assert.match(S.find(s=>s.k==='earthquake').noteZh,/不是警報/);assert.match(S.find(s=>s.k==='earthquake').noteEn,/bukan peringatan/);
+  assert.equal(V.scene,'now');assert.equal(V.playing,false);
+});
 test('names, authors and places from outside can never become page code',async()=>{
   const {V}=page();await V.locate(23.319,120.266);await settle();
   V.sites.forEach(s=>{s.zh='<img src=x onerror=1>'});V.shown.zh='<img src=x onerror=1>';V.shown.generic=false;

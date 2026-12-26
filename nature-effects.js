@@ -133,7 +133,7 @@
     const stale=()=>!stageView&&!!details.context&&(!details.context.expiresAt||Date.now()>details.context.expiresAt+1000);
     let code=null,temp=0,wind=0,mode='none',preview=null,previewUntil=0,quiet=[],glMask=null,glMaskCtx=null,ledges=[],layoutDirty=true,scrollDirty=true,maskTick=-1,maskScale=.25;
     let signatureMode='',signatureStart=0,theatre=true,sceneCaption=null,returnFocus=null,hud=null,previewStarted=0,hudTimer=0,sceneLighting='auto';
-    let previewTimer=0,previewToken=0,seasonPreview=null,thunderTimer=0,lastIceStrike=-1;
+    let previewTimer=0,previewToken=0,holdPreview=false,seasonPreview=null,thunderTimer=0,lastIceStrike=-1;
     let cloudX=0,cloudZ=0,gust=0,cloudBlend=.3,lightning=0,boltIndex=0,boltX=.5,nextLightning=25,interactionWind=0,lastLightUpdate=-1,failures=0;
     const tilt={x:0,y:0,tx:0,ty:0};let elNow=null,rainNow=0,lastView=null,skipped=false;let pill=null,chromeTick=-10,realFrame={ema:33,slow:0};
     let plateKey='',plateFrom='',plateFade=1,gradeKey='',gradeCanvas=null,budget={ema:12,low:0,high:0},sessionLevel='';
@@ -314,7 +314,7 @@
       return windDir()*clamp(gust/34+(m==='typhoon'?Math.sin(time*1.4)*.22:0),0,m==='typhoon'?1.6:.9);
     }
     function cloudCover(m){
-      if(preview)return ({cloud:.58,drizzle:.76,rain:.90,heavy:.98,storm:1,typhoon:1,hail:.96,fog:.92,snow:.92,cold:.55,wind:.42}[m]??.12);
+      if(preview&&!(holdPreview&&seasonPreview&&stageView))return ({cloud:.58,drizzle:.76,rain:.90,heavy:.98,storm:1,typhoon:1,hail:.96,fog:.92,snow:.92,cold:.55,wind:.42}[m]??.12);
       if(stageView)return stageView.cover;if(stale())return .18;
       return weatherState.cloud;
     }
@@ -646,6 +646,16 @@
       bg.globalCompositeOperation='screen';bg.fillStyle=`rgba(190,210,240,${pulse*.28})`;bg.fillRect(0,0,w,h);bg.globalCompositeOperation='source-over';
       glow(bg,w*boltX,h*.1,w*.8,'205,222,255',pulse*.3);
     }
+    // Frost creeps in from the edges with a soft front. The layer is redrawn only while it is growing.
+    let frostC=null,frostKey='';
+    function frostLayer(img,growth){
+      const W=Math.max(1,Math.round(w)),H=Math.max(1,Math.round(h)),step=Math.round(growth*48),key=W+'x'+H+':'+step;
+      if(frostKey===key)return frostC;frostKey=key;if(!frostC)frostC=document.createElement('canvas');
+      frostC.width=W;frostC.height=H;const f=frostC.getContext('2d');f.drawImage(img,0,0,W,H);
+      const open=1.02-.92*step/48,r=Math.hypot(W,H)/2;f.globalCompositeOperation='destination-out';f.translate(W/2,H/2);f.scale(W/2/r*1.42,H/2/r*1.42);
+      const hole=f.createRadialGradient(0,0,r*open*.52,0,0,r*Math.min(1,open+.10));hole.addColorStop(0,'rgba(0,0,0,1)');hole.addColorStop(.55,'rgba(0,0,0,.62)');hole.addColorStop(1,'rgba(0,0,0,0)');
+      f.fillStyle=hole;f.fillRect(-r*3,-r*3,r*6,r*6);return frostC;
+    }
     // Glass / optical signatures: hail cracks, frost growth, heat shimmer, fog breath.
     // gl：天空由 WebGL 畫時，熱浪的晃動和霧都在著色器裡，這裡不再疊一次（備用的天空畫布這時是舊畫面）。
     function drawSignature(m,phase,season,gl){
@@ -667,7 +677,7 @@
       const frosty=m==='cold'||m==='snow'||(season==='winter'&&temp!==null&&temp<=12);
       if(frosty){
         const growth=Math.min(1,t/9),frost=sprite('frost');
-        if(frost){c.save();c.globalAlpha=(m==='snow'?.55:.8)*Math.min(1,t/2)*(m==='cold'||m==='snow'?1:.55);const reach=w*(.3+.7*growth);c.beginPath();c.rect(0,0,reach*.5,h);c.rect(w-reach*.5,0,reach*.5,h);c.clip();c.drawImage(frost,0,0,w,h);c.restore()}
+        if(frost){c.save();c.globalAlpha=(m==='snow'?.55:.8)*Math.min(1,t/2)*(m==='cold'||m==='snow'?1:.55);c.drawImage(frostLayer(frost,growth),0,0,w,h);c.restore()}
         if(m==='cold'){const breath=(t%8)/8;glow(c,w*.48,h*.81-breath*60,w*(.2+breath*.45),'211,236,244',Math.sin(breath*Math.PI)*.2)}
       }
       if(m==='heat'||(season==='summer'&&temp!==null&&temp>=32&&!rainMode())){
@@ -705,7 +715,7 @@
           document.querySelectorAll('[data-nature-evidence]').forEach(el=>{if(el.textContent!==text)el.textContent=text});
         }
       }else lastEvidenceNode=null;
-      const active=!!preview&&performance.now()<previewUntil,zh=document.documentElement.lang!=='id';
+      const active=!!preview&&!holdPreview&&performance.now()<previewUntil,zh=document.documentElement.lang!=='id';
       if(!hud){hud=document.createElement('aside');hud.id='nature-preview-hud';hud.className='nature-preview-hud';hud.setAttribute('aria-label',zh?'情境預覽控制':'Kontrol pratinjau');hud.innerHTML='<span></span><button type="button"></button>';hud.querySelector('button').onclick=stopPreview;
         const toggle=document.createElement('label');toggle.className='theatre-toggle';toggle.innerHTML='<input type="checkbox" aria-label="顯示操作介面"><i></i><em></em>';toggle.querySelector('input').onchange=e=>{theatre=!e.target.checked;updateHud();layoutDirty=true};hud.insertBefore(toggle,hud.lastChild);
         const lighting=document.createElement('select');lighting.className='scene-lighting';lighting.setAttribute('aria-label','預覽光線');lighting.innerHTML='<option value="auto">目前光線</option><option value="day">白天</option><option value="night">夜晚</option>';lighting.onchange=e=>{sceneLighting=e.target.value;gradeKey='';syncSound();resume()};hud.insertBefore(lighting,hud.lastChild);document.body.appendChild(hud);
@@ -844,13 +854,14 @@
     function syncSound(){if(root.WxSfx){root.WxSfx.setMode(activeMode());if(root.WxSfx.setScene)root.WxSfx.setScene({season:seasonName(),animalsEligible:sceneContext(activeMode(),seasonName(),sceneIsNight(false)).animals.length>0,wind,night:sceneIsNight(new Date().getHours()<5||new Date().getHours()>=19),preview:!!preview})}}
     function update(c,t,p,v,extra={}){code=c;details=extra||{};weatherState=visualState(c,details);temp=Number(t)||0;wind=Number(v)||0;mode=extra.context?extra.context.mode:extra.typhoon&&['rain','heavy','storm'].includes(classify(c,temp,wind))?'typhoon':classify(c,temp,wind);gradeKey='';init();syncSound();resume()}
     function setQuality(value){if(!['subtle','balanced','rich'].includes(value))return;level=value;sessionLevel='';budget={ema:12,low:0,high:0};try{localStorage.setItem('nature_quality',level)}catch(e){}resize();resume()}
-    function previewMode(value){returnFocus=document.activeElement;if(!previewModes.includes(value)||!allowed('weather'))return;init();preview=value;seasonPreview=null;if(value==='typhoon')gust=Math.max(gust,30);signatureMode='';gradeKey='';previewStarted=performance.now();previewUntil=performance.now()+20000;previewToken++;nextLightning=time+1.7;schedulePreviewEnd(previewToken);syncSound();resume();if(hud)hud.querySelector('button').focus({preventScroll:true})}
-    function previewSeason(value){
+    function previewMode(value,o){returnFocus=document.activeElement;if(!previewModes.includes(value)||!allowed('weather'))return;init();preview=value;seasonPreview=null;if(value==='typhoon')gust=Math.max(gust,30);nextLightning=time+1.7;beginPreview(o);if(hud&&!holdPreview)hud.querySelector('button').focus({preventScroll:true})}
+    // hold: the panorama's weather theatre plays the same scenes without a countdown or the floating controls, and ends them itself.
+    function beginPreview(o){holdPreview=!!(o&&o.hold);signatureMode='';gradeKey='';previewStarted=performance.now();previewUntil=holdPreview?Infinity:performance.now()+20000;previewToken++;if(holdPreview){clearTimeout(previewTimer);clearInterval(hudTimer);returnFocus=null;updateHud()}else schedulePreviewEnd(previewToken);syncSound();resume()}
+    function previewSeason(value,o){
       if(!['spring','summer','autumn','winter'].includes(value))return;
-      seasonPreview=value;preview=mode==='none'?'clear':mode;signatureMode='';gradeKey='';previewStarted=performance.now();previewUntil=performance.now()+20000;previewToken++;
-      schedulePreviewEnd(previewToken);syncSound();resume();
+      init();seasonPreview=value;preview=o&&o.hold||mode==='none'?'clear':mode;beginPreview(o);
     }
-    function stopPreview(){clearTimeout(previewTimer);clearInterval(hudTimer);previewToken++;preview=null;seasonPreview=null;previewUntil=0;gradeKey='';document.querySelectorAll('.nature-controls .is-preview').forEach(el=>el.classList.remove('is-preview'));document.querySelectorAll('.nature-previews button,.nature-seasons button').forEach(el=>el.setAttribute('aria-pressed','false'));document.querySelectorAll('.nature-preview-state').forEach(el=>el.textContent='');document.documentElement.style.setProperty('--quake-x','0px');document.documentElement.style.setProperty('--quake-y','0px');syncSound();resume();updateHud();if(returnFocus&&returnFocus.isConnected)returnFocus.focus({preventScroll:true});returnFocus=null}
+    function stopPreview(){clearTimeout(previewTimer);clearInterval(hudTimer);previewToken++;preview=null;holdPreview=false;seasonPreview=null;previewUntil=0;gradeKey='';document.querySelectorAll('.nature-controls .is-preview').forEach(el=>el.classList.remove('is-preview'));document.querySelectorAll('.nature-previews button,.nature-seasons button').forEach(el=>el.setAttribute('aria-pressed','false'));document.querySelectorAll('.nature-preview-state').forEach(el=>el.textContent='');document.documentElement.style.setProperty('--quake-x','0px');document.documentElement.style.setProperty('--quake-y','0px');syncSound();resume();updateHud();if(returnFocus&&returnFocus.isConnected)returnFocus.focus({preventScroll:true});returnFocus=null}
     function schedulePreviewEnd(ticket){clearInterval(hudTimer);hudTimer=setInterval(updateHud,1000);clearTimeout(previewTimer);previewTimer=setTimeout(()=>{if(ticket===previewToken)stopPreview()},20050)}
 
     /* 全景的光線：{mode,cover,elevation,azimuth,rain,wind,humidity}；拖動時間：{at,code,wind,cover,hum}；null 恢復現在 */
@@ -863,6 +874,6 @@
     }
 
     return{update,stage,stopPreview,previewModes:()=>previewModes.slice(),previewSeason,getSeason:seasonName,getMode:activeMode,refresh:resume,setQuality,getQuality:()=>level,preview:previewMode,_forceSilence(){if(root.WxSfx)root.WxSfx._forceSilence()},
-      _debug:()=>({mode,active:activeMode(),frames:frameCount,running:!!raf,quality:level,effectiveQuality:effLevel(),frameMs:Math.round(budget.ema*10)/10,frameInterval:Math.round(realFrame.ema),tilt:{x:tilt.x,y:tilt.y},cloud:weatherState.cloud,cloudBlend,cloudX,cloudZ,intensity:weatherState.intensity,solar,reduced:reduced.matches,sceneLighting,plateCacheSize:plates.size,spriteCount:sprites.size,canvasCount:document.querySelectorAll('#wxfx').length,protectedRects:quiet.length,season:seasonName(),plate:plateKey,skyGL:root.SkyGL?root.SkyGL._debug():null,evidence:details.context||null,gust,preview:!!preview,staged:!!stageView,elevation:elNow,dpr:{fx:dprFx,sky:dprSky}})};
+      _debug:()=>({mode,active:activeMode(),frames:frameCount,running:!!raf,quality:level,effectiveQuality:effLevel(),frameMs:Math.round(budget.ema*10)/10,frameInterval:Math.round(realFrame.ema),tilt:{x:tilt.x,y:tilt.y},cloud:weatherState.cloud,cloudBlend,cloudX,cloudZ,intensity:weatherState.intensity,solar,reduced:reduced.matches,sceneLighting,plateCacheSize:plates.size,spriteCount:sprites.size,canvasCount:document.querySelectorAll('#wxfx').length,protectedRects:quiet.length,season:seasonName(),plate:plateKey,skyGL:root.SkyGL?root.SkyGL._debug():null,evidence:details.context||null,gust,preview:!!preview,held:holdPreview,staged:!!stageView,elevation:elNow,dpr:{fx:dprFx,sky:dprSky}})};
   }};
 })(window);

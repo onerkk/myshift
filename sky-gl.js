@@ -172,7 +172,15 @@ vec4 scene(sampler2D ph,sampler2D mp,vec2 p,vec4 look,vec3 own,float gain,float 
  float bank=.72+.56*fbm(vec2(q.x*3.-uTime*.03,q.y*4.+uTime*.01));
  float fg=1.-exp(-uFog*bank*(.10+far*far*2.7));c=mix(c,mist,fg);
  c+=vec3(.66,.76,1.)*uFlash*a*.9;
- c=mix(c,vec3(.80,.86,.93)*mix(1.,.16,uNight),uSnow*smoothstep(.0,.03,-gy)*.62*(1.-water));
+ // snow lies on what faces the sky. The depth map is compressed in blocks, so it is read through a wide soft kernel here;
+ // the narrow gradient used for relighting would print those blocks on the roof. It looks far up and barely down, so the
+ // snow stays on the object instead of spilling onto the wall behind its top edge.
+ if(uSnow>0.){
+  float hi=0.,lo=0.;for(int i=0;i<5;i++){float o=(float(i)-2.)*.013;hi+=disp(mp,q+vec2(o,.036-.004*abs(float(i)-2.)));lo+=disp(mp,q+vec2(o*.6,-.006));}
+  float n=fbm(q*vec2(26.,38.)),lie=smoothstep(.010,.062,(lo-hi)*.2+(n-.5)*.03),dust=smoothstep(.12,.55,L)*clamp(.35+1.1*(n-.25),0.,1.);
+  float cover=clamp(lie*.84+dust*.40,0.,.93)*(1.-water)*(1.-sky);
+  c=mix(c,vec3(.84,.90,.97)*(.70+.36*smoothstep(0.,.5,L))*mix(1.,.16,uNight),uSnow*cover);
+ }
  return vec4(c,sky);
 }
 void main(){

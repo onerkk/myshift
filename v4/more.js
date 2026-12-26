@@ -1,5 +1,5 @@
 /* MyShift v4 — 更多頁（帳號、外觀、偏好、功能捷徑、工具列）
-   動作與原版相同。沉浸光景控制、單位選擇、請假統計三塊有即時掛鉤與較多條件，沿用原輸出，包在 .v4-legacy 內重新上樣式。 */
+   動作與原版相同。只剩「查看單位」沿用原輸出，包在 .v4-legacy 內。 */
 (function(){
 'use strict';
 const obj=(name,size,fallback)=>typeof UI3D!=='undefined'?UI3D.icon(name,size):fallback;
@@ -112,9 +112,30 @@ window.uiLeaveSummaryHtml=function(){
   return shell(top+chart+`<div class="x-ml-hours"><div><small>${tr('請假時數','Jam cuti')}</small><strong>${hour(regular)}<i>h</i></strong></div><div><small>${tr('沒加班時數','Tidak lembur')}</small><strong>${hour(missed)}<i>h</i></strong></div>${left()}</div>
    <div class="x-ml-list">${list.slice(0,6).join('')}${list.length>6?`<details><summary>${zh?`還有 ${list.length-6} 筆`:`${list.length-6} catatan lain`}${uiIcon('chevron',16)}</summary>${list.slice(6).join('')}</details>`:''}</div>`);
 };
+/* ── 光景與劇場：上面是「給我看」（點了進全景播放），下面是「背景要顯示什麼」。情境清單和全景共用 MyShiftVista.scenes ── */
+const rowSwitch=(attr,icon,title,sub,on)=>`<button class="x-row x-switch" ${attr} role="switch" aria-checked="${on}">${obj(icon,44)}<span><strong>${title}</strong><small>${sub}</small></span><i class="x-knob${on?' on':''}" aria-hidden="true"></i></button>`;
+window.natureControlsHtml=function(){
+  const zh=lang==='zh',admin=isFxAdminEnabled(),on=admin&&isFxMasterEnabled(),q=WxFx.getQuality(),V=window.MyShiftVista,wx=on&&isFxEnabled('weather'),here=V&&V.thumb?V.thumb():null,all=V&&V.scenes||[];
+  const tiles=(g,able)=>all.filter(s=>s.g===g||g==='w'&&s.k==='day').map(s=>`<button type="button" data-vista-open="${s.k}"${able?'':' disabled'}>${obj(s.icon,44)}<b>${zh?s.zh:s.en}</b></button>`).join('');
+  const kinds=[['weather','wrain','天氣','Cuaca'],['seasonal','flower','四季','Musim'],['animals','butterfly','生態','Satwa']],fly=`<svg class="x-fly" viewBox="0 0 44 44" aria-hidden="true"><defs><linearGradient id="x-fw" x2=".6" y2="1"><stop stop-color="#fff1b8"/><stop offset=".5" stop-color="#ffb14d"/><stop offset="1" stop-color="#e2622f"/></linearGradient></defs><g fill="url(#x-fw)" stroke="#7a2f12" stroke-width="1"><path d="M22 21C15 7 4 6 4 15c0 7 8 11 18 8Z"/><path d="M22 23c-9 1-14 6-12 12 2 5 10 2 12-9Z"/><path d="M22 21C29 7 40 6 40 15c0 7-8 11-18 8Z"/><path d="M22 23c9 1 14 6 12 12-2 5-10 2-12-9Z"/></g><path d="M22 15v19" stroke="#3b1c12" stroke-width="3.2" stroke-linecap="round"/><path d="M22 15c-1-4-4-6-6-6M22 15c1-4 4-6 6-6" fill="none" stroke="#3b1c12" stroke-width="1.4" stroke-linecap="round"/></svg>`;
+  const master=rowSwitch(`onclick="setUserPref('visualFx',!isFxMasterEnabled())"${admin?'':' disabled'}`,'sunset',zh?'沉浸光景':'Suasana imersif',!admin?(zh?'管理員已停用':'Dinonaktifkan admin'):on?(zh?'光影跟著天氣與季節流動':'Cahaya mengikuti cuaca dan musim'):(zh?'已關閉，輕觸恢復':'Dimatikan; ketuk untuk aktif'),on);
+  return `<section class="v4-root x-card x-th" id="ds-more-scene" tabindex="-1"><div class="x-head"><h2>${zh?'光景與劇場':'Suasana & teater'}</h2></div>${master}${!on?'':`
+   ${all.length?`<button type="button" class="x-th-hero" data-vista-open="play" data-vista-thumb=""${here?` style="--bg:url('${esc(here.url)}')"`:''}><i class="wet" aria-hidden="true"></i><span class="obj" aria-hidden="true">${obj('typhoon',62)}${obj('wstorm',54)}${obj('wsnow',48)}</span><span class="t"><small>${zh?'氣象劇場':'Teater cuaca'}</small><strong><u data-vista-name>${esc(here?here.name:zh?'你附近的風景':'Tempat sekitar')}</u>${zh?'遇上颱風、大雪和雷雨':' saat topan, salju, dan badai'}</strong></span><span class="go"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>${zh?'全螢幕輪播':'Putar layar penuh'}</span></button>
+   <h3>${zh?'挑一種天氣':'Pilih cuaca'}</h3><div class="x-th-reel" role="group" aria-label="${zh?'挑一種天氣':'Pilih cuaca'}">${tiles('w',wx)}</div>
+   <h3>${zh?'換一個季節':'Ganti musim'}</h3><div class="x-th-four" role="group" aria-label="${zh?'換一個季節':'Ganti musim'}">${tiles('s',true)}</div>`:''}
+   <h3>${zh?'背景平常要顯示':'Tampilkan di latar'}</h3><div class="x-th-kinds" role="group" aria-label="${zh?'背景平常要顯示':'Tampilkan di latar'}">${kinds.map(([k,i,z,id])=>{const own=isFxEnabled(k);return `<button type="button" onclick="setUserPref('fxDetail.${k}',!isFxEnabled('${k}'))" role="switch" aria-checked="${own}">${i==='butterfly'?fly:obj(i,40)}<b>${zh?z:id}</b><i class="x-knob${own?' on':''}" aria-hidden="true"></i></button>`}).join('')}</div>
+   <h3>${zh?'動畫多寡':'Banyaknya animasi'}</h3><div class="x-th-level" role="group" aria-label="${zh?'動畫多寡':'Banyaknya animasi'}">${[['subtle',3,'輕柔','Lembut'],['balanced',7,'自然','Alami'],['rich',13,'沉浸','Imersif']].map(([v,n,z,id])=>`<button type="button" onclick="WxFx.setQuality('${v}');render()" aria-pressed="${q===v}"><span aria-hidden="true">${Array.from({length:n},(_,j)=>`<i style="--x:${(j*61+17)%96}%;--y:${(j*37+9)%84}%"></i>`).join('')}</span><b>${zh?z:id}</b></button>`).join('')}</div>
+   <p class="x-th-now" data-nature-evidence role="status"></p>`}
+   <p class="x-th-links"><button type="button" onclick="WxFx.refresh()">${zh?'重新整理光景':'Segarkan suasana'}</button><a href="./images/nature-photo/ATTRIBUTION.md" target="_blank" rel="noopener">${zh?'照片來源':'Sumber foto'}</a><a href="./audio/nature/ATTRIBUTION.md" target="_blank" rel="noopener">${zh?'錄音來源':'Sumber rekaman'}</a></p></section>`;
+};
+/* 音量只有開著聲音時才有用，所以跟在聲音開關下面 */
+function volumesHtml(zh){
+  const v=(name,get,set,icon)=>{const n=Math.round(get*100);return `<label class="x-vol">${icon}<span>${name}</span><input type="range" min="0" max="100" value="${n}" style="--v:${n}%" aria-label="${name}" oninput="${set}(this.value/100);this.style.setProperty('--v',this.value+'%');this.nextElementSibling.value=this.value+'%'"><output>${n}%</output></label>`};
+  return `<div class="x-vols">${v(zh?'自然音':'Suara alam',WxSfx.getVolume(),'WxSfx.setVolume',obj('wave',30))}${v(zh?'按鍵聲':'Suara tombol',WxSfx.getButtonVolume(),'WxSfx.setButtonVolume',obj('bell',30))}<small class="nature-audio-status">${zh?'自然錄音與情境擬音依模式切換':'Rekaman mengikuti cuaca dan waktu'}</small></div>`;
+}
 window.uiMoreHtml=function(y,m){
   const zh=lang==='zh',lunarOn=!!S.showLunar,soundOn=!WxSfx.isMuted(),appearance=typeof MyShiftAppearance!=='undefined'?MyShiftAppearance.get():'auto',compact=!!(document.documentElement.hasAttribute&&document.documentElement.hasAttribute('data-compact'));
-  const sw=(attr,icon,title,sub,on)=>`<button class="x-row x-switch" ${attr} role="switch" aria-checked="${on}">${obj(icon,44)}<span><strong>${title}</strong><small>${sub}</small></span><i class="x-knob${on?' on':''}" aria-hidden="true"></i></button>`;
+  const sw=rowSwitch;
   const legacy=(html,id)=>html?`<div class="v4-root v4-slab v4-legacy"${id?` id="ds-more-${id}" tabindex="-1"`:''}>${html}</div>`:'';
   const scene=natureControlsHtml(),unit=uiUnitControlHtml();
   const unitPanel=unit&&fbUser&&!S.lockedUnit&&!isAdmin()&&!unitConfigAvailable()
@@ -124,8 +145,8 @@ window.uiMoreHtml=function(y,m){
     <div class="x-skies" role="group" aria-label="${zh?'外觀模式':'Mode tampilan'}">${[['auto',zh?'自動':'Otomatis','sunset'],['light',zh?'日間':'Terang','sun'],['dark',zh?'夜間':'Gelap','moon']].map(([value,label,icon])=>`<button type="button" class="is-${value}" onclick="MyShiftAppearance.set('${value}')" aria-pressed="${appearance===value}">${obj(icon,52,studioIcon(icon==='moon'?'moon':'sun',24))}<b>${label}</b></button>`).join('')}</div>
     <p class="x-tip">${zh?'自動：依所在地日出日落切換（沒有定位時 05:00／19:00）':'Otomatis mengikuti matahari terbit/terbenam (tanpa lokasi 05.00 / 19.00)'}</p>
     <div class="x-row x-static">${obj('user',44,uiIcon('user',22))}<span><strong>${zh?'顯示語言':'Bahasa'}</strong></span><div class="x-lang" role="group" aria-label="${zh?'顯示語言':'Bahasa'}"><button data-a="lzh" aria-pressed="${lang==='zh'}">中文</button><button data-a="lid" aria-pressed="${lang==='id'}">Indonesia</button></div></div>
-    ${sw('data-a="lunar"','lunar',zh?'農曆與宜忌':'Kalender lunar',lunarOn?(zh?'在班表中顯示':'Tampil di kalender'):(zh?'目前隱藏':'Disembunyikan'),lunarOn)}${sw('data-a="sfx"','bell',zh?'自然音與按鍵聲':'Suara alam & tombol',soundOn?(zh?'已開啟':'Aktif'):(zh?'已靜音':'Dimatikan'),soundOn)}${sw('data-density','cal',zh?'精簡班表':'Kalender ringkas',zh?'月曆只留日期、班別與重點':'Hanya tanggal, shift dan tanda',compact)}</section>`;
-  return uiFeatureDirectoryHtml()+legacy(unitPanel)+uiLeaveSummaryHtml()+looks+legacy(scene,'scene');
+    ${sw('data-a="lunar"','lunar',zh?'農曆與宜忌':'Kalender lunar',lunarOn?(zh?'在班表中顯示':'Tampil di kalender'):(zh?'目前隱藏':'Disembunyikan'),lunarOn)}${sw('data-a="sfx"','bell',zh?'自然音與按鍵聲':'Suara alam & tombol',soundOn?(zh?'已開啟':'Aktif'):(zh?'已靜音':'Dimatikan'),soundOn)}${soundOn?volumesHtml(zh):''}${sw('data-density','cal',zh?'精簡班表':'Kalender ringkas',zh?'月曆只留日期、班別與重點':'Hanya tanggal, shift dan tanda',compact)}</section>`;
+  return uiFeatureDirectoryHtml()+legacy(unitPanel)+uiLeaveSummaryHtml()+looks+scene;
 };
 if(typeof render==='function')render();
 })();

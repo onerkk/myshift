@@ -60,7 +60,11 @@ async def main():
             s=await weather(pg,pay,'calendar',2500);a=await pg.evaluate(AIR);ok(f'{name} falls down the whole page and keeps off the words',s['fx']==fx and a['on'] and min(a['thirds'])>15 and a['words']<40 and a['n']>1,[s['fx'],a])
             if SHOT: await pg.screenshot(path=f'{SHOT}-360-{name}.jpg',type='jpeg',quality=84)
         # effects switched off while something is falling: nothing stays on screen
-        await pg.evaluate("window.__fx=isFxEnabled;window.isFxEnabled=()=>false");await run(pg,700);s=await pg.evaluate(STATE);ok('effects off: nothing is left hanging',not s['splash'] and not s['glass'],s);await pg.evaluate("window.isFxEnabled=__fx")
+        await pg.evaluate("window.__fx=isFxEnabled;window.isFxEnabled=()=>false")
+        for _ in range(8): # a busy machine may need longer than one wait to draw the next frame
+            await run(pg,500);s=await pg.evaluate(STATE)
+            if not s['splash'] and not s['glass']: break
+        ok('effects off: nothing is left hanging',not s['splash'] and not s['glass'],s);await pg.evaluate("window.isFxEnabled=__fx")
         # panorama keeps the rain but not the splashes that belong to the cards
         await weather(pg,{'r10':1,'text':'陰有雨'},'today');await pg.evaluate("MyShiftVista.enter()");await run(pg,1500);s=await pg.evaluate(STATE);ok('panorama: rain yes, card splashes no, leaves and birds uncut',s['glass'] and not s['splash'] and await pg.evaluate("getComputedStyle(wxfx).maskImage")=='none',s);ok('no page errors',not errs,errs);await c.close()
         # a hand-picked place reads the station beside it

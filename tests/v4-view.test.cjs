@@ -260,6 +260,16 @@ test('pay page with a slip: one verdict, effects that add up to it, and a ledger
   // a slip that is not filled in yet keeps the old field-by-field table instead of a verdict
   const half=build('zh',{},{...slip,net:null}).screen('pay');assert.doesNotMatch(half,/公司比班表|完全一致/);assert.match(half,/薪資條欄位尚未填齊|payroll-callout/);
 });
+test('scenes and theatre: the tiles open the panorama, follow the switches, and volumes appear only with sound on',()=>{
+  const scenes=[{g:'t',k:'now',icon:'compass',zh:'現在',en:'Kini'},{g:'t',k:'day',icon:'sun',zh:'晴天',en:'Cerah'},...['cloud','fog','rain'].map(k=>({g:'w',k,icon:'wrain',zh:k,en:k})),...['spring','winter'].map(k=>({g:'s',k,icon:'flower',zh:k,en:k}))];
+  const build=(lang,set={})=>{const c=v4env(lang);c.MyShiftVista={scenes,chip:()=>'',windowHtml:()=>'',locate(){},thumb:()=>({url:"https://x/y'z.jpg",name:'<廟>'})};Object.assign(c,set);return c.screen('more')},open=h=>[...h.matchAll(/data-vista-open="([^"]+)"[^>]*?( disabled)?>/g)].map(m=>m[1]+(m[2]?'!':''));
+  const h=build('zh');assert.deepEqual(open(h),['play','day','cloud','fog','rain','spring','winter']);assert.ok(h.includes('&lt;廟&gt;')&&!h.includes('<廟>'),'names from outside are text');assert.doesNotMatch(h,/url\('https:\/\/x\/y'z/);
+  assert.deepEqual(open(build('zh',{isFxEnabled:k=>k!=='weather'})),['play','day!','cloud!','fog!','rain!','spring','winter'],'weather switched off: weather tiles rest, seasons still work');
+  const off=build('zh',{isFxMasterEnabled:()=>false,isFxEnabled:()=>false});assert.deepEqual(open(off),[]);assert.match(off,/沉浸光景<\/strong><small>已關閉，輕觸恢復/);
+  const admin=build('id',{isFxAdminEnabled:()=>false});assert.match(admin,/disabled role="switch" aria-checked="false"/);assert.match(admin,/Dinonaktifkan admin/);
+  assert.doesNotMatch(h,/type="range"/);const loud=build('zh',{WxSfx:{isMuted:()=>false,getVolume:()=>.3,getButtonVolume:()=>.45}});assert.equal((loud.match(/type="range"/g)||[]).length,2);assert.match(loud,/<output>30%<\/output>/);
+  for(const x of [h,off,admin,loud])for(const a of actionsIn(x))assert.ok(ACTIONS.has(a),a);
+});
 test('Indonesian screens write the day before the month everywhere a bare date is shown',()=>{
   const wx=c=>{c.wxData=weather();c._popSourceLabel=()=>'x';c._popSourceAt=(d,i)=>d.hPopSource[i]},zh=v4env('zh',wx),id=v4env('id',wx);
   assert.equal(zh.experienceDateRange('2026-12-26','2026-12-27'),'12/26 – 12/27');assert.equal(id.experienceDateRange('2026-12-26','2026-12-27'),'26/12 – 27/12');
@@ -278,7 +288,7 @@ test('pay history: newest month first, and a bigger deduction counts as less pay
 test('help: every answer opens something that exists, in both languages, and search covers both',()=>{
   const c=v4env('zh'),H=c.MyShiftHelp;let n=0;
   for(const [zh,id,list] of H.items)for(const q of list){n++;assert.ok(zh&&id&&q[1]&&q[2]&&q[3]&&q[4],q[1]);const go=q[5];if(!go)continue;assert.ok(q[6]&&q[7],q[1]+' has button text');
-    const [k,v]=go.split(':');if(k==='a')assert.ok(ACTIONS.has(v),go);else assert.ok(['tab','date','wx','loc','radar','glance','find','vista'].includes(k),go)}
+    const [k,v]=go.split(':');if(k==='a')assert.ok(ACTIONS.has(v),go);else assert.ok(['tab','date','wx','loc','radar','glance','find','vista','theatre'].includes(k),go)}
   assert.ok(n>=20);const hit=w=>H.items.flatMap(g=>g[2]).filter(q=>H.match(q,w)).map(q=>q[1]);
   assert.ok(hit('桌布').length&&hit('夜點').length&&hit('cuti').length>1);assert.equal(hit('沒有這個詞xyz').length,0);
   for(const lang of ['zh','id']){c.lang=lang;const h=c.rHelp();for(const a of actionsIn(h))assert.ok(ACTIONS.has(a),a);assert.ok(h.includes('id="unitHelpChg"')&&h.includes('data-a="reset"')&&!/undefined/.test(h))}
