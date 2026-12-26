@@ -5681,7 +5681,8 @@ if('serviceWorker' in navigator){
   navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(reg=>{
     try{syncAlertPrefsToServiceWorker()}catch(e){}
     // 每 5 分鐘檢查新版；真正替換現有 controller 時重載一次。
-    setInterval(()=>reg.update(),300000);
+    // 沒有網路時 update() 會失敗；整晚開著的今日顯示每 5 分鐘都會遇到，不必理它。
+    setInterval(()=>{const check=reg&&reg.update();if(check)check.catch(()=>{})},300000);
   }).catch(()=>{});
   navigator.serviceWorker.addEventListener('controllerchange',()=>{
     try{syncAlertPrefsToServiceWorker()}catch(e){}

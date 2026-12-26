@@ -237,6 +237,35 @@ test('a cycle that repeats the same shift lists every possible position, and the
   Object.assign(c.S,{wT:'o',wS:null,wN:'早',wD:null});assert.deepEqual([...c.rWiz().matchAll(/data-a="wod" data-v="(\d)" data-pos="(\d)"/g)].map(m=>m[1]+'@'+m[2]),['1@2','1@5','2@6']);
 });
 
+test('pay page with a slip: one verdict, effects that add up to it, and a ledger whose rows open the day',()=>{
+  const slip={baseSum:24000,proposal:400,otherIncome:0,otTaxFree:1800,otTaxable:600,holidayPay:1000,nightPay:1200,fixedDed:1000,leaveDed:400,laborPensionSelf:0,income:29000,deduction:1400,net:27600,weekdayH:16,holidayH:8,sickH:8,disasterH:0,payDate:'2026-09-05'};
+  const day=(d,shift,x={})=>({key:'2026-08-'+d,shift,kind:'work',worked:12,shiftHours:12,dayOtHourly:180,normalOT:4,holidayH:0,ordinaryPay:1080.2,nightUnits:shift==='晚'?1:0,nightAmount:shift==='晚'?500:0,nightRate:500,nightBasis:'shift',nightUnknown:false,daySickH:0,dayPersonalH:0,sickOrLeaveH:0,disasterHours:0,...x});
+  const build=(lang,over={},record=slip)=>{const c=v4env(lang);Object.assign(c.estimate,{baseSum:24000,otPay:3000,holidayPay:0,nightPay:2000,proposal:0,otherIncome:0,fixedDed:1000,leaveDed:300,laborPensionSelf:0,hasSlip:true,official:record,notes:['sickHoursMismatch','nightEstimate'],weekdayH:24,holidayH:0,sickPayH:0,personalPayH:0,disasterH:0,workedDays:4,workedHours:40,otH:12,nightAutoCount:1,
+    days:[day('01','早'),day('02','晚'),day('03','休',{worked:0,normalOT:0,ordinaryPay:0}),day('04','早',{dayOtHourly:200,sickOrLeaveH:8,daySickH:8,worked:4,normalOT:0,ordinaryPay:0}),day('05','晚',{nightUnknown:true})],...over});c.estimate.reconciliation=c.Payroll.reconcile(c.estimate,record);return c};
+  const c=build('zh'),h=c.screen('pay'),money=t=>Number(t.replace(/[^\d]/g,''))*(t.includes('−')?-1:1);
+  assert.ok(h.includes('公司比班表少 <b>$100</b>'));
+  {const cols=h.split('<div class="v4-pay x-paycol">');assert.equal(cols.length,3);assert.ok(cols[1].includes('x-vault')&&!cols[1].includes('ds-pay-recon"')||cols[1].includes('aria-controls="ds-pay-recon"'));assert.ok(cols[2].includes('id="ds-pay-recon"')&&cols[2].includes('id="ds-pay-daily"'),'wide screens: money on the left, the comparison on the right')}
+  const effects=[...h.matchAll(/<li class="(less|more)"><span><strong>([^<]+)<\/strong><b>([^<]+)<\/b>/g)].map(m=>[m[2],money(m[3]),m[1]]);
+  assert.deepEqual(effects.map(e=>e.slice(0,2)),[['假日加班費',1000],['夜點費',-800],['平日加班費',-600],['提案獎金',400],['請假扣款',-100]]);
+  assert.equal(effects.reduce((n,e)=>n+e[1],0),-100,'the parts add up to the verdict');assert.ok(effects.every(e=>e[2]===(e[1]<0?'less':'more')));
+  // the coins: at most five columns, and the income columns add up to the income
+  const coins=[...h.matchAll(/<span class="(cut)?" style="--c:[^"]+"><small>[^<]+<\/small><b>([^<]+)<\/b>/g)];assert.equal(coins.length,5);assert.equal(coins.filter(m=>!m[1]).reduce((n,m)=>n+money(m[2]),0),slip.income);
+  // what the card already draws is not repeated as a sentence; what it does not draw still is
+  assert.ok(!h.includes('病假紀錄與既有核對資料不同')&&h.includes('夜點暫依既有單價'));
+  const rows=[...h.matchAll(/<button type="button" class="x-dy v4-s-(\w+)" data-a="openDate" data-y="2026" data-m="8" data-d="(\d)">/g)].map(m=>m[1]+m[2]);assert.deepEqual(rows,['early1','night2','early4','night5']);
+  assert.match(h,/時薪 <b>\$180\.00<\/b>/);assert.match(h,/8\/4 起 時薪 <b>\$200\.00<\/b>/);assert.match(h,/病假 8h/);assert.match(h,/待核對/);assert.match(h,/另外 2 項是 0 元：其他加項、勞退自提/);
+  for(const lang of ['zh','id']){const x=build(lang).screen('pay');assert.doesNotMatch(x,/undefined|NaN/);for(const a of actionsIn(x))assert.ok(ACTIONS.has(a),a)}
+  const same={...slip,proposal:0,otTaxFree:3000,otTaxable:0,holidayPay:0,nightPay:2000,leaveDed:300,income:29000,deduction:1300,net:27700,weekdayH:24,holidayH:0,sickH:0};
+  const ok=build('zh',{notes:[]},same).screen('pay');assert.ok(ok.includes('和薪資條完全一致'));assert.doesNotMatch(ok,/差在這|x-rc-step/);
+  // a slip that is not filled in yet keeps the old field-by-field table instead of a verdict
+  const half=build('zh',{},{...slip,net:null}).screen('pay');assert.doesNotMatch(half,/公司比班表|完全一致/);assert.match(half,/薪資條欄位尚未填齊|payroll-callout/);
+});
+test('pay history: newest month first, and a bigger deduction counts as less pay',()=>{
+  const c=v4env('zh');c.salaryHistoryAudit=()=>({total:3,valid:2,matched:1,rows:[{month:'2026-07',valid:false,pending:false,matched:false,differences:[],hourMismatches:[]},{month:'2026-08',valid:true,pending:false,matched:false,actual:27600,estimate:27700,differences:[{key:'leaveDed',delta:-100}],hourMismatches:['sickH']},{month:'2026-09',valid:true,pending:false,matched:true,actual:28000,estimate:28000,differences:[],hourMismatches:[]}]});
+  const h=c.screen('pay');assert.deepEqual([...h.matchAll(/data-pay-month="([^"]+)"/g)].map(m=>m[1]),['2026-9','2026-8','2026-7']);
+  assert.match(h,/分項一致/);assert.match(h,/公司少 \$100/);assert.match(h,/請假扣款 −\$100/);assert.match(h,/時數：病假/);assert.match(h,/薪資條沒填齊/);assert.doesNotMatch(h,/undefined|NaN/);
+});
+
 test('help: every answer opens something that exists, in both languages, and search covers both',()=>{
   const c=v4env('zh'),H=c.MyShiftHelp;let n=0;
   for(const [zh,id,list] of H.items)for(const q of list){n++;assert.ok(zh&&id&&q[1]&&q[2]&&q[3]&&q[4],q[1]);const go=q[5];if(!go)continue;assert.ok(q[6]&&q[7],q[1]+' has button text');
