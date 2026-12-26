@@ -269,8 +269,9 @@ void main(){
   if(uLayers>1.)a=max(a,sheet(P+vec2(3.,0.),vec2(12.,120.),720.*v,mix(9.,35.,soft),.5,mix(.06,.76,R),3.)*.88);
   if(uLayers>2.)a=max(a,sheet(P,vec2(58.,430.),1380.*v,mix(22.,138.,soft),1.2,mix(-.06,.70,R),4.)*.74);
   if(R>.7)a=max(a,sheet(P,vec2(5.2,58.),760.,30.,.40,(R-.62)*2.1,5.)*.70);
-  vec3 lit=mix(vec3(.50,.58,.70),vec3(.86,.92,.99),uDay)+uFlash*.4,shade=mix(vec3(.13,.17,.23),mix(vec3(.16,.21,.28),vec3(.37,.42,.49),smoothstep(.50,.80,Lb)),uDay);
-  float sa=a*mix(mix(.40,.58,uDay),.60,bright)*mix(1.,.58,panel)*mix(.86,1.16,R);
+  float thin=1.-smoothstep(.35,.95,R),few=thin*(1.-uDay);                                      // sparse rain needs more contrast to be noticed at all, most of all at night
+  vec3 lit=mix(vec3(.50,.58,.70)+vec3(.20,.21,.22)*few,vec3(.86,.92,.99),uDay)+uFlash*.4,shade=mix(vec3(.13,.17,.23),mix(vec3(.16,.21,.28),vec3(.37,.42,.49)-.08*thin,smoothstep(.50,.80,Lb)),uDay);
+  float sa=a*mix(mix(.40+.13*few,.58,uDay),.60+.10*thin,bright)*mix(1.,.58+.14*few,panel)*mix(.86,1.16,R);
   over(col,alpha,mix(lit,shade,bright),sat(sa));
   float bands=abs(uSlant)>1.?smoothstep(.45,.75,fbm(vec2(uv.x*1.6+uv.y*uSlant*.5-t*.9,uv.y*.6+t*.15),3.))*.35*R:0.;
   over(col,alpha,mix(vec3(.3,.34,.38),vec3(.74,.78,.82),uDay),bands);

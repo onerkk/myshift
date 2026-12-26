@@ -129,7 +129,8 @@
     let details={},weatherState=visualState(null),solar=null;
     let flow=windTransport(null,0,0),lastScene='',lastHud='',lastEvidence='',lastEvidenceNode=null;
     let stageView=null; // 全景裡選的光線，或拖動時間時的預報；不寫回任何資料
-    const stale=()=>!stageView&&!!details.context&&(!details.context.expiresAt||Date.now()>details.context.expiresAt);
+    // 讀數到期後 30 毫秒內，主程式就會用剩下的資料重算；多等一秒，雨才不會為了換讀數閃掉一格。
+    const stale=()=>!stageView&&!!details.context&&(!details.context.expiresAt||Date.now()>details.context.expiresAt+1000);
     let code=null,temp=0,wind=0,mode='none',preview=null,previewUntil=0,quiet=[],glMask=null,glMaskCtx=null,ledges=[],layoutDirty=true,scrollDirty=true,maskTick=-1,maskScale=.25;
     let signatureMode='',signatureStart=0,theatre=true,sceneCaption=null,returnFocus=null,hud=null,previewStarted=0,hudTimer=0,sceneLighting='auto';
     let previewTimer=0,previewToken=0,seasonPreview=null,thunderTimer=0,lastIceStrike=-1;
@@ -177,12 +178,12 @@
     }
     // Rain streak sprite per (length bucket, brightness) — drawn with setTransform, no gradients per drop.
     function streak(len,bright,dark){
-      const id=Math.round(len/4)*4+'|'+(bright?1:0)+(dark?1:0);let cv=streaks.get(id);if(cv)return cv;
-      const L=Math.max(4,Math.round(len/4)*4),W=4;cv=document.createElement('canvas');cv.width=W;cv.height=L+2;const c=cv.getContext('2d');
-      const body=c.createLinearGradient(0,0,0,L);body.addColorStop(0,'rgba(56,92,108,0)');body.addColorStop(.7,`rgba(56,92,108,${dark?.55:.8})`);body.addColorStop(1,'rgba(56,92,108,0)');
-      c.strokeStyle=body;c.lineWidth=bright?1.6:1;c.lineCap='round';c.beginPath();c.moveTo(2,1);c.lineTo(2,L);c.stroke();
-      const core=c.createLinearGradient(0,0,0,L);core.addColorStop(0,'rgba(236,247,251,0)');core.addColorStop(.8,`rgba(236,247,251,${bright?.95:.65})`);core.addColorStop(1,'rgba(236,247,251,0)');
-      c.strokeStyle=core;c.lineWidth=bright?.75:.5;c.beginPath();c.moveTo(2.3,1);c.lineTo(2.3,L);c.stroke();streaks.set(id,cv);return cv;
+      const L=Math.max(4,Math.round(len/4)*4),id=L+'|'+(bright?1:0)+(dark?1:0);let cv=streaks.get(id);if(cv)return cv;
+      // 白天天空亮、面板暗：左邊一條暗、右邊一條亮，落在哪一種底色前面都看得見。兩條疊在一起會互相抵銷。
+      cv=document.createElement('canvas');cv.width=8;cv.height=L*2;const c=cv.getContext('2d');c.scale(2,2);c.lineCap='round';
+      const line=(x,wide,ink,a)=>{const g=c.createLinearGradient(0,0,0,L);g.addColorStop(0,`rgba(${ink},0)`);g.addColorStop(.75,`rgba(${ink},${a})`);g.addColorStop(1,`rgba(${ink},0)`);c.strokeStyle=g;c.lineWidth=wide;c.beginPath();c.moveTo(x,.5);c.lineTo(x,L-.5);c.stroke()};
+      if(dark)line(2,bright?1.1:.8,'226,238,250',bright?.95:.7);else{line(1.5,bright?1.1:.9,'36,52,74',.95);line(2.6,bright?.9:.7,'244,250,255',.8)}
+      streaks.set(id,cv);return cv;
     }
     function starField(seed){const cv=document.createElement('canvas');cv.width=512;cv.height=512;const c=cv.getContext('2d');let s=seed;const r=()=>{s=(s*16807)%2147483647;return s/2147483647};
       for(let i=0;i<70;i++){const x=r()*512,y=r()*512,rad=.5+r()*1.2;c.fillStyle=`rgba(${225+r()*30|0},${235+r()*20|0},255,${.5+r()*.5})`;c.beginPath();c.arc(x,y,rad,0,TAU);c.fill()}return cv}
@@ -405,13 +406,13 @@
       const sy=scrollY||0,list=ledges.filter(q=>q[key]-sy>36&&q[key]-sy<h-78);if(!list.length)return null;
       const total=list.reduce((n,q)=>n+q.w,0);let k=Math.random()*total;return{q:list.find(q=>(k-=q.w)<=0)||list[0],total};
     }
-    /* 自己一層畫布：#wxfx 在 v4 介面只露出天空與兩側（給葉子用），面板邊緣會被它的遮罩蓋掉。 */
-    let wetCv=null,wetCtx=null,wetOn=false;
+    /* 落下來的東西（雨絲、雪、冰雹、面板上的水花）自己一層畫布：#wxfx 在 v4 介面只露出天空與兩側，那是給葉子用的。 */
+    let wetCv=null,wetCtx=null,wetOn=false,wetDpr=1;
     function wetLayer(on){
       if(!on){if(wetOn){wetOn=false;wetCv.style.display='none'}return null}
       if(!wetCv){wetCv=document.createElement('canvas');wetCv.id='nature-splash';wetCv.setAttribute('aria-hidden','true');wetCv.style.cssText='position:fixed;inset:0;width:100%;height:100%;z-index:31;pointer-events:none;contain:strict;display:none';document.body.appendChild(wetCv);wetCtx=wetCv.getContext('2d')}
       const l=effLevel(),d=Math.min(devicePixelRatio||1,l==='subtle'?1:l==='balanced'?1.5:2),W=Math.round(w*d),H=Math.round(h*d);if(wetCv.width!==W||wetCv.height!==H){wetCv.width=W;wetCv.height=H}
-      if(!wetOn){wetOn=true;wetCv.style.display=''}wetCtx.setTransform(d,0,0,d,0,0);wetCtx.clearRect(0,0,w,h);return wetCtx;
+      if(!wetOn){wetOn=true;wetCv.style.display=''}wetDpr=d;wetCtx.setTransform(d,0,0,d,0,0);wetCtx.clearRect(0,0,w,h);return wetCtx;
     }
     function drawImpacts(ctx,dt,intensity,tilt,dark){
       const sy=scrollY||0,sx=scrollX||0,l=effLevel(),scale=l==='subtle'?.4:l==='balanced'?.7:1;
@@ -430,26 +431,28 @@
         const st=1+Math.min(1.5,fall*4);ctx.fillStyle='rgba(28,40,56,.5)';ctx.beginPath();ctx.ellipse(x,y-r*.2,r*.92,r*1.1*st,0,0,TAU);ctx.fill();
         ctx.fillStyle=`rgba(${dark?'176,202,230':'232,243,252'},.86)`;ctx.beginPath();ctx.ellipse(x,y+r*.32*st,r*.66,r*.62*st,0,0,TAU);ctx.fill();ctx.fillStyle='rgba(255,255,255,.95)';ctx.beginPath();ctx.arc(x-r*.28,y-r*.5,r*.24,0,TAU);ctx.fill();
       }
-      ctx.globalCompositeOperation='destination-out';ctx.drawImage(mask,0,0,w,h);ctx.globalCompositeOperation='source-over'; // 文字上不畫
     }
-    function drawRain(dt,m,phase){
-      if(!allowed('weather')||!rainMode()){wetLayer(false);return}
-      const l=effLevel(),drizzle=m==='drizzle',intensity=rainIntensity(m),glass=root.SkyGL&&root.SkyGL.glassActive&&root.SkyGL.glassActive();
-      const tilt=rainSlope(m),dark=phase==='night',f=dprFx;
-      // 雨絲由 sky-gl.js 的玻璃層畫；沒有 WebGL 的裝置才在這裡畫。
-      if(!glass){
-        const angle=Math.atan(tilt),cos=Math.cos(angle),sin=Math.sin(angle),count=Math.round((l==='subtle'?70:l==='balanced'?170:280)*Math.max(.18,intensity));
-        for(let i=0;i<count;i++){
-          const p=rain[i],speed=(drizzle?120+p.z*170:230+p.z*480)*(m==='typhoon'?1.6:m==='heavy'?1.25:1);
-          p.y+=dt*speed/h;p.x+=dt*(speed*tilt+p.jitter*6)/w;
-          if(p.y>1.03){p.y=-.04;p.x=Math.random()}if(p.x>1.12)p.x=-.12;if(p.x<-.12)p.x=1.12;
-          const x=p.x*w,y=p.y*h,len=drizzle?3+9*p.z:9+30*p.z*(m==='heavy'?1.25:1),a=(.22+.5*p.z)*vignette(x,y),cv=streak(len,p.z>.6,dark);
-          ctx.globalAlpha=a;ctx.setTransform(cos*f,-sin*f,sin*f,cos*f,x*f,y*f);ctx.drawImage(cv,-2,0);
-        }
-        ctx.setTransform(f,0,0,f,0,0);ctx.globalAlpha=1;
+    // 雨絲由 sky-gl.js 的玻璃層畫；沒有 WebGL 的裝置才在這裡畫。
+    function drawStreaks(ctx,dt,m,dark,intensity,tilt){
+      const l=effLevel(),drizzle=m==='drizzle',f=wetDpr,angle=Math.atan(tilt),cos=Math.cos(angle),sin=Math.sin(angle),count=Math.round((l==='subtle'?70:l==='balanced'?170:280)*Math.max(drizzle?.5:.18,intensity));
+      for(let i=0;i<count;i++){
+        const p=rain[i],speed=(drizzle?120+p.z*170:230+p.z*480)*(m==='typhoon'?1.6:m==='heavy'?1.25:1);
+        p.y+=dt*speed/h;p.x+=dt*(speed*tilt+p.jitter*6)/w;
+        if(p.y>1.03){p.y=-.04;p.x=Math.random()}if(p.x>1.12)p.x=-.12;if(p.x<-.12)p.x=1.12;
+        const x=p.x*w,y=p.y*h,len=drizzle?6+10*p.z:9+30*p.z*(m==='heavy'?1.25:1),a=(drizzle?.34+.4*p.z:.22+.5*p.z)*vignette(x,y),cv=streak(len,p.z>.6,dark);
+        ctx.globalAlpha=a;ctx.setTransform(cos*f,-sin*f,sin*f,cos*f,x*f,y*f);ctx.drawImage(cv,-2,0,4,cv.height/2);
       }
-      const wet=wetLayer(!bare()&&ledges.length>0);if(wet)drawImpacts(wet,dt,intensity,tilt,dark);
-      if(m==='heavy'||m==='typhoon'){ctx.fillStyle=`rgba(${dark?'92,108,128':'168,182,194'},${.02+intensity*.05})`;ctx.fillRect(0,0,w,h)}
+      ctx.setTransform(f,0,0,f,0,0);ctx.globalAlpha=1;
+    }
+    function drawFalling(dt,m,phase){
+      const on=allowed('weather'),rainy=on&&rainMode(),glass=root.SkyGL&&root.SkyGL.glassActive&&root.SkyGL.glassActive(),hits=rainy&&!bare()&&ledges.length>0;
+      const air=wetLayer(on&&(m==='snow'||m==='hail'||rainy&&(!glass||hits)));if(!air)return;
+      const intensity=rainIntensity(m),tilt=rainSlope(m),dark=phase==='night';
+      if(rainy&&!glass)drawStreaks(air,dt,m,dark,intensity,tilt);
+      if(m==='snow')drawSnow(air,dt);
+      if(m==='hail')drawHail(air,dt,dark);
+      if(hits)drawImpacts(air,dt,intensity,tilt,dark);
+      if(!bare()){air.globalCompositeOperation='destination-out';air.drawImage(mask,0,0,w,h);air.globalCompositeOperation='source-over'} // 文字上不畫
     }
     // Beads live on the glass in front of the app; the rain field lives outside it.
     function drawBeads(dt,m){
@@ -465,25 +468,30 @@
         else{ctx.fillStyle='rgba(220,236,244,.4)';ctx.beginPath();ctx.ellipse(x,y,r,r*1.5,0,0,TAU);ctx.fill()}
       }ctx.globalAlpha=1;
     }
-    function drawSnow(dt,m,phase){
-      if(m!=='snow'||!allowed('weather'))return;
-      const l=effLevel(),count=l==='subtle'?30:l==='balanced'?60:100,f=dprFx,drift=windDir()*gust*.4;
+    // 遠的是柔邊的白點，近的才看得出結晶；外圈一點藍灰，在白色的天空前面才看得見。
+    function flake(kind){
+      const id='flake|'+kind;let cv=streaks.get(id);if(cv)return cv;const src=kind<0?null:sprite('snow-'+kind);if(kind>=0&&!src)return flake(-1);
+      cv=document.createElement('canvas');cv.width=cv.height=64;const c=cv.getContext('2d'),g=c.createRadialGradient(32,32,0,32,32,31);
+      for(const [at,ink] of kind<0?[[0,'255,255,255,1'],[.34,'250,253,255,.95'],[.56,'214,228,244,.55'],[.74,'92,116,150,.30'],[1,'70,92,126,0']]:[[0,'70,94,128,.34'],[.6,'70,94,128,.20'],[1,'70,94,128,0']])g.addColorStop(at,`rgba(${ink})`);
+      c.fillStyle=g;c.fillRect(0,0,64,64);
+      if(src){c.drawImage(src,6,6,52,52);c.globalCompositeOperation='lighter';c.globalAlpha=.75;c.drawImage(src,6,6,52,52)}
+      streaks.set(id,cv);return cv;
+    }
+    function drawSnow(ctx,dt){
+      const l=effLevel(),count=l==='subtle'?44:l==='balanced'?76:110,f=wetDpr,drift=windDir()*gust*.4;
       for(let i=0;i<count;i++){
-        const p=snow[i],cv=sprite('snow-'+p.kind);p.y+=dt*(.03+.05*p.z);p.x+=dt*(Math.sin(time*.7+p.phase)*.02+drift*.0015)*p.z;if(p.y>1.05){p.y=-.05;p.x=Math.random()}if(p.x>1.05)p.x=-.05;if(p.x<-.05)p.x=1.05;
-        const x=p.x*w,y=p.y*h,s=3+p.z*11,a=(.35+p.z*.5)*vignette(x,y);ctx.globalAlpha=a;
-        if(cv){const rot=time*p.spin+p.phase,c=Math.cos(rot),sn=Math.sin(rot);ctx.setTransform(c*f,sn*f,-sn*f,c*f,x*f,y*f);ctx.drawImage(cv,-s,-s,s*2,s*2)}
-        else{ctx.setTransform(f,0,0,f,0,0);ctx.fillStyle='#f3f9ff';ctx.beginPath();ctx.arc(x,y,s*.3,0,TAU);ctx.fill()}
+        const p=snow[i],near=p.z>.72;p.y+=dt*(.03+.075*p.z);p.x+=dt*(Math.sin(time*.7+p.phase)*.02+drift*.0015)*p.z;if(p.y>1.05){p.y=-.05;p.x=Math.random()}if(p.x>1.05)p.x=-.05;if(p.x<-.05)p.x=1.05;
+        const x=p.x*w,y=p.y*h,s=near?5+(p.z-.72)*24:2+p.z*3.4,rot=near?time*p.spin+p.phase:0,c=Math.cos(rot),sn=Math.sin(rot);
+        ctx.globalAlpha=(near?.95:.5+p.z*.5)*(y>h-120?.7:1);ctx.setTransform(c*f,sn*f,-sn*f,c*f,x*f,y*f);ctx.drawImage(flake(near?p.kind:-1),-s,-s,s*2,s*2);
       }
       ctx.setTransform(f,0,0,f,0,0);ctx.globalAlpha=1;
-      ctx.fillStyle=phase==='night'?'rgba(170,190,214,.06)':'rgba(236,244,250,.08)';ctx.fillRect(0,0,w,h);
     }
-    function drawHail(dt,m,phase){
-      if(m!=='hail'||!allowed('weather'))return;
-      const l=effLevel(),count=l==='subtle'?24:l==='balanced'?44:70,f=dprFx;
+    function drawHail(ctx,dt,dark){
+      const l=effLevel(),count=l==='subtle'?24:l==='balanced'?44:70,f=wetDpr;
       for(let i=0;i<count;i++){const p=hail[i],z=p.z,r=.8+z*2.6,speed=360+z*600;p.y+=dt*speed/h;p.x+=dt*(60+gust*4)/w;if(p.y>1.12){p.y=-.08;p.x=Math.random()}if(p.x>1.1)p.x=-.1;
         let x=p.x*w,y=p.y*h;const floor=h*(.84+(i%5)*.026);if(y>floor){const t=(y-floor)/(h-floor);y=floor-Math.sin(t*Math.PI)*(12+z*24);x+=t*24}
         const rot=time*.8+i,c=Math.cos(rot),s=Math.sin(rot);ctx.setTransform(c*f,s*f,-s*f,c*f,x*f,y*f);
-        ctx.fillStyle=phase==='night'?'#cfe5f1':'#eef8fc';ctx.strokeStyle=phase==='night'?'#8bb2c6':'#5c8aa0';ctx.lineWidth=.6;ctx.beginPath();for(let j=0;j<7;j++){const a=j*TAU/7,rr=r*(j%2?.86:1);j?ctx.lineTo(Math.cos(a)*rr,Math.sin(a)*rr):ctx.moveTo(Math.cos(a)*rr,Math.sin(a)*rr)}ctx.closePath();ctx.fill();ctx.stroke();
+        ctx.fillStyle=dark?'#cfe5f1':'#eef8fc';ctx.strokeStyle=dark?'#8bb2c6':'#5c8aa0';ctx.lineWidth=.6;ctx.beginPath();for(let j=0;j<7;j++){const a=j*TAU/7,rr=r*(j%2?.86:1);j?ctx.lineTo(Math.cos(a)*rr,Math.sin(a)*rr):ctx.moveTo(Math.cos(a)*rr,Math.sin(a)*rr)}ctx.closePath();ctx.fill();ctx.stroke();
         ctx.fillStyle='rgba(255,255,255,.8)';ctx.beginPath();ctx.arc(-r*.3,-r*.35,r*.3,0,TAU);ctx.fill();
       }ctx.setTransform(f,0,0,f,0,0);
     }
@@ -636,7 +644,8 @@
       glow(bg,w*boltX,h*.1,w*.8,'205,222,255',pulse*.3);
     }
     // Glass / optical signatures: hail cracks, frost growth, heat shimmer, fog breath.
-    function drawSignature(m,phase,season){
+    // gl：天空由 WebGL 畫時，熱浪的晃動和霧都在著色器裡，這裡不再疊一次（備用的天空畫布這時是舊畫面）。
+    function drawSignature(m,phase,season,gl){
       if(signatureMode!==m){signatureMode=m;signatureStart=time;lastIceStrike=-1}
       if(!allowed('weather')||reduced.matches)return;
       const t=time-signatureStart,c=ctx,night=phase==='night',seed=n=>{const v=Math.sin(n*127.1+311.7)*43758.5453;return v-Math.floor(v)};
@@ -659,12 +668,12 @@
         if(m==='cold'){const breath=(t%8)/8;glow(c,w*.48,h*.81-breath*60,w*(.2+breath*.45),'211,236,244',Math.sin(breath*Math.PI)*.2)}
       }
       if(m==='heat'||(season==='summer'&&temp!==null&&temp>=32&&!rainMode())){
-        const d=sky.width/w,strength=m==='heat'?1:.5,rows=effLevel()==='subtle'?10:20;
+        const d=sky.width/w,strength=m==='heat'?1:.5,rows=gl?0:effLevel()==='subtle'?10:20;
         for(let j=0;j<rows;j++){const y=h*.5+j*h*.023,dy=h*.024,offset=Math.sin(t*1.8+j*.7)*2.2*strength;c.globalAlpha=.34;c.drawImage(sky,0,y*d,sky.width,dy*d,offset,y,w,dy+1)}c.globalAlpha=1;
         if(m==='heat')glow(c,w*.8,h*.05,w,'255,153,57',.12);
       }
       if(m==='typhoon'){const surge=Math.pow((Math.sin(t*1.25)+1)/2,3);c.fillStyle=`rgba(24,47,61,${.1+surge*.16})`;c.fillRect(0,0,w,h);if(!(root.SkyGL&&root.SkyGL.ok))for(let i=0;i<7;i++){const x=((t*(190+i*17)+i*163)%(w+650))-650,y=(i*139)%h;c.save();c.translate(x,y);c.rotate(-.24);c.fillStyle=`rgba(193,218,229,${.07+surge*.12})`;c.fillRect(0,20,650,45);c.restore()}}
-      if(m==='fog'){for(let i=0;i<4;i++){const x=Math.sin(t*.07+i*1.7)*w*.6+w*.5,y=h*(.15+i*.22);c.save();c.scale(1,.5);glow(c,x,y*2,w*.9,night?'153,185,206':'229,241,246',.22);c.restore()}}
+      if(m==='fog'&&!gl){for(let i=0;i<4;i++){const x=Math.sin(t*.07+i*1.7)*w*.6+w*.5,y=h*(.15+i*.22);c.save();c.scale(1,.5);glow(c,x,y*2,w*.9,night?'153,185,206':'229,241,246',.22);c.restore()}}
       if(m==='earthquake'&&preview){
         const elapsed=(performance.now()-previewStarted)/1000,envelope=Math.min(1,elapsed/1.5)*Math.max(0,1-elapsed/20),amp=(effLevel()==='subtle'?1:effLevel()==='rich'?5.5:3.5)*envelope;
         document.documentElement.style.setProperty('--quake-x',(Math.sin(time*31)+Math.sin(time*43)*.35)*amp+'px');document.documentElement.style.setProperty('--quake-y',Math.sin(time*37)*amp*.55+'px');
@@ -727,7 +736,7 @@
       if(!ctx)return;
       const on=['weather','animals','seasonal'].some(allowed);
       if(preview&&(!on||!seasonPreview&&!allowed('weather'))){stopPreview();return}
-      canvas.style.display=on?'':'none';sky.style.display=on?'':'none';if(root.SkyGL&&root.SkyGL.ok)root.SkyGL.show(on);
+      canvas.style.display=on?'':'none';sky.style.display=on?'':'none';if(!on)wetLayer(false);if(root.SkyGL&&root.SkyGL.ok)root.SkyGL.show(on);
       if(!on){ctx.clearRect(0,0,w,h);bg.clearRect(0,0,w,h);return}
       const m=activeMode(),d=new Date(),hour=d.getHours()+d.getMinutes()/60,name=seasonName();
       solar=stageView?stageView.solar:solarPosition(d.getTime(),details.lat,details.lon);
@@ -782,8 +791,8 @@
       // the text-protection mask cuts it away wherever there is copy, panels or controls.
       ctx.setTransform(dprFx,0,0,dprFx,0,0);ctx.clearRect(0,0,w,h);
       drawBotany(m,name,phase);
-      if(!reduced.matches){drawSeasonDrift(dt,m,name,phase);drawRain(dt,m,phase);drawSnow(dt,m,phase);drawHail(dt,m,phase);drawAnimals(m,name,phase,dt)}
-      drawSignature(weather?m:'none',phase,name);
+      if(!reduced.matches){drawSeasonDrift(dt,m,name,phase);drawFalling(dt,m,phase);drawAnimals(m,name,phase,dt)}else wetLayer(false);
+      drawSignature(weather?m:'none',phase,name,glSky);
       if(!reduced.matches){drawBeads(dt,m);drawButterflies(m,name,phase);drawNearBokeh(dt,m,name,phase)}
       if(lightning>.35&&!glSky){const cv=sprite('bolt-'+boltIndex);if(cv){const bh=h*.55,bw=bh*cv.width/cv.height;ctx.globalAlpha=Math.min(1,(lightning-.35)*2.5)*.95;ctx.drawImage(cv,w*boltX-bw/2,h*.02,bw,bh);ctx.globalAlpha=1}}
       if(!bare()){ctx.globalCompositeOperation='destination-out';ctx.drawImage(mask,0,0,w,h);ctx.globalCompositeOperation='source-over'}

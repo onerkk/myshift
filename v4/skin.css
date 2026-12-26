@@ -1216,8 +1216,8 @@ body.v4 {
   --reading-depth: var(--edge);
   font-variant-numeric:tabular-nums;
 }
-body.v4 #wxfx {
-  /* Keep airborne leaves in the open sky, away from controls and calendar cells. */
+body.v4:not(.scene-theatre,.vista-open) #wxfx {
+  /* Keep airborne leaves in the open sky, away from controls and calendar cells. Panorama and previews have none. */
   mask-image:linear-gradient(transparent 5%,#0008 14%,transparent 30%),linear-gradient(90deg,#0008,transparent 5% 95%,#0008);
 }
 html body.v4 .v4-top .v4-date {
