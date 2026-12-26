@@ -61,10 +61,10 @@ window.uiPrecipChartHtml=function(d){
 };
 
 window.rainObsHtml=function(){
-  const m=_rainObsMeta();if(!m)return'';
-  const zh=lang==='zh',ro=m.ro,station=esc(ro.stationName||'雨量站'),town=esc([ro.countyName,ro.townName].filter(Boolean).join('')),dist=m.hasDistance?`${m.distanceKm.toFixed(m.distanceKm<10?1:0)}km`:'',obs=ro.obsTime?`${zh?'觀測':'Obs'} ${esc(_fmtTimeShort(ro.obsTime))}`:'';
+  const m=_rainObsMeta(_stationHere()?.rainObservation);if(!m)return'';
+  const zh=lang==='zh',ro=m.ro,light=!!wxData&&_wxCurrentView().context.reason.startsWith('measured-light'),station=esc(ro.stationName||'雨量站'),town=esc([ro.countyName,ro.townName].filter(Boolean).join('')),dist=m.hasDistance?`${m.distanceKm.toFixed(m.distanceKm<10?1:0)}km`:'',obs=ro.obsTime?`${zh?'觀測':'Obs'} ${esc(_fmtTimeShort(ro.obsTime))}`:'';
   let state='remote',trust=zh?'測站較遠，僅供參考':'Reference only';
-  if(m.local){state=m.raining?'raining':'local';trust=zh?(m.raining?'近站 10 分鐘內測得降雨':'近站實測'):(m.raining?'Stasiun dekat mencatat hujan selama 10 menit terakhir':'Stasiun terdekat')}
+  if(m.local){state=m.raining||light?'raining':'local';trust=light?(zh?'雨很小，雨量站量不到，應該還在下':'Gerimis, terlalu kecil untuk diukur'):zh?(m.raining?'近站 10 分鐘內測得降雨':'近站實測'):(m.raining?'Stasiun dekat mencatat hujan selama 10 menit terakhir':'Stasiun terdekat')}
   else if(m.nearby){state='nearby';trust=zh?'鄰近測站參考':'Nearby reference'}
   else if(!m.fresh){state='stale';trust=zh?`資料約 ${Number.isFinite(m.ageMin)?m.ageMin:'--'} 分鐘前`:'Observation is stale'}
   const values=[[zh?'10 分鐘':'10m',m.r10],[zh?'1 小時':'1h',m.r1],[zh?'3 小時':'3h',m.r3],[zh?'24 小時':'24h',m.r24]];
@@ -166,7 +166,7 @@ window.rCal=function(){
   }else if(UI_TAB==='weather'){
     content=`${opt(window.wxAlertHtml)}${wxHtml()}<button type="button" class="v4-root x-card x-row x-solo" data-a="prefs">${obj('bell',44,uiIcon('bell',22))}<span><strong>${zh?'天氣與警報設定':'Pengaturan cuaca'}</strong><small>${zh?'選擇要提醒的災防與天氣項目':'Pilih peringatan yang ingin diterima'}</small></span>${uiIcon('chevron',16)}</button>${opt(window.notifyCtaHtml)}`;
   }else if(UI_TAB==='more'){
-    content=`${fbBarHtml()}${uiMoreHtml(S.yr,S.mo)}<p class="app-version">${t('app')} · v453</p>`;
+    content=`${fbBarHtml()}${uiMoreHtml(S.yr,S.mo)}<p class="app-version">${t('app')} · v454</p>`;
   }else{
     content=uiTodayPageHtml();
   }

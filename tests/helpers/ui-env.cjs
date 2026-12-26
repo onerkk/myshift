@@ -26,7 +26,7 @@ function env(lang='zh'){
     WXZ:{0:'晴天',2:'局部多雲',3:'多雲',63:'中雨'},WXD:{0:'Cerah',2:'Berawan',3:'Mendung',63:'Hujan'},
     navigator:{onLine:true,userAgent:'test'},
     localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v))},
-    render(){},loadLeaves(){},loadAdminEv(){},notifyCtaHtml:()=>'',wxAlertHtml:()=>'',rainWarnHtml:()=>'',rainObsHtml:()=>'',
+    _stationHere:()=>null,render(){},loadLeaves(){},loadAdminEv(){},notifyCtaHtml:()=>'',wxAlertHtml:()=>'',rainWarnHtml:()=>'',rainObsHtml:()=>'',
     _wxStale:()=>false,_wxErrorText:()=>lang==='zh'?'請選擇地點':'Pilih lokasi',_wxHourIndex:()=>0,
     _wxCurrentView:d=>({code:d&&d.code,sourceLabel:'Open-Meteo 模式預報',note:'',stationFresh:false}),
     _normalPop:p=>p===null||p===undefined?null:Number(p),_popSourceAt:()=> 'open-meteo',

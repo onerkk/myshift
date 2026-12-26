@@ -216,7 +216,7 @@ test('optional tide is selected by distance, filtered by date and sorted without
   const makeTime=(offset,height)=>({DateTime:new Date(Date.now()+offset*3600000).toISOString(),Tide:'滿潮',TideHeights:{AboveTWVD:height}});
   e.c.reverseGeocodeGps=async()=>null;e.c._applyCwaPop=async()=>false;
   e.c.WeatherData.json=async()=>({data:{records:{TideForecasts:[{Location:{Latitude:0,Longitude:0,LocationName:'Far',TimePeriods:{Daily:[]}}},{Location:{Latitude:pos.lat,Longitude:pos.lon,LocationName:'Near',TimePeriods:{Daily:[{Date:new Date().toISOString().slice(0,10),Time:[makeTime(3,90),makeTime(1,80),makeTime(2,null),makeTime(-48,70),makeTime(240,70)]}]}}}]}}});
-  e.run(source.slice(source.indexOf('async function _refreshWxExtras('),source.indexOf('// ═══════════════════════════════════════════════════════════════\n// CWA 資料載入')));
+  e.run(source.slice(source.indexOf('async function _refreshWxExtras('),source.indexOf('// ═══ 現在天氣用哪一個測站')));
   await e.c._refreshWxExtras(wx,pos,0);
   const tide=e.run('tideData');assert.equal(tide.station,'Near');assert.equal(tide.tides.length,2);assert.equal(tide.tides[0].height,80);assert.equal(tide.tides[1].height,90);
 });

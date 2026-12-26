@@ -65,7 +65,7 @@ window.userPrefsModalHtml=function(){
   let status='';
   if(wxData){
     const cur=_wxCurrentView(wxData).temp??wxData.temp,hot=cfg.heatThreshold||36,cold=cfg.coldThreshold||10,n=new Date(),nh=`${n.getFullYear()}-${two(n.getMonth()+1)}-${two(n.getDate())}T${two(n.getHours())}`,hi=wxData.hTime&&wxData.hPrec?wxData.hTime.findIndex(s=>s.startsWith(nh)):-1,pop=hi>=0?_normalPop(wxData.hPrec[hi]):null;
-    const obs=_rainObsMeta(),act=typeof evaluateWxAlerts==='function'?evaluateWxAlerts().length:0,st=geoState.status,place=_gpsPlaceText();
+    const obs=_rainObsMeta(_stationHere()?.rainObservation),act=typeof evaluateWxAlerts==='function'?evaluateWxAlerts().length:0,st=geoState.status,place=_gpsPlaceText();
     const where=wxData.locationSource==='manual'?(zh?'手選地點':'Pilihan manual'):wxData.locationSource==='last-known'?(zh?'最後定位':'Lokasi terakhir'):st==='denied'?(zh?'定位權限被拒：到手機設定允許位置後，按「重新抓天氣」':'Lokasi ditolak; aktifkan di pengaturan'):st==='fallback'?(geoState.msg||''):st==='locating'?(zh?'定位中…':'Mencari lokasi…'):st==='ok'&&geoState.accuracy?`GPS ±${geoState.accuracy} m`:'';
     status=`<section class="x-pcard x-pstat ${act?'alert':''}">${obj(act?'typhoon':'shield',58)}<div><strong>${act?(zh?`${act} 個警報進行中`:`${act} peringatan aktif`):(zh?'目前沒有警報':'Tidak ada peringatan')}</strong><p>${cur}° · ${zh?'降雨':'hujan'} ${pop===null?'—':pop+'%'} · ${obs?.rainNowKnown?(obs.raining?(zh?`雨量站測得 ${_rainMm(obs.r10)} mm`:'hujan tercatat'):(zh?'雨量站沒測到雨':'stasiun kering')):(zh?'附近沒有可用雨量站':'tanpa stasiun hujan')}</p><p>${zh?`高溫 ${hot}° 以上、低溫 ${cold}° 以下會提醒`:`Peringatan di atas ${hot}° / di bawah ${cold}°`}</p><small>${place?esc(place)+' · ':''}${esc(where)}</small></div></section>`;
   }

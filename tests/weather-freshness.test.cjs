@@ -161,3 +161,72 @@ test('a late completion of the old location cannot clear the in-flight state for
   requests[1](model(other));assert.equal(await second,true);
   assert.equal(run('_wxLoading'),false);assert.equal(c.wxData.lat,other.lat);
 });
+
+// ── 現在有沒有下雨（v454）──
+const at=(hm,o)=>({kind:'observation',time:`2026-12-26T${hm}:00+08:00`,distanceKm:2.6,...o}),noon=Date.parse('2026-12-26T16:38:00+08:00');
+const says=(hm,weather,o)=>at(hm,{sourceDataset:'O-A0003-001',weather,temperature:13,humidity:97,...o}),rain=(hm,rain10,rain1h=rain10)=>at(hm,{rain10,rain1h});
+const sees=input=>{const v=NatureContext.resolve(input,noon);return [v.mode,v.code,v.reason]};
+test('a zero from a 0.5 mm gauge does not cancel rain the station has just reported',()=>{
+  // 2026-12-26 16:28 阿里山實際讀數：測站「陰有雨」，旁邊的雨量站 0 mm。舊版顯示多雲。
+  assert.deepEqual(sees({observation:says('16:20','陰有雨'),rainObservation:rain('16:30',0)}),['drizzle',51,'measured-light']);
+  assert.deepEqual(sees({observation:says('16:30','陰有雨'),rainObservation:rain('16:30',0)}),['drizzle',51,'measured-light']);
+  assert.deepEqual(sees({observation:says('16:20','大雨'),rainObservation:rain('16:30',0)}),['rain',61,'measured-light']);
+  assert.ok(NatureContext.resolve({observation:says('16:20','陰有雨'),rainObservation:rain('16:30',0)},noon).rain>0,'畫面上要有雨，不是 0');
+});
+test('light rain ends after two dry readings in a row; a heavy shower ends with the first one',()=>{
+  const dry=says('16:30','陰'),g=rain('16:30',0,.5),last=(hm,rain10)=>({time:`2026-12-26T${hm}:00+08:00`,rain10});
+  assert.equal(sees({observation:dry,rainObservation:g,lastWet:last('16:20',.5)})[0],'drizzle');
+  assert.deepEqual(sees({observation:dry,rainObservation:g,lastWet:last('16:10',.5)}),['cloud',3,'measured-dry']);
+  assert.deepEqual(sees({observation:dry,rainObservation:rain('16:30',0,6),lastWet:last('16:20',6)}),['cloud',3,'measured-dry']);
+  assert.equal(sees({rainObservation:g,lastWet:last('16:20',.5)})[0],'drizzle','附近沒有氣象站、只有雨量站時也一樣');
+});
+test('within the hour, light rain needs the gauge, damp air and the model to agree',()=>{
+  const o=says('16:20','陰'),g=rain('16:30',0,.5);
+  assert.equal(sees({observation:o,rainObservation:g,modelWet:true})[2],'measured-light-hour');
+  assert.equal(sees({observation:o,rainObservation:g,modelWet:false})[2],'measured-dry');
+  assert.equal(sees({observation:says('16:20','陰',{humidity:80}),rainObservation:g,modelWet:true})[2],'measured-dry');
+  assert.equal(sees({observation:o,rainObservation:rain('16:30',0,6),modelWet:true})[2],'measured-dry','剛下完一陣大雨不算');
+  assert.equal(sees({observation:o,rainObservation:rain('16:30',0,0),modelWet:true})[2],'measured-dry','只有模式說有雨不算');
+});
+test('fog, storms and measured rain keep their own picture',()=>{
+  assert.equal(sees({observation:says('16:20','陰有霧'),rainObservation:rain('16:30',0,.5),lastWet:{time:'2026-12-26T16:20:00+08:00',rain10:.5}})[0],'fog');
+  assert.equal(sees({observation:says('16:20','雷雨'),rainObservation:rain('16:30',0)})[0],'storm');
+  assert.deepEqual(sees({observation:says('16:20','陰'),rainObservation:rain('16:30',.5)}),['rain',61,'measured-rain']);
+  assert.deepEqual(sees({observation:says('16:20','陰'),rainObservation:rain('16:30',6)}),['heavy',65,'measured-rain']);
+});
+test('the page remembers the last wet reading of each gauge and says why it still shows rain',()=>{
+  const {c,scene,store}=env(),g=(hm,rain10Min,id='A')=>({rainObservation:{stationId:id,distanceKm:1,rain10Min,rain1h:.5,obsTime:`2026-11-14 ${hm}:00`}});
+  c._rememberWet(g('10:30',.5),gps);c._rememberWet(g('10:20',3),gps);
+  assert.equal(JSON.parse(store.get('_rainWet'))['g:A'].rain10,.5,'較舊的讀數不可以蓋掉較新的');
+  c.typhoonData=g('10:40',0);
+  const v=c._wxCurrentView();assert.equal(v.code,51);assert.equal(v.stationWet,true);assert.equal(v.stationDry,false);assert.match(v.note,/不到 0\.5 mm/);assert.equal(scene().mode,'drizzle');
+  c.typhoonData=g('10:40',0,'B');assert.equal(c._wxCurrentView().stationDry,true,'別的雨量站不算');
+});
+test('rain does not blink off while the next station report is late',()=>{
+  // 2026-12-26 17:00 阿里山：16:40 的回報剛過期、16:50 的還沒到，中間有一分鐘沒有天氣文字。
+  const {c}=env(),dry=hm=>({stationId:'A',distanceKm:1,rain10Min:0,rain1h:0,obsTime:`2026-11-14 ${hm}:00`});
+  const text=(hm,weather)=>({kind:'observation',sourceDataset:'O-A0003-001',distanceKm:1.4,weather,temperature:9,humidity:99,obsTime:`2026-11-14 ${hm}:00`});
+  c._rememberWet({rainObservation:dry('10:30'),weatherObservation:text('10:30','陰有雨')},gps);
+  c.typhoonData={rainObservation:dry('10:40'),weatherObservation:null};assert.equal(c._wxCurrentView().code,51);
+  c._rememberWet({rainObservation:dry('10:40'),weatherObservation:text('10:40','雷雨')},gps);assert.equal(JSON.parse(JSON.stringify(c._lastWetReading(dry('10:40'),gps))).time,Date.parse('2026-11-14T10:30:00+08:00'),'雷雨不記成小雨');
+  assert.equal(c._lastWetReading(dry('10:40'),other),null,'換到別的地方就不算');
+});
+test('a hand-picked place reads its own station, while alerts keep to the phone position',async()=>{
+  const {c,scene,store}=env(),asked=[];c._getCwaWorkerUrl=()=>'https://worker.example';
+  store.set('_wxManual',JSON.stringify(other));c.wxData={...model(other),locationSource:'manual'};
+  c.WeatherData.json=async url=>{asked.push(new URL(url).searchParams);return {data:{ok:true,rainObservation:{...gauge,stationId:'P',rain10Min:1,obsTime:'2026-11-14 10:40:00'},weatherObservation:null}}};
+  assert.equal(c._wxCurrentView().stationWet,false);
+  await c.loadPlaceStation();
+  assert.equal(Number(asked[0].get('lat')),other.lat);assert.equal(asked[0].get('gps'),null);
+  assert.equal(c._wxCurrentView().stationWet,true);assert.equal(scene().mode,'rain');assert.ok(scene().expiresAt>now);
+  assert.equal(c._wxStationPayload(),null,'警報用的那一份不受影響');assert.equal(c._rainObsMeta(),null);
+  await c.loadPlaceStation();assert.equal(asked.length,1,'一分鐘內不重複問');
+  store.set('_wxManual',JSON.stringify(gps));c.wxData={...model(gps),locationSource:'manual'};
+  assert.equal(c._wxCurrentView().stationWet,false,'換地點就不能再用上一個地點的測站');
+});
+test('a place outside Taiwan never asks for a station',()=>{
+  const {c,store}=env(),tokyo={lat:35.68,lon:139.76,ts:now};let asked=0;
+  c._getCwaWorkerUrl=()=>'https://worker.example';c.WeatherData.json=async()=>{asked++;return {data:{ok:true}}};
+  store.set('_wxManual',JSON.stringify(tokyo));c.wxData={...model(tokyo),locationSource:'manual'};
+  assert.equal(c.loadPlaceStation(),null);assert.equal(asked,0);
+});

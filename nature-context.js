@@ -17,10 +17,14 @@ function season(stamp,lat,lon){
  let s=m>=3&&m<=5?0:m>=6&&m<=8?1:m>=9&&m<=11?2:3;if(num(lat)!==null&&lat<0)s=(s+2)%4;
  return ['spring','summer','autumn','winter'][s];
 }
+/* 現在有沒有在下雨。雨量站一格是 0.5 mm，所以「近 10 分鐘 0 mm」只代表雨勢不到每小時 3 mm，不代表沒下雨：
+   每小時 1 mm 的小雨，三次讀數裡有兩次會是 0。因此連續兩次讀數（20 分鐘）都沒有雨才算停；
+   近 1 小時測過小雨、濕度 90% 以上、模式也判斷正在下，也算還在下毛毛雨。只有模式說有雨、雨量站是 0，仍然不算。 */
+const LIGHT_LAG=630000,LIGHT_MM=1,LIGHT_RATE=1;
 function resolve(input={},now=Date.now()){
  const o=normalizeObservation(input.observation),r=input.rainObservation,ok=fresh(o,now),rok=fresh(r,now),c=ok?num(o.code):null;
  const rain10=rok?num(r.rain10):null,temp=ok?num(o.temperature):null,wind=ok?num(o.windKmh):null,cloud=ok?num(o.cloud):null;
- let mode='none',code=null,reason='missing-observation',expiresAt=0;
+ let mode='none',code=null,reason='missing-observation',expiresAt=0,light=false;
  if(ok){
   expiresAt=timestamp(o.time)+1200000;code=c;
   if([96,99].includes(c))mode='hail';else if(c===95)mode='storm';else if([68,69,71,73,75,77,85,86].includes(c))mode='snow';else if([45,48].includes(c))mode='fog';else if([65,67,82].includes(c))mode='heavy';else if([51,53].includes(c))mode='drizzle';else if(rainCodes.includes(c))mode='rain';else if(c!==null&&c>=0&&c<=3)mode=c>=2?'cloud':'clear';
@@ -29,16 +33,26 @@ function resolve(input={},now=Date.now()){
  }
  // Nearby rain-gauge evidence establishes rain only, never thunder/hail/snow.
  if(rain10!==null&&rain10>=0){
-  const rt=timestamp(r.time),ot=ok?timestamp(o.time):-Infinity;
-  if(!ok||rt>=ot){
-   if(rain10===0&&['drizzle','rain','heavy'].includes(mode)){code=cloud===null?null:cloud>70?3:cloud>30?2:cloud>10?1:0;mode=code===null?'none':code>=2?'cloud':'clear'}
-   if(rain10>0&&!['hail','storm','snow'].includes(mode)){mode=rain10>=5?'heavy':rain10<.3?'drizzle':'rain';code=mode==='heavy'?65:mode==='drizzle'?51:61}
+  const rt=timestamp(r.time),ot=ok?timestamp(o.time):-Infinity,textWet=['drizzle','rain','heavy'].includes(mode);
+  const last=input.lastWet,lastMm=last?num(last.rain10):null,lt=lastMm>0?timestamp(last.time):NaN;
+  // 最近一次有雨的時間（只算小雨；大雨停了就是停了）與最近一次沒雨的時間
+  let wetAt=-Infinity;if(rain10>0&&rain10<=LIGHT_MM)wetAt=rt;if(textWet)wetAt=Math.max(wetAt,ot);if(lt<=rt&&lastMm<=LIGHT_MM)wetAt=Math.max(wetAt,lt);
+  const dryAt=Math.max(rain10===0?rt:-Infinity,ok&&c!==null&&!textWet?ot:-Infinity),plain=!['hail','storm','snow','fog'].includes(mode);
+  const hour=num(r.rain1h),humidity=ok?num(o.humidity):null;
+  light=plain&&(rain10===0||rt<ot)&&!(textWet&&ot>rt)&&(dryAt-wetAt<=LIGHT_LAG||rain10===0&&hour>0&&hour<=LIGHT_MM*2&&humidity>=90&&input.modelWet===true);
+  if(light){
+   reason=dryAt-wetAt<=LIGHT_LAG?'measured-light':'measured-light-hour';
+   if(mode==='heavy'){mode='rain';code=61}else{mode='drizzle';code=51}
+   expiresAt=ok?Math.min(expiresAt,rt+1200000):rt+1200000;
+  }else if(!ok||rt>=ot){
+   if(rain10===0&&textWet){code=cloud===null?null:cloud>70?3:cloud>30?2:cloud>10?1:0;mode=code===null?'none':code>=2?'cloud':'clear'}
+   if(rain10>0&&!['hail','storm','snow'].includes(mode)){mode=rain10>=5?'heavy':rain10<.3?'drizzle':'rain';code=mode==='heavy'?65:mode==='drizzle'?51:rain10>=1.5?63:61}
    expiresAt=ok?Math.min(expiresAt,rt+1200000):rt+1200000;reason=rain10===0?'measured-dry':'measured-rain';
   }
  }
  const alert=input.typhoon;
  if(['rain','heavy','storm'].includes(mode)&&wind!==null&&wind>=62&&alert?.official===true&&alert.local===true&&now-timestamp(alert.time)>=0&&now-timestamp(alert.time)<=600000&&timestamp(alert.expires)>now){mode='typhoon';expiresAt=Math.min(expiresAt,timestamp(alert.time)+600000,timestamp(alert.expires))}
- return {mode,code,reason,expiresAt,temp,wind,cloud,rain:rain10===null?null:rain10*6,humidity:ok?num(o.humidity):null,windDirection:ok?num(o.windDirection):null,lat:num(input.lat),lon:num(input.lon),season:season(now,input.lat,input.lon),observed:ok||rok,sourceTime:ok?timestamp(o.time):rok?timestamp(r.time):null};
+ return {mode,code,reason,expiresAt,temp,wind,cloud,rain:rain10===null?null:rain10===0&&['drizzle','rain','heavy','storm','typhoon'].includes(mode)?LIGHT_RATE:rain10*6,humidity:ok?num(o.humidity):null,windDirection:ok?num(o.windDirection):null,lat:num(input.lat),lon:num(input.lon),season:season(now,input.lat,input.lon),observed:ok||rok,sourceTime:ok?timestamp(o.time):rok?timestamp(r.time):null};
 }
 function ecology(state,night,stamp=Date.now()){
  const s=state.season||season(stamp,state.lat,state.lon),warm=state.temp!==null&&state.temp>=18&&state.temp<=33,calm=state.wind!==null&&state.wind<18;

@@ -14,22 +14,6 @@ float fbm(vec2 p,float oct){float v=0.,a=.5;mat2 m=mat2(1.6,1.2,-1.2,1.6);
  for(int i=0;i<5;i++){if(float(i)>=oct)break;v+=a*noise(p);p=m*p+vec2(17.3,9.1);a*=.5;}return v;}
 `;
   const FRONT_HELPERS=`
-// One sheet of rain: tall cells, a streak per cell, falling with slant. Returns coverage 0..1.
-float rainSheet(vec2 uv,float scale,float speed,float t,float seed){
- // Slant is horizontal travel / vertical drop in view space. Shear *before*
- // stretching the cells so far streaks and near particles share a direction.
- uv.x+=uv.y*uSlant;
- vec2 p=uv*vec2(scale,scale*.39);
- p.y+=t*speed*scale*.53;
- vec2 c=floor(p),f=fract(p);
- float h=hash(c+seed);
- if(h<.9-.54*uRain)return 0.;
- float x=mix(.18,.82,hash(c+seed+7.));
- float len=mix(.20,.69,hash(c+seed+3.))*(.57+.52*uRain);
- float width=scale*max(.00057,.96/uRes.y);
- float fade=smoothstep(0.,len*.78,f.y)*(1.-smoothstep(len-.043,len,f.y));
- return (1.-smoothstep(.0,width,abs(f.x-x)))*fade*(.39+.61*h);
-}
 // Procedural bolt in screen space; fades inside thick cloud. Returns core, glow in x,y.
 vec2 bolt(vec2 uv,float asp){
  if(uFlash<=0.)return vec2(0.);
@@ -179,6 +163,8 @@ vec4 scene(sampler2D ph,sampler2D mp,vec2 p,vec4 look,vec3 own,float gain,float 
    c+=vec3(.30,.36,.44)*exp(-abs(length(fract(z)-.5)-ag*.46)*30.)*(1.-ag)*step(1.-uRain*.8,s)*flat_*(1.-.7*uNight);}
  }
  c*=mix(1.,.40,smoothstep(0.,.55,under));
+ // wet stone, tiles and leaves are darker and deeper in colour
+ if(uWet>0.)c=mix(c,pow(max(c,0.),vec3(1.22))*.90,uWet*.62*(1.-sky*.6));
  // air between the camera and the place takes the colour of the horizon
  vec3 hz=airAt(g.x*.4);
  float far=1.-d;float f=1.-exp(-far*far*uHaze);c=mix(c,hz,f*(1.-.35*uNight));
@@ -211,68 +197,62 @@ void main(){
   col=mix(cb,col,t);
  }
  col=mix(col,mix(vec3(.55,.46,.34),vec3(.03),uNight),uDust*.30*noise(vec2(uv.x*3.-uTime*.9,uv.y*4.)));
- if(uRain>0.)col=mix(col,mix(vec3(.46,.51,.57),vec3(.035,.045,.062),uNight),uRain*.20*(1.-.4*uv.y));
+ if(uRain>0.){col*=1.-uRain*mix(.24,.10,uNight);col=mix(col,mix(vec3(.40,.45,.51),vec3(.035,.045,.062),uNight),uRain*uRain*.17*(1.-.4*uv.y));}
  vec2 v=uv-.5;col*=1.-dot(v,v)*.34;
  col=enc(col);
  col+=(hash(gl_FragCoord.xy+fract(uTime))-.5)/200.;
  gl_FragColor=vec4(col,1.);
 }`;
+  /* 前面的玻璃。座標一律用 CSS 像素（y 向下），雨絲與水珠的大小不隨畫布解析度改變。
+     遮罩：1＝文字，什麼都不畫；0.5＝介面面板；0＝直接看到景。
+     雨絲看背景決定深淺：亮的天空前面是深色，暗的面板或夜景前面是亮色，白天的小雨才看得見。
+     水珠是小透鏡，裡面是上下顛倒的景：上緣暗、下緣亮。面板底下的內容讀不到，就只畫暗上緣、亮下緣和反光。 */
   const GLASS=`
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
 precision mediump float;
 #endif
-uniform vec2 uRes;uniform float uTime;uniform sampler2D uSky;uniform sampler2D uMask;uniform float uRain;uniform float uSlant;uniform float uLayers;uniform float uFlash;
+uniform vec2 uRes;uniform float uPx;uniform float uTime;uniform sampler2D uSky;uniform sampler2D uMask;uniform float uRain;uniform float uSlant;uniform float uLayers;uniform float uFlash;
 uniform float uBoltX;uniform float uSeed;uniform float uDay;uniform float uFog;uniform float uHeat;
 `+NOISE+FRONT_HELPERS+`
 float sat(float x){return clamp(x,0.,1.);}
-// Rain on the glass, after Martijn Steinrucken's "Heartfelt": one layer of fine static droplets that
-// bloom and fade, plus two layers of sliding drops with a stutter (gravity vs surface tension) that
-// leave a trail of small droplets. The coverage field's gradient gives each drop a lens normal.
 vec3 N13(float p){vec3 p3=fract(vec3(p)*vec3(.1031,.11369,.13787));p3+=dot(p3,p3.yzx+19.19);return fract(vec3((p3.x+p3.y)*p3.z,(p3.x+p3.z)*p3.y,(p3.y+p3.z)*p3.x));}
-float Saw(float b,float t){return smoothstep(0.,b,t)*(1.-smoothstep(b,1.,t));}
-vec2 DropLayer(vec2 uv,float t){
- vec2 UV=uv;uv.y+=t*.75;
- vec2 a=vec2(6.,1.);vec2 grid=a*2.;
- vec2 id=floor(uv*grid);float colShift=N13(id.x).x;uv.y+=colShift;
- id=floor(uv*grid);vec3 n=N13(id.x*35.2+id.y*2376.1);
- vec2 st=fract(uv*grid)-vec2(.5,0.);
- float x=n.x-.5;float y=UV.y*20.;float wiggle=sin(y+sin(y));
- x+=wiggle*(.5-abs(x))*(n.z-.5);x*=.7;
- float ti=fract(t+n.z);y=(Saw(.85,ti)-.5)*.9+.5;
- vec2 p=vec2(x,y);float d=length((st-p)*a.yx);
- float mainDrop=(1.-smoothstep(0.,.4,d));
- float r=sqrt(1.-smoothstep(y,1.,st.y));float cd=abs(st.x-x);
- float trail=1.-smoothstep(.15*r*r,max(.0001,.23*r),cd);float trailFront=smoothstep(-.02,.02,st.y-y);trail*=trailFront*r*r;
- y=UV.y;
- y=fract(y*10.)+(st.y-.5);float dd=length(st-vec2(x,y));float droplets=1.-smoothstep(0.,.3,dd);
- float m=mainDrop+droplets*r*trailFront;
- return vec2(m,trail);
+// one sheet of falling streaks: cell size, speed (px/s), length and half width in CSS px
+float sheet(vec2 P,vec2 cell,float speed,float len,float wid,float dens,float seed){
+ P.x+=P.y*-uSlant;float cx=P.x/cell.x,id=floor(cx);vec3 c=N13(id*7.31+seed*91.7);
+ float y=(P.y-uTime*speed*(.86+.28*c.x))/cell.y+c.y*31.,row=floor(y),f=(y-row)*cell.y;vec3 n=N13(id*3.17+row*17.13+seed*13.);
+ if(n.z>dens)return 0.;
+ float L=len*(.62+.76*n.y),x=abs((cx-id-(.16+.68*n.x))*cell.x),w=wid*(.7+.6*c.z);
+ float along=smoothstep(0.,L*.72,f)*(1.-smoothstep(L-min(7.,L*.22),L,f));
+ return (1.-smoothstep(w*.35,w+.55,x))*along*(.55+.45*n.y);
 }
-float StaticDrops(vec2 uv,float t){
- uv*=30.;vec2 id=floor(uv);uv=fract(uv)-.5;
- vec3 n=N13(id.x*107.45+id.y*3543.654);vec2 p=(n.xy-.5)*.6;float d=length(uv-p);
- float sz=mix(.12,.34,fract(n.x*7.3));   // v407: bead radius varies; most cells stay empty
- float fade=Saw(.025,fract(t*.6+n.z));return (1.-smoothstep(sz*.25,sz,d))*step(.65,fract(n.z*10.))*fade;}
-vec2 Drops(vec2 uv,float t,float l0,float l1,float l2){
- float s=StaticDrops(uv,t)*l0;vec2 m1=DropLayer(uv,t)*l1;vec2 m2=DropLayer(uv*1.85,t)*l2;
- float c=s+m1.x+m2.x;c=smoothstep(.3,1.,c);return vec2(c,max(m1.y*l0,m2.y*l1));}
+// a bead sitting on the pane: local position (−1..1, y down), coverage, shadow
+vec4 bead(vec2 P,float cell,vec2 size,float dens,float seed,out vec2 at){
+ vec2 g=P/cell,id=floor(g);vec3 n=N13(id.x*107.45+id.y*354.65+seed);at=vec2(0.);if(n.z>dens)return vec4(9.,9.,0.,0.);
+ float ph=uTime*.045*(.5+n.x)+n.y*7.,life=fract(ph);vec3 m=N13(id.x*31.7+id.y*77.3+floor(ph)*5.1+seed);
+ float r=mix(size.x,size.y,m.z*m.z)*smoothstep(0.,.05,life)*(1.-smoothstep(.93,1.,life));
+ at=(id+.5+(m.xy-.5)*.6)*cell;vec2 d=(P-at)/max(r,.01);float a=atan(d.y,d.x),k=1.+.09*sin(a*2.+m.x*6.3)+.06*sin(a*3.+m.y*6.3);d.y*=.90;d/=k;
+ float q=length(d),aa=.8/max(r*uPx,.8);
+ return vec4(d,1.-smoothstep(1.-aa,1.+aa*.4,q),(1.-smoothstep(.75,1.45,length(d-vec2(0.,.34)))));
+}
+float pathX(float y,float s){return sin(y*.021+s*6.3)*5.5+sin(y*.057+s*17.)*2.2;}
+// drops that let go and run down in fits and starts, leaving small beads behind
+vec4 runner(vec2 P,float col,float dens,float seed,out vec2 at,out float film){
+ float id=floor(P.x/col);vec3 c=N13(id*13.7+seed);float H=uRes.y/uPx,T=uTime*(.085+.075*c.x)+c.y*9.,k=floor(T),p=T-k;vec3 n=N13(id*5.3+k*11.9+seed);at=vec2(0.);film=0.;
+ if(n.z>dens)return vec4(9.,9.,0.,0.);
+ float go=p+.031*sin(p*31.+n.x*6.3),y=mix(-30.,H+190.,go),r=2.7+2.1*n.y,x0=(id+.24+.52*n.x)*col;
+ at=vec2(x0+pathX(y,n.x),y);vec2 d=(P-at)/r;d.y*=d.y<0.?.60:.92;d.x*=1.+.32*sat(-d.y);float q=length(d),aa=.8/max(r*uPx,.8);
+ float up=at.y-P.y,xt=P.x-x0-pathX(P.y,n.x);
+ if(up>0.&&up<190.){float fade=1.-up/190.;film=(1.-smoothstep(r*.45,r*.85,abs(xt)))*fade*smoothstep(0.,r*2.,up);
+  float s=11.+5.*n.y,ro=floor(P.y/s);vec3 b=N13(ro*3.1+id*7.7+k);float br=(.7+1.1*b.x)*(.45+.55*fade);vec2 e=vec2(xt-(b.y-.5)*r*.7,P.y-(ro+.5+(b.z-.5)*.5)*s)/br;float bq=length(e);
+  if(bq<1.2&&up>r*2.4&&q>1.)return vec4(e,1.-smoothstep(.75,1.05,bq),0.);}
+ return vec4(d,1.-smoothstep(1.-aa,1.+aa*.4,q),(1.-smoothstep(.75,1.45,length(d-vec2(0.,.34)))));
+}
+void over(inout vec3 col,inout float alpha,vec3 c,float a){col=col*(1.-a)+c*a;alpha=alpha*(1.-a)+a;}
 void main(){
- vec2 uv=gl_FragCoord.xy/uRes;float asp=uRes.x/uRes.y;
- float t=uTime*.2;
- // drop field in a centred, aspect-correct space; wind slants the whole pane a little
- vec2 duv=(gl_FragCoord.xy-.5*uRes)/uRes.y*2.1;duv.x+=duv.y*uSlant*.12;
- // mist for any rain; sliding drops only once it rains properly, and never a full curtain of them
- float l0=smoothstep(-.3,1.,uRain)*1.1,l1=smoothstep(.43,1.,uRain)*.73,l2=smoothstep(.25,.8,uRain)*.65;
- vec2 c=uRain>0.?Drops(duv,t,l0,l1,l2):vec2(0.);
- vec2 e=vec2(.0015,0.);
- vec2 nrm=uRain>0.&&c.x>.001?vec2(Drops(duv+e,t,l0,l1,l2).x-c.x,Drops(duv+e.yx,t,l0,l1,l2).x-c.x):vec2(0.);
- float m=c.x;vec2 off=clamp(nrm*.45,vec2(-.063),vec2(.063));
- vec3 col=vec3(0.);float alpha=0.;
- // v407: mask alpha 1 = text (nothing drawn over it); ~.5 = a UI glass panel. The scene behind a drop
- // that sits on a dark panel is that panel, not the bright sky, so there the drop is a clear lens:
- // a highlight and a thin rim only. Painting sky through it made white specks all over the panels.
+ vec2 uv=gl_FragCoord.xy/uRes;float asp=uRes.x/uRes.y;vec2 P=vec2(gl_FragCoord.x,uRes.y-gl_FragCoord.y)/uPx,W=uRes/uPx;
+ float t=uTime*.2;vec3 col=vec3(0.);float alpha=0.;
  float cover=texture2D(uMask,uv).a;float hide=smoothstep(.62,.85,cover);float panel=smoothstep(.18,.38,cover)*(1.-hide);
  // 1. heat shimmer: a wavering copy of the scene low in the frame (hot air rising off the ground)
  if(uHeat>0.){
@@ -281,38 +261,43 @@ void main(){
   vec3 sh=texture2D(uSky,clamp(uv+wob,.001,.999)).rgb;
   float sa=band*.55*uHeat;col+=sh*sa;alpha+=sa;
  }
- // 2. rain streaks + typhoon bands, in front of the app
- if(uRain>0.){
-  vec2 ruv=vec2(uv.x*asp,uv.y);
-  float r=rainSheet(ruv,36.,1.9,t,2.)*.85;
-  if(uLayers>1.)r+=rainSheet(ruv,19.,2.6,t,3.);
-  if(uLayers>2.)r+=rainSheet(ruv,64.,1.3,t,1.)*.55;
-  r=sat(r*(.5+.7*uRain));
-  float bands=abs(uSlant)>1.?smoothstep(.45,.75,fbm(vec2(uv.x*1.6+uv.y*uSlant*.5-t*.9,uv.y*.6+t*.15),3.))*.35*uRain:0.;
-  vec3 rainCol=mix(vec3(.55,.6,.68),vec3(.9,.93,.96),uDay)+uFlash*.5;
-  float ra=r*mix(.085,.26,uRain)*(1.-.72*panel);col=col*(1.-ra)+rainCol*ra;alpha=alpha*(1.-ra)+ra;
-  vec3 bandCol=mix(vec3(.3,.34,.38),vec3(.8,.84,.88),uDay);col=col*(1.-bands)+bandCol*bands;alpha=alpha*(1.-bands)+bands;
+ if(uRain>0.&&hide<.99){
+  float R=uRain,soft=smoothstep(.20,.80,R);vec3 bg=texture2D(uSky,uv).rgb;float Lb=mix(dot(bg,vec3(.30,.59,.11)),.20,panel),bright=smoothstep(.35,.43,Lb);
+  // 2. streaks: far, middle, near
+  float v=mix(.72,1.06,soft),a=sheet(P,vec2(7.,74.),560.*v,mix(7.,21.,soft),.42,mix(.10,.76,R),1.)*.74;
+  a=max(a,sheet(P,vec2(19.,178.),900.*v,mix(12.,56.,soft),.62,mix(.08,.72,R),2.));
+  if(uLayers>1.)a=max(a,sheet(P+vec2(3.,0.),vec2(12.,120.),720.*v,mix(9.,35.,soft),.5,mix(.06,.76,R),3.)*.88);
+  if(uLayers>2.)a=max(a,sheet(P,vec2(58.,430.),1380.*v,mix(22.,138.,soft),1.2,mix(-.06,.70,R),4.)*.74);
+  if(R>.7)a=max(a,sheet(P,vec2(5.2,58.),760.,30.,.40,(R-.62)*2.1,5.)*.70);
+  vec3 lit=mix(vec3(.50,.58,.70),vec3(.86,.92,.99),uDay)+uFlash*.4,shade=mix(vec3(.13,.17,.23),mix(vec3(.16,.21,.28),vec3(.37,.42,.49),smoothstep(.50,.80,Lb)),uDay);
+  float sa=a*mix(mix(.40,.58,uDay),.60,bright)*mix(1.,.58,panel)*mix(.86,1.16,R);
+  over(col,alpha,mix(lit,shade,bright),sat(sa));
+  float bands=abs(uSlant)>1.?smoothstep(.45,.75,fbm(vec2(uv.x*1.6+uv.y*uSlant*.5-t*.9,uv.y*.6+t*.15),3.))*.35*R:0.;
+  over(col,alpha,mix(vec3(.3,.34,.38),vec3(.74,.78,.82),uDay),bands);
+  // 3. water on the pane
+  vec2 at,at2;float film=0.;vec4 d=bead(P,17.,vec2(.6,1.7),mix(.16,.46,R),3.,at);
+  vec4 e=bead(P+vec2(7.,11.),43.,vec2(1.6,4.3),mix(.10,.44,R),8.,at2);if(e.z>=d.z&&e.x<8.){d=vec4(e.xyz,max(d.w,e.w));at=at2-vec2(7.,11.);}
+  if(R>.30){float fl;vec4 u=runner(P,64.,smoothstep(.30,1.,R)*.62,21.,at2,fl);film=fl;if(u.z>.01){d=vec4(u.xyz,max(d.w,u.w));at=at2;}
+   if(uLayers>1.&&R>.5){u=runner(P+vec2(31.,0.),83.,smoothstep(.5,1.,R)*.55,47.,at2,fl);film=max(film,fl);if(u.z>.01){d=vec4(u.xyz,max(d.w,u.w));at=at2-vec2(31.,0.);}}}
+  over(col,alpha,mix(vec3(.05,.07,.10),bg*.72,1.-panel),film*mix(.10,.16,panel));
+  over(col,alpha,vec3(.02,.03,.05),d.w*(1.-d.z)*mix(.20,.26,panel));
+  if(d.z>.01){
+   vec2 l=d.xy;float q=length(l),z=sqrt(max(0.,1.-min(q*q,1.)));vec2 c=vec2(at.x/W.x,1.-at.y/W.y);
+   vec3 in_=texture2D(uSky,clamp(c+vec2(-l.x*.24,l.y*.17),.002,.998)).rgb;               // the scene, upside down
+   vec3 w=in_*mix(.62,1.20,smoothstep(-.9,.9,l.y));w*=1.-.50*smoothstep(.72,1.,q)*(1.-smoothstep(.1,.9,l.y));
+   w+=mix(vec3(.10,.13,.18),vec3(.34,.37,.40),uDay)*smoothstep(.35,.95,l.y)*smoothstep(.45,.85,q);
+   float spec=exp(-dot(l-vec2(-.34,-.40),l-vec2(-.34,-.40))*26.);w+=vec3(.95,.98,1.)*spec*mix(.45,.9,uDay)+uFlash*.35;
+   // on a panel: dark crown, bright foot, a glint — the panel itself shows through the middle
+   float crown=smoothstep(.05,-.85,l.y)*smoothstep(.25,.95,q),foot=smoothstep(.05,.85,l.y)*smoothstep(.35,.92,q);float pa=sat(crown*.42+foot*.58+spec*.95+.07);
+   vec3 pc=mix(vec3(.02,.04,.07),vec3(.80,.89,1.)*mix(.72,1.,uDay),sat((foot*.58+spec*.95+.03)/max(pa,.01)));
+   over(col,alpha,mix(w,pc,panel),d.z*mix(.90,pa,panel));
+  }
  }
- // 3. drops on the glass: each one a small lens showing the scene behind, inverted and shrunk, with a
- //    highlight on the sun side; trails wipe a thin film that slightly darkens the pane
- if(uRain>0.&&m>.01){
-  vec3 bg=texture2D(uSky,clamp(uv+off*vec2(1.,-1.),.001,.999)).rgb;
-  // a drop is only the scene bent through it: no grey fill, a thin rim and one small highlight
-  vec3 dc=bg*(1.04+uDay*.08)+vec3(.9,.95,1.)*pow(sat(dot(normalize(vec3(nrm*10.,.5)),normalize(vec3(-.4,.55,.7)))),18.)*(.35+.25*uDay)+uFlash*.25;
-  dc+=smoothstep(.012,.03,length(off))*(.025+.06*uDay);
-  float da=smoothstep(.05,.5,m)*(.47+.37*uRain);
-  float sp=pow(sat(dot(normalize(vec3(nrm*10.,.5)),normalize(vec3(-.4,.55,.7)))),18.);
-  float rim=smoothstep(.012,.03,length(off));
-  vec3 dcP=mix(vec3(.05,.08,.12),vec3(.9,.95,1.),sat(sp*1.4));float daP=smoothstep(.05,.5,m)*sat(sp*.85+rim*.16);
-  dc=mix(dc,dcP,panel);da=mix(da,daP,panel);
-  col=col*(1.-da)+dc*da;alpha=alpha*(1.-da)+da;
- }
- if(uRain>0.&&c.y>.01){float ta=c.y*.08;col=col*(1.-ta)+vec3(.55,.6,.68)*ta;alpha=alpha*(1.-ta)+ta;}
  // 4. fog: drifting mist banks between the viewer and the scene
  if(uFog>0.){
   float mist=fbm(vec2(uv.x*2.2+t*.05,uv.y*3.-t*.02),4.)*.6+fbm(vec2(uv.x*5.+t*.09,uv.y*7.),3.)*.4;
   float fa=smoothstep(.38,.72,mist)*uFog*(.16+.34*(1.-uv.y))*(1.-.72*panel);
-  vec3 fc=mix(vec3(.1,.12,.15),vec3(.86,.89,.92),uDay);col=col*(1.-fa)+fc*fa;alpha=alpha*(1.-fa)+fa;
+  over(col,alpha,mix(vec3(.1,.12,.15),vec3(.86,.89,.92),uDay),fa);
  }
  // 5. lightning bolt in front of everything
  vec2 bl=bolt(uv,asp);
@@ -324,7 +309,7 @@ void main(){
 }`;
   let canvas=null,gl=null,prog=null,U={},w=1,h=1,scale=.66,lost=false,failed=false;
   // glass plane (front): its own context; the sky canvas is uploaded as a texture while it rains
-  let gcanvas=null,ggl=null,gprog=null,GU={},gtexSky=null,gtexMask=null,gfailed=false,glassOn=false,maskSrc=null,maskDirty=true;
+  let gcanvas=null,ggl=null,gprog=null,GU={},gtexSky=null,gtexMask=null,gfailed=false,glassOn=false,maskSrc=null,maskDirty=true,drawn=false;
   function compile(g,type,src){const s=g.createShader(type);g.shaderSource(s,src);g.compileShader(s);if(!g.getShaderParameter(s,g.COMPILE_STATUS)){const e=g.getShaderInfoLog(s);g.deleteShader(s);throw Error(e)}return s}
   function program(g,frag,names){const p=g.createProgram();g.attachShader(p,compile(g,g.VERTEX_SHADER,VERT));g.attachShader(p,compile(g,g.FRAGMENT_SHADER,frag));g.linkProgram(p);
     if(!g.getProgramParameter(p,g.LINK_STATUS))throw Error(g.getProgramInfoLog(p));g.useProgram(p);
@@ -386,7 +371,7 @@ void main(){
       const fx=document.getElementById('wxfx');if(fx)document.body.insertBefore(gcanvas,fx);else document.body.appendChild(gcanvas);
       ggl=gcanvas.getContext('webgl',{alpha:true,antialias:false,depth:false,stencil:false,premultipliedAlpha:true,powerPreference:'low-power'});
       if(!ggl)throw Error('no webgl (glass)');
-      const r=program(ggl,GLASS,['uRes','uTime','uSky','uMask','uRain','uSlant','uLayers','uFlash','uBoltX','uSeed','uDay','uFog','uHeat']);gprog=r.p;GU=r.u;
+      const r=program(ggl,GLASS,['uRes','uPx','uTime','uSky','uMask','uRain','uSlant','uLayers','uFlash','uBoltX','uSeed','uDay','uFog','uHeat']);gprog=r.p;GU=r.u;
       gtexSky=texture(ggl,0);gtexMask=texture(ggl,1);ggl.uniform1i(GU.uSky,0);ggl.uniform1i(GU.uMask,1);
       ggl.enable(ggl.BLEND);ggl.blendFunc(ggl.ONE,ggl.ONE_MINUS_SRC_ALPHA);ggl.pixelStorei(ggl.UNPACK_FLIP_Y_WEBGL,true);
       gcanvas.addEventListener('webglcontextlost',e=>{e.preventDefault();glassOn=false;gfailed=true;gcanvas.style.display='none'},false);
@@ -397,7 +382,7 @@ void main(){
     try{
       canvas=document.createElement('canvas');canvas.id='nature-sky-gl';canvas.setAttribute('aria-hidden','true');
       const sky=document.getElementById('nature-sky');if(sky)document.body.insertBefore(canvas,sky);else document.body.appendChild(canvas);
-      canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;api.ok=false;show(false)},false);
+      canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;drawn=false;api.ok=false;show(false)},false);
       canvas.addEventListener('webglcontextrestored',()=>{try{lost=false;setup();api.ok=true;resize(w,h,quality);maskDirty=true;if(root.WxFx)root.WxFx.refresh()}catch(e){fail(e)}},false);
       setup();api.ok=true;setupGlass();
     }catch(e){fail(e)}
@@ -412,11 +397,11 @@ void main(){
     const dpr=Math.min(root.devicePixelRatio||1,theatre?2.4:1.5);
     scale=Math.min(dpr*(level==='subtle'?.62:level==='balanced'?.82:1),
       Math.sqrt((theatre?(level==='subtle'?520000:level==='balanced'?1000000:1900000):(level==='subtle'?230000:level==='balanced'?380000:620000))/(w*h)));
-    if(!canvas)return;
+    drawn=false;if(!canvas)return;
     canvas.style.width=w+'px';canvas.style.height=h+'px';
     canvas.width=Math.max(2,Math.round(w*scale));canvas.height=Math.max(2,Math.round(h*scale));
     if(gl)gl.viewport(0,0,canvas.width,canvas.height);
-    if(gcanvas){gcanvas.style.width=w+'px';gcanvas.style.height=h+'px';const gs=Math.min(level==='subtle'?.75:level==='balanced'?1:Math.min(1.35,root.devicePixelRatio||1),Math.sqrt((level==='subtle'?300000:level==='balanced'?540000:920000)/(w*h)));gcanvas.width=Math.max(2,Math.round(w*gs));gcanvas.height=Math.max(2,Math.round(h*gs));if(ggl)ggl.viewport(0,0,gcanvas.width,gcanvas.height)}
+    if(gcanvas){gcanvas.style.width=w+'px';gcanvas.style.height=h+'px';const gs=Math.min(level==='subtle'?.85:level==='balanced'?1.2:Math.min(1.5,root.devicePixelRatio||1),Math.sqrt((level==='subtle'?300000:level==='balanced'?540000:920000)/(w*h)));gcanvas.width=Math.max(2,Math.round(w*gs));gcanvas.height=Math.max(2,Math.round(h*gs));if(ggl)ggl.viewport(0,0,gcanvas.width,gcanvas.height)}
   }
   function setMask(cv){maskSrc=cv;maskDirty=true}
   function show(on){if(canvas)canvas.style.display=on?'':'none';if(!on&&gcanvas){gcanvas.style.display='none';glassOn=false}}
@@ -431,7 +416,7 @@ void main(){
     const moon=s.moonUp||0;key=mixv(key,[.016+.030*moon,.026+.044*moon,.062+.078*moon],night);amb=mixv(amb,[.013,.021,.052],night);
     const dim=1-.34*rain-.24*stormy;key=key.map(v=>v*dim);amb=amb.map(v=>v*(1-.20*stormy));
     return{key,amb,night,dusk,sat:(1.06-.26*gray-.16*rain-.10*stormy)*(1-.38*night),side:(.95-.8*gray)*(1-.4*night),
-      haze:(.08+.26*ramp(.75,1,(s.humidity||60)/100)+.16*gray+.20*dusk+.85*rain+(m==='heat'?.35:0)+(m==='typhoon'?.8:0)),
+      haze:(.08+.26*ramp(.75,1,(s.humidity||60)/100)*(1-.6*Math.min(1,rain*2.5))+.16*gray+.20*dusk+.10*rain+.52*rain*rain*rain+(m==='heat'?.35:0)+(m==='typhoon'?.8:0)),
       fog:m==='fog'?.95:clamp(s.fog||0,0,.35)*.8,dust:m==='wind'?.6:m==='typhoon'?.45:0,snow:m==='snow'?1:0,wet:m==='snow'?0:clamp(rain*1.6,0,1)};
   }
   /* Which photographed sky belongs to this moment. */
@@ -448,6 +433,8 @@ void main(){
   function render(s){
     if(!gl||lost||!api.ok)return false;clock=s.time||0;
     if(!now||!skyNow)return false;
+    // 下雨時每格都要畫的是玻璃上的雨；後面的景幾乎不動，隔一格重畫就好（s.hold）。
+    if(s.hold&&drawn&&glassOn){renderGlass(s,clamp(s.rain||0,0,1),clamp(s.slant||0,-1.6,1.6),true);return true}
     const ph=s.moonPhase||0,ha=(s.hourAngle||0)-ph*Math.PI*2,moonEl=8+Math.cos(ha)*30,L=light({...s,moonUp:(.5-.5*Math.cos(ph*Math.PI*2))*ramp(2,14,moonEl)*(1-.8*clamp(s.cover||0,0,1))}),C=s.camera,fade=(at,len)=>s.still?1:clamp((clock-at)/len,0,1),swap=before?fade(have.sceneAt,1.5):1,sk=fade(have.swapAt,2.6);
     if(before&&swap>=1)before=null;
     const f3=(n,v)=>gl.uniform3f(U[n],v[0],v[1],v[2]),f4=(n,v)=>gl.uniform4f(U[n],v[0],v[1],v[2],v[3]);
@@ -464,20 +451,20 @@ void main(){
     gl.uniform1f(U.uWind,clamp((s.wind||0)/20,0,6));gl.uniform2f(U.uCloudOffset,s.cloudX||0,s.cloudZ||0);gl.uniform1f(U.uHumidity,clamp((s.humidity||0)/100,0,1));
     gl.uniform1f(U.uFlash,clamp(s.flash||0,0,1));gl.uniform1f(U.uBoltX,s.boltX==null?.5:s.boltX);gl.uniform1f(U.uSeed,(s.boltSeed||0)+1);
     f4('uMoon',[C.gazeMid+Math.sin(ha)*12,moonEl,ph,L.night*ramp(2,9,moonEl)]);
-    gl.drawArrays(gl.TRIANGLES,0,3);
+    gl.drawArrays(gl.TRIANGLES,0,3);drawn=true;
     renderGlass(s,rain,slant);
     return true;
   }
   // Drops on the front glass, refracting the sky frame just rendered. Off (and hidden) when dry.
-  function renderGlass(s,rain,slant){
+  function renderGlass(s,rain,slant,held){
     const flash=Math.max(0,Math.min(1,s.flash||0)),fog=s.mode==='fog'?.75:Math.max(0,Math.min(.35,s.fog||0)),heat=s.heat?1:0;
     const want=(rain>0||flash>0||fog>0||heat>0)&&!!ggl&&!gfailed&&s.glass!==false;
     if(want!==glassOn){glassOn=want;if(gcanvas)gcanvas.style.display=want?'':'none'}
     if(!want)return;
-    ggl.activeTexture(ggl.TEXTURE0);ggl.bindTexture(ggl.TEXTURE_2D,gtexSky);ggl.texImage2D(ggl.TEXTURE_2D,0,ggl.RGB,ggl.RGB,ggl.UNSIGNED_BYTE,canvas);
+    ggl.activeTexture(ggl.TEXTURE0);ggl.bindTexture(ggl.TEXTURE_2D,gtexSky);if(!held)ggl.texImage2D(ggl.TEXTURE_2D,0,ggl.RGB,ggl.RGB,ggl.UNSIGNED_BYTE,canvas);
     ggl.activeTexture(ggl.TEXTURE1);ggl.bindTexture(ggl.TEXTURE_2D,gtexMask);
     if(maskDirty){maskDirty=false;if(maskSrc)ggl.texImage2D(ggl.TEXTURE_2D,0,ggl.RGBA,ggl.RGBA,ggl.UNSIGNED_BYTE,maskSrc);else ggl.texImage2D(ggl.TEXTURE_2D,0,ggl.RGBA,1,1,0,ggl.RGBA,ggl.UNSIGNED_BYTE,new Uint8Array([0,0,0,0]))}
-    ggl.uniform2f(GU.uRes,gcanvas.width,gcanvas.height);ggl.uniform1f(GU.uTime,s.time||0);ggl.uniform1f(GU.uRain,rain);ggl.uniform1f(GU.uSlant,slant);
+    ggl.uniform2f(GU.uRes,gcanvas.width,gcanvas.height);ggl.uniform1f(GU.uPx,gcanvas.width/w);ggl.uniform1f(GU.uTime,s.time||0);ggl.uniform1f(GU.uRain,rain);ggl.uniform1f(GU.uSlant,slant);
     ggl.uniform1f(GU.uLayers,s.level==='subtle'?1:s.level==='balanced'?2:3);ggl.uniform1f(GU.uFlash,flash);
     ggl.uniform1f(GU.uBoltX,s.boltX==null?.5:s.boltX);ggl.uniform1f(GU.uSeed,(s.boltSeed||0)+1);ggl.uniform1f(GU.uDay,Math.max(0,Math.min(1,(s.elevation+8)/20)));ggl.uniform1f(GU.uFog,fog);ggl.uniform1f(GU.uHeat,heat);
     ggl.clearColor(0,0,0,0);ggl.clear(ggl.COLOR_BUFFER_BIT);ggl.drawArrays(ggl.TRIANGLES,0,3);

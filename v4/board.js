@@ -145,7 +145,6 @@ void main(){
   for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){ivec2 q=c+ivec2(i,j);if(q.x<0||q.y<0||q.x>=uDim.x||q.y>=uDim.y)continue;vec4 t=uTile[q.y*uDim.x+q.x];if(t.y<.01)continue;
     vec2 m=uGrid.xy+(vec2(q)+.5)*uGrid.zw;float d=max(rr(vBoard-m,uCell,11.),0.);vec3 A=t.z>8.?vec3(1.,.70,.28):accent(t.z);g+=A*A*t.y*(exp(-d/5.)*.55+exp(-d/14.)*.17);}
   for(int i=0;i<4;i++){float d=length(vBoard-uRip[i].xy),k=d-uRip[i].z*430.;g+=vec3(.42,.75,1.)*uRip[i].w*exp(-k*k/420.)*exp(-uRip[i].z*2.8)*.42;}
-  if(uWet>.02){vec2 q=vBoard/21.,cc=floor(q);float r=h21(cc),ph=fract(uTm*(.7+r*.4)+r*5.);vec2 f=fract(q)-.5;float d=length(f);g+=vec3(.5,.7,.9)*step(h21(cc+floor(uTm*(.7+r*.4)+r*5.)),uWet)*exp(-pow((d-ph*.45)*24.,2.))*(1.-ph)*.16;}
   float edge=1.-smoothstep(-26.,0.,rr(vBoard,uHalf,26.));
   g*=edge;s*=edge;o=vec4(pow(g,vec3(.62))*.9,clamp(s,0.,.85));
 }`;
