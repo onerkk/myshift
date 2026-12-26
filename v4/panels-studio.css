@@ -185,7 +185,7 @@ html body.v4 .wx-detail .v4-wxsheet .v4-hrow.now{box-shadow:inset 3px 0 0 #ffcf8
 }
 @media(max-width:369px){
   html body.v4 #mr .v4-sheet .v4-sheet-nav button svg{display:none}
-  html:lang(id) body.v4 #mr .v4-sheet .v4-sheet-nav button{gap:2px;font-size:clamp(.72rem,3.6vw,.86rem)}
+  html:lang(id) body.v4 #mr .v4-sheet .v4-sheet-nav button{gap:2px;font-size:clamp(.72rem,3.6vw,.86rem)}html:lang(id) body.v4 #mr .v4-sheet .v4-sheet-nav .i3{--is:19px!important}
   html body.v4 #mr .v4-sheet .v4-ev{gap:5px;padding:7px!important}
   html body.v4 #mr .v4-sheet .v4-ev-emoji{width:30px;height:32px}
   html body.v4 .wx-detail .v4-wxsheet .v4-hrow{font-size:.74rem;gap:2px;padding:5px 4px}
