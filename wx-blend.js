@@ -229,7 +229,7 @@ function outlook(wx,now=Date.now(),gauge=wx&&wx.gauge){
   // 沒有雨時外推是「無效值」，資料中斷時也是；回波也讀不到就不下結論
   if(!mm&&dbz===null)return {state:'unknown',ground,chance:null,strong:false,at:next?next.at:null,until:next?next.at+HOUR:null,echoAt:null};
   // 外推的前兩級（0.05、0.5 mm）同時用來加減分；回波缺席時用外推推回大約幾級
-  const level=mm===null?null:rank([.05,.5],mm),base=SEEN[ground][dbz===null?level:rank(ECHO,dbz)],odds=base/(100-base)*Math.exp(level===null?0:NUDGE[ground][level]);
+  const level=mm===null?null:rank([.05,.5],mm),base=SEEN[ground][dbz===null?level:rank(ECHO,dbz)],odds=base/(100-base)*Math.exp((level===null?0:NUDGE[ground][level])+(ground==='none'?0:official().sofar(ground,gauge&&gauge.rain1h)));
   const chance=Math.round(100*odds/(1+odds)),strong=dbz!==null&&dbz>=40&&(mm===null||mm>=1);
   return {state:chance>=60||strong?'wet':chance>=35?'maybe':chance>=20?'slight':'dry',ground,chance:strong?Math.max(75,chance):chance,strong,at:next?next.at:null,until:next?next.at+HOUR:null,echoAt:echo?echo.at:null};
 }

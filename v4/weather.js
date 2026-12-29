@@ -129,11 +129,11 @@ window.wxHtml=function(){
 /* 接下來一小時會不會下雨。有雷達推估（radar/nowcast.js）時說得出大約幾分鐘後，和立體雷達頁同一套算法、同一句話；
    還沒載入或抓不到時，用氣象署雷達外推＋附近雨量站現在是乾是濕。都沒有就不下結論，請使用者打開雷達看。 */
 function nextHour(d,now,zh){
-  const gauge=_stationHere(d)?.rainObservation,ground=now.stationWet?'now':typeof WxOfficial!=='undefined'?WxOfficial.ground(gauge):'none',next=d.outlook&&d.outlook.next&&Date.now()-d.outlook.next.at<45*60000?d.outlook.next:null;
+  const gauge=_stationHere(d)?.rainObservation,O=typeof WxOfficial!=='undefined'?WxOfficial:null,near=O?O.ground(gauge):'none',ground=now.stationWet?'now':near,sofar=near==='none'?0:O.sofar(ground,gauge.rain1h),next=d.outlook&&d.outlook.next&&Date.now()-d.outlook.next.at<45*60000?d.outlook.next:null;
   const lat=num(d.lat),lon=num(d.lon);
   // 「現在有沒有雨」還看了氣象站的文字和前幾次讀數；留給雷達頁用，兩頁才不會一個說在下、一個說剛停
   try{localStorage.setItem('_rainNow',JSON.stringify({ts:Date.now(),lat,lon,wet:!!now.stationWet}))}catch(e){}
-  const live=window.MyShiftNowcast&&lat!==null&&lon!==null?MyShiftNowcast.read(lat,lon,ground==='now'):null,r=live&&RadarField.settle(live,{ground,mm:next?next.value||0:null});
+  const live=window.MyShiftNowcast&&lat!==null&&lon!==null?MyShiftNowcast.read(lat,lon,ground==='now'):null,r=live&&RadarField.settle(live,{ground,sofar,mm:next?next.value||0:null});
   if(r)return{wet:r.level==='wet',text:RadarField.say(r,zh).main};
   const s=typeof WxBlend!=='undefined'?WxBlend.outlook(d,Date.now(),gauge):null;return{wet:!!s&&s.state==='wet',text:soonText(s,zh,now.stationWet)};
 }
@@ -145,7 +145,7 @@ function soonText(s,zh,raining){
   const again=s.ground==='past'||s.ground==='now';
   if(s.state==='wet')return again?(zh?`<span>雨剛停，</span>${h}<span>很可能再下</span>`:'Baru reda, kemungkinan hujan lagi'):(zh?`${h}<span>很可能下雨</span>`:'Kemungkinan besar hujan dalam 1 jam');
   if(s.state==='maybe')return again?(zh?`<span>雨剛停，</span>${h}<span>可能再下</span>`:'Baru reda, mungkin hujan lagi'):(zh?`${h}<span>可能下雨</span>`:'Mungkin hujan dalam 1 jam');
-  if(s.state==='slight')return again?(zh?'<span>雨剛停，</span><span>應該不會再下</span>':'Baru reda, sepertinya tidak hujan lagi'):(zh?`${h}<span>頂多飄幾滴雨</span>`:'1 jam ke depan paling gerimis');
+  if(s.state==='slight')return again?(zh?'<span>雨剛停，</span><span>多半不會再下</span>':'Baru reda, mungkin tidak hujan lagi'):(zh?`${h}<span>頂多飄幾滴雨</span>`:'1 jam ke depan paling gerimis');
   return zh?`${h}<span>應該不會下雨</span>`:'1 jam ke depan sepertinya kering';
 }
 /* 每個數字從哪裡來、多新；以及用實測算出來的平均誤差（計算方式見 scripts/accuracy/README.md）。 */
@@ -165,7 +165,7 @@ function sourcesHtml(d,now,updated,zh){
       <p>${zh?'8 個測站（鹽水、新營、臺南、嘉義、臺中、臺北、花蓮、臺東），2025/11/29–2026/8/18。雨量站最小刻度 0.5 mm，毛毛雨可能沒算到。':'8 stasiun, 29/11/2025–18/8/2026. Gerimis di bawah 0,5 mm mungkin tidak terukur.'}</p></details>`:'');
 }
 /* 雷達縮圖：最新一張 RainViewer 實測疊在立體地形上，同時推估接下來一小時。只在天氣頁打開時才載入；失敗就只顯示地形 */
-const PARTS=['./radar/field.js?v=467','./radar/nowcast.js?v=466'];let parts=null,looked=0;
+const PARTS=['./radar/field.js?v=468','./radar/nowcast.js?v=466'];let parts=null,looked=0;
 const part=src=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=()=>{e.remove();no(new Error(src))};document.head.appendChild(e)});
 function radarThumb(lat,lon){
   const n=64,ok=lat!==null&&lon!==null,x=ok?(lon+180)/360*n-53:-1,y=ok?(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2*n-27.125:-1,inside=x>0&&x<1&&y>0&&y<1;
@@ -210,7 +210,7 @@ window.rCal=function(){
   }else if(UI_TAB==='weather'){
     content=`${opt(window.wxAlertHtml)}${wxHtml()}<button type="button" class="v4-root x-card x-row x-solo" data-a="prefs">${obj('bell',44,uiIcon('bell',22))}<span><strong>${zh?'天氣與警報設定':'Pengaturan cuaca'}</strong><small>${zh?'選擇要提醒的災防與天氣項目':'Pilih peringatan yang ingin diterima'}</small></span>${uiIcon('chevron',16)}</button>${opt(window.notifyCtaHtml)}`;
   }else if(UI_TAB==='more'){
-    content=`${fbBarHtml()}${uiMoreHtml(S.yr,S.mo)}<p class="app-version">${t('app')} · v467</p>`;
+    content=`${fbBarHtml()}${uiMoreHtml(S.yr,S.mo)}<p class="app-version">${t('app')} · v468</p>`;
   }else{
     content=uiTodayPageHtml();
   }

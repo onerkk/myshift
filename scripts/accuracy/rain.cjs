@@ -31,7 +31,7 @@ function answers(now,past,after,shots,lag){
   const made=new Map(),near=[...past.values()].filter(y=>y.r10!==null&&y.r1!==null),out=[];
   for(const x of after.values()){
     if(x.r1===null)continue;let y=null,d=10;for(const q of near){if(q.id===x.id||Math.abs(q.la-x.la)>.1||Math.abs(q.lo-x.lo)>.1)continue;const e=km(x,q);if(e<d){d=e;y=q}}if(!y)continue;
-    const b=F.block(x.la,x.lo);if(b.x0<52||b.y0<26||b.x0+b.w>55||b.y0+b.h>29)continue;const r={id:x.id,la:x.la,lo:x.lo,now,ground:y.r10>0?'now':y.r1>0?'past':'dry',real:x.r1,state:null,rank:0};
+    const b=F.block(x.la,x.lo);if(b.x0<52||b.y0<26||b.x0+b.w>55||b.y0+b.h>29)continue;const r={id:x.id,la:x.la,lo:x.lo,now,ground:y.r10>0?'now':y.r1>0?'past':'dry',got:y.r1,real:x.r1,state:null,rank:0};
     if(shots){const k=[b.x0,b.y0,b.w,b.h].join();if(!made.has(k)){const fr=shots.map((s,i)=>({minutes:[-30,-10,0][i],data:crop(s,b)}));made.set(k,{fr,m:F.motion(fr,b.n)})}
       const {fr,m}=made.get(k),v=F.answer(F.series(fr,m,b.n,b.x,b.y,b.k,lag,lag+62,2),lag,r.ground==='now'?true:null),last=fr[2].data,p=(b.y|0)*b.n+(b.x|0);let z=0;for(const o of [0,1,-1,b.n,-b.n])z=Math.max(z,last[p+o]||0);
       Object.assign(r,{state:v.state,start:v.start,peak:v.peak||0,rank:cut(PEAK,v.peak||0),dbz:z?F.dec(z):-99})}
@@ -48,16 +48,21 @@ async function history(days){
     for(const x of s.split('<Station>').slice(1)){const q=k=>(new RegExp(`<${k}>([^<]*)`).exec(x)||[])[1],w=x.slice(x.indexOf('WGS84'));if(sec(q('DateTime'))!==t)continue;o.set(q('StationId'),{id:q('StationId'),la:+/<StationLatitude>([^<]*)/.exec(w)[1],lo:+/<StationLongitude>([^<]*)/.exec(w)[1],r10:mm(x,'Past10Min'),r1:mm(x,'Past1hr')})}return o};
   const end=Math.floor((Date.now()/1000-4500)/3600)*3600,todo=[];for(let t=end-days*86400;t<=end;t+=3600)if(!done.has(t))todo.push(t);
   console.log('要算',todo.length,'個時刻，已有',done.size);let miss=0,k=0;
-  const work=async()=>{while(todo.length){const now=todo.shift(),last=now-20*MIN;try{const [p,a,...s]=await Promise.all([gauge(now-10*MIN),gauge(now+60*MIN),radar(last-30*MIN),radar(last-10*MIN),radar(last)]);const R=answers(now,p,a,s,20);if(R.length)fs.appendFileSync(file,R.map(r=>JSON.stringify({now:r.now,id:r.id,g:r.ground,s:r.state,k:r.rank,z:Math.round(r.dbz),o:r.real})).join('\n')+'\n')}catch(e){miss++}if(++k%24===0)console.log(hm(now),k)}};
+  const work=async()=>{while(todo.length){const now=todo.shift(),last=now-20*MIN;try{const [p,a,...s]=await Promise.all([gauge(now-10*MIN),gauge(now+60*MIN),radar(last-30*MIN),radar(last-10*MIN),radar(last)]);const R=answers(now,p,a,s,20);if(R.length)fs.appendFileSync(file,R.map(r=>JSON.stringify({now:r.now,id:r.id,g:r.ground,s:r.state,k:r.rank,z:Math.round(r.dbz),y:r.got,o:r.real})).join('\n')+'\n')}catch(e){miss++}if(++k%24===0)console.log(hm(now),k)}};
   await Promise.all([work(),work(),work()]);if(miss)console.log('缺檔',miss,'個時刻');
   const R=fs.readFileSync(file,'utf8').split('\n').filter(Boolean).map(l=>JSON.parse(l)),pct=q=>q.length?`${Math.round(100*q.filter(r=>r.o>0).length/q.length)}% (${q.length})`:'—';
   console.log(`\n${R.length} 次對照，${new Set(R.map(r=>r.now)).size} 個時刻，${pct(R)} 有雨\n\nradar/field ODDS（官方回波；RainViewer 的差別用 table 量了再加）`);
   for(const g of ['dry','past','now','none'])for(const s of ['dry','graze','soon','raining','gauge']){const q=R.filter(r=>r.s===s&&(g==='none'||r.g===g));if(q.length>20)console.log('  '+(g+' '+s).padEnd(14)+(s==='soon'||s==='raining'?[0,1,2,3,4].map(k=>pct(q.filter(r=>r.k===k)).padEnd(13)).join(''):pct(q)))}
   console.log('\nwx-blend SEEN：上空回波 <10、10、20、≥30 dBZ');for(const g of ['dry','past','now','none'])console.log('  '+g.padEnd(6)+[0,1,2,3].map(k=>pct(R.filter(r=>(g==='none'||r.g===g)&&cut([10,20,30],r.z)===k)).padEnd(14)).join(''));
+  // 附近的站過去一小時量到多少：扣掉「乾濕×推估」之後還差多少（對數勝率）→ wx-official.js 的 SOFAR
+  if(R.some(r=>r.y!==undefined)){
+    const E=[.75,1.25,2.75,5.25],cell=r=>r.g+r.s+(r.s==='soon'||r.s==='raining'?r.k:0),T={};for(const r of R){const e=T[cell(r)]=T[cell(r)]||[1,8];e[0]+=r.o>0;e[1]++}console.log('\n附近過去一小時 <0.75、～1.25、～2.75、～5.25、更多 mm：實際再下的比例與加減分');
+    for(const g of ['now','past']){const Q=R.filter(r=>r.g===g&&r.y!==undefined),c=[0,0,0,0,0];for(let n=0;n<30;n++)for(let k=0;k<5;k++){let u=-2*c[k],w=2;for(const r of Q){if(cut(E,r.y)!==k)continue;const e=T[cell(r)],p=1/(1+Math.exp(-Math.log(e[0]/(e[1]-e[0]))-c[k]));u+=(r.o>0)-p;w+=p*(1-p)}c[k]+=u/w}console.log('  '+g.padEnd(5)+[0,1,2,3,4].map(k=>(pct(Q.filter(r=>cut(E,r.y)===k))+' '+c[k].toFixed(2)).padEnd(20)).join(''))}
+  }
   // 留一天不看，用其他天訂的比例來猜那一天
   const day=r=>Math.floor((r.now+28800)/86400),D=[...new Set(R.map(day))],brier=f=>{const T={},C={};for(const r of R){const k=f(r),d=day(r);for(const [o,q] of [[T,k],[C,d+'|'+k]]){const e=o[q]=o[q]||[0,0];e[0]+=r.o>0;e[1]++}}const base=R.filter(r=>r.o>0).length/R.length;let s=0;for(const r of R){const a=T[f(r)],b=C[day(r)+'|'+f(r)],p=(a[0]-b[0]+25*base)/(a[1]-b[1]+25);s+=(p-(r.o>0))**2}return(s/R.length).toFixed(4)},say={soon:1,raining:1,gauge:1,graze:.5,dry:0};
   console.log(`\n誤差分數（Brier，越低越準；${D.length} 天，每次留一天驗證）：一律猜平均 ${brier(()=>0)}、只看站 ${brier(r=>r.g)}、只看推估 ${brier(r=>r.s)}、站＋推估 ${brier(r=>r.g+r.s)}、再加強度 ${brier(r=>r.g+r.s+(r.s==='soon'||r.s==='raining'?r.k:0))}；v465 以前（說會下＝一定下）${(R.reduce((a,r)=>a+(say[r.s]-(r.o>0))**2,0)/R.length).toFixed(4)}`);
-  const L={wet:'很可能',maybe:'可能',slight:'頂多飄幾滴',dry:'應該不會'},Q={};for(const r of R){const v=F.settle({state:r.s,peak:[15,22,27,32,37][r.k]},{ground:r.g,mm:null}),e=Q[(r.g==='now'?'正在下：':'')+L[v.level]]=Q[(r.g==='now'?'正在下：':'')+L[v.level]]||[0,0];e[0]+=r.o>0;e[1]++}
+  const L={wet:'很可能',maybe:'可能',slight:'頂多飄幾滴',dry:'應該不會'},Q={};for(const r of R){const v=F.settle({state:r.s,peak:[15,22,27,32,37][r.k]},{ground:r.g,sofar:O.sofar(r.g,r.y),mm:null}),e=Q[(r.g==='now'?'正在下：':'')+L[v.level]]=Q[(r.g==='now'?'正在下：':'')+L[v.level]]||[0,0];e[0]+=r.o>0;e[1]++}
   console.log('正式版每一級用語，實際下雨的比例：'+Object.entries(Q).map(([k,e])=>`${k} ${Math.round(100*e[0]/e[1])}%`).join('、'));
 }
 
@@ -98,9 +103,10 @@ function table(){
   if(!P.length)return console.log('配不成對：至少要連續收 1 小時 50 分');const pct=q=>q.length>19?`${Math.round(100*q.filter(r=>r.real>0).length/q.length)}% (${q.length})`:'—',M=[.05,.5];
   console.log(`${P.length} 對，${hm(P[0].now)}～${hm(P[P.length-1].now)} 共 ${new Set(P.map(r=>r.now)).size} 個時刻，${pct(P)} 有雨\n\nRainViewer 當天的比例（全部／外推 <0.05、0.05～0.5、≥0.5 mm）；和 history 同一格的差別就是要加的對數勝率`);
   for(const g of ['dry','past','now'])for(const s of ['dry','graze','soon','raining','gauge']){const q=P.filter(r=>r.ground===g&&r.state===s);if(q.length>19)console.log('  '+(g+' '+s).padEnd(14)+pct(q).padEnd(13)+[0,1,2].map(k=>pct(q.filter(r=>r.mm!==null&&cut(M,r.mm)===k)).padEnd(13)).join(''))}
-  const odds=x=>Math.log(x/(1-x)),R=P.filter(r=>r.mm!==null),nudge=(key,name)=>{const T={};for(const r of R){const e=T[key(r)]=T[key(r)]||[1,3];e[0]+=r.real>0;e[1]++}console.log('\n外推加減分（'+name+'）');for(const g of ['dry','past','now']){const q=R.filter(r=>r.ground===g),c=[0,0,0];for(let n=0;n<60;n++)for(let k=0;k<3;k++){let a=0,b=1e-6;for(const r of q){if(cut(M,r.mm)!==k)continue;const e=T[key(r)],p=1/(1+Math.exp(-odds(e[0]/e[1])-c[k]));a+=(r.real>0)-p;b+=p*(1-p)}c[k]+=a/b}console.log('  '+g.padEnd(6)+c.map(x=>x.toFixed(2)).join('  '))}};
+  const R=P.filter(r=>r.mm!==null),nudge=(key,name)=>{// 先讓每一格（含附近雨量的加減分）符合當天，剩下的差別才算是外推帶來的
+    const T={};for(const r of R)(T[key(r)]=T[key(r)]||[]).push(r);for(const k in T){let a=0;for(let n=0;n<40;n++){let u=-.01*a,w=.01;for(const r of T[k]){const p=1/(1+Math.exp(-a-O.sofar(r.ground,r.got)));u+=(r.real>0)-p;w+=p*(1-p)}a+=u/w}T[k]=a}console.log('\n外推加減分（'+name+'，已扣掉附近雨量多寡的影響）');for(const g of ['dry','past','now']){const q=R.filter(r=>r.ground===g),c=[0,0,0];for(let n=0;n<60;n++)for(let k=0;k<3;k++){let a=0,b=1e-6;for(const r of q){if(cut(M,r.mm)!==k)continue;const p=1/(1+Math.exp(-T[key(r)]-O.sofar(r.ground,r.got)-c[k]));a+=(r.real>0)-p;b+=p*(1-p)}c[k]+=a/b}console.log('  '+g.padEnd(6)+c.map(x=>x.toFixed(2)).join('  '))}};
   nudge(r=>r.ground+r.state+(r.state==='soon'||r.state==='raining'?r.rank:0),'radar/field NUDGE');if(R.some(r=>r.dbz!==null))nudge(r=>r.ground+cut([10,20,30],r.dbz??-99),'wx-blend NUDGE');
-  let a=0;for(const r of P){a+=(F.settle({state:r.state,peak:r.peak},{ground:r.ground,mm:r.mm}).chance/100-(r.real>0))**2}const old={soon:1,raining:1,gauge:1,graze:.5,dry:0};console.log(`\n誤差分數（Brier）：正式版 ${(a/P.length).toFixed(4)}；v465 以前（說會下＝一定下）${(P.reduce((b,r)=>b+(old[r.state]-(r.real>0))**2,0)/P.length).toFixed(4)}`);
+  let a=0;for(const r of P){a+=(F.settle({state:r.state,peak:r.peak},{ground:r.ground,sofar:O.sofar(r.ground,r.got),mm:r.mm}).chance/100-(r.real>0))**2}const old={soon:1,raining:1,gauge:1,graze:.5,dry:0};console.log(`\n誤差分數（Brier）：正式版 ${(a/P.length).toFixed(4)}；v465 以前（說會下＝一定下）${(P.reduce((b,r)=>b+(old[r.state]-(r.real>0))**2,0)/P.length).toFixed(4)}`);
 }
 if(!DIR||!['history','record','table'].includes(DO)){console.log('用法：rain.cjs history|record|table --dir 資料夾 [--days 15] [--hours 4]');process.exit(1)}
 DO==='history'?history(Number(arg('days'))||15):DO==='record'?record(Number(arg('hours'))||4):table();

@@ -140,10 +140,10 @@ const PEAK=[20,25,30,35],ODDS={
 const NUDGE={dry:[-.41,.12,.41],past:[-.55,.24,.48],now:[-.45,.05,.48],none:[-.45,.15,.45]};
 const STRONG=35; // 35 dBZ 以上：附近的站還是乾的，一小時內也有 75～84% 真的下
 const level=c=>c>=60?'wet':c>=35?'maybe':c>=20?'slight':'dry',rank=p=>PEAK.filter(e=>(p||0)>=e).length;
-/* v：answer() 的結果；g：{ground:'now'|'past'|'dry'|'none', mm:氣象署外推（沒有資料給 null）} */
+/* v：answer() 的結果；g：{ground:'now'|'past'|'dry'|'none', mm:氣象署外推（沒有資料給 null）, sofar:附近過去一小時下多少的加減分（WxOfficial.sofar）} */
 function settle(v,g={}){
   if(!v||v.state==='unknown'||!v.state)return null;
-  const ground=ODDS[g.ground]?g.ground:'none',row=ODDS[ground][v.state]||ODDS.none[v.state],p=row[Math.min(row.length-1,rank(v.peak))],mm=g.mm,add=mm===null||mm===undefined?0:NUDGE[ground][mm>=.5?2:mm>=.05?1:0],o=p/(100-p)*Math.exp(add);
+  const ground=ODDS[g.ground]?g.ground:'none',row=ODDS[ground][v.state]||ODDS.none[v.state],p=row[Math.min(row.length-1,rank(v.peak))],mm=g.mm,add=(g.sofar||0)+(mm===null||mm===undefined?0:NUDGE[ground][mm>=.5?2:mm>=.05?1:0]),o=p/(100-p)*Math.exp(add);
   const chance=Math.round(100*o/(1+o));return Object.assign({},v,{ground,chance,strong:(v.peak||0)>=STRONG&&(v.state==='raining'||v.state==='soon'),level:level(chance)});
 }
 /* 什麼時候會到。推估的分鐘數只分得出早晚：說 10 分和說 30 分，實際第一次量到雨的時間差不多。
@@ -184,7 +184,7 @@ function phrase(r,zh){
   }
   // 雨區不會直接經過；官方外推或剛下過的雨說還有可能
   const near=r.state==='graze'?T('雨區會從附近擦過','Hujan lewat di dekat sini'):T('雷達上沒有雨區會到，但氣象署外推還有一點','Tidak ada hujan yang tiba di radar, CWA masih memperkirakan sedikit');
-  if(r.level==='slight')return{icon:'u',st:'graze',main:again?T(pre+'<span>應該不會再下</span>','Baru reda, sepertinya tidak lagi'):one('頂多飄幾滴雨','1 jam ke depan paling gerimis'),sub:again&&r.state==='dry'?'':near};
+  if(r.level==='slight')return{icon:'u',st:'graze',main:again?T(pre+'<span>多半不會再下</span>','Baru reda, mungkin tidak hujan lagi'):one('頂多飄幾滴雨','1 jam ke depan paling gerimis'),sub:again&&r.state==='dry'?'':near};
   return{icon:'u',st:'graze',main:again?T(pre+(r.level==='wet'?'<span>很可能再下</span>':'<span>可能再飄一點</span>'),'Baru reda, mungkin gerimis lagi'):one('可能下雨','Mungkin hujan dalam 1 jam'),sub:near};
 }
 return{SCALE,OFF,RAIN,GRID,ODDS,NUDGE,STRONG,enc,dec,decode,motion,flow,locate,sample,series,nearest,verify,mmh,grade,answer,block,three,local,settle,when,say};

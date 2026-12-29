@@ -105,7 +105,7 @@ test('the same radar estimate means different things over a dry gauge and a wet 
   const at=D0+9*H,g=(r10,r1,km=3,age=12)=>({rain10Min:r10,rain1h:r1,distanceKm:km,obsTime:new Date(at-age*60000).toISOString()});
   const ask=(v,gauge,z=null)=>B.outlook({outlook:{next:{at:at-10*60000,value:v,near:v},echo:{at:at-8*60000,value:z,near:z}}},at,gauge),say=(...a)=>ask(...a).state;
   assert.equal(say(1.5,g(0,1.5),22),'wet','剛下過雨、上空還有回波、外推 1.5 mm');assert.equal(say(1.5,g(0,0),22),'maybe','一小時都沒雨：可能');assert.equal(say(.3,g(0,0),15),'slight');assert.equal(say(null,g(0,0)),'dry');assert.equal(say(null,g(0,0),15),'dry','弱回波、外推沒有雨');
-  assert.equal(say(null,g(0,.5)),'slight');assert.equal(say(.3,g(.5,1),25),'wet','正在下、外推還有雨');assert.ok(ask(null,g(.5,1)).chance<60,'正在下、上空沒有回波、外推沒有雨：可能會停');
+  assert.equal(say(null,g(0,.5)),'dry','只下過 0.5 mm、天上沒有回波：實際 17% 會再下');assert.equal(say(null,g(0,2)),'slight','下得比較多就比較會再來');assert.equal(say(.3,g(.5,1),25),'wet','正在下、外推還有雨');assert.ok(ask(null,g(.5,1)).chance<60,'正在下、上空沒有回波、外推沒有雨：可能會停');
   assert.equal(ask(1.5,g(0,0,18)).ground,'none','18 公里外的站不能代表這裡');assert.equal(ask(1.5,g(0,0,3,60)).ground,'none','一小時前的讀數太舊');
   assert.equal(say(6,g(0,0),46),'wet','對流胞靠近時，地面還沒濕也要說');assert.equal(ask(6,g(0,0),46).strong,true);assert.equal(ask(0,g(0,0),46).strong,false,'官方外推說沒雨時不當成強雨');
   const only=z=>B.outlook({outlook:{next:null,echo:{at:at-8*60000,value:z,near:z}}},at,g(0,0)).state;assert.equal(only(null),'dry');assert.equal(only(24),'slight','外推缺席時看回波');assert.equal(only(33),'maybe');

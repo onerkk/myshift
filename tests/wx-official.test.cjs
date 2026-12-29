@@ -207,6 +207,27 @@ test('rain, cold and fog use their own scale of danger',()=>{
   assert.deepEqual([n('heavyRain','黃色','大雨特報').level,n('heavyRain','橙色','豪雨特報').level,n('heavyRain','橙色','豪雨特報').critical],['warn','danger',true]);assert.equal(n('heavyRain','橙色','豪雨特報').title,'豪雨特報・橙色燈號');
   assert.deepEqual([n('cold','橙色','低溫特報').level,n('cold','紅色','低溫特報').level,n('fog','黃色','濃霧特報').level],['warn','danger','info']);
 });
+test('the official sample of a rain warning (2024-11-18) is read by township, and the two red levels are told apart',()=>{
+  // 照 https://www.cwa.gov.tw/Data/data_catalog/6-3-5.pdf 的範例：同一行接著下一個 <area>，沒有 alert_criteria
+  const info=(grade,color,title,areas)=>`    <info>
+        <language>zh-TW</language><category>Met</category><event>降雨</event><responseType>Monitor</responseType><urgency>Expected</urgency><severity>Severe</severity><certainty>Likely</certainty>
+        <eventCode><valueName>profile:CAP-TWP:Event:1.0</valueName><value>rainfall</value></eventCode>
+        <effective>2024-11-18T11:05:00+08:00</effective><onset>2024-11-18T11:05:00+08:00</onset><expires>2024-11-18T23:00:00+08:00</expires>
+        <senderName>中央氣象署</senderName><headline>${title}</headline>
+        <description>
+東北季風影響，今（１８）日臺北市山區有局部大雨或豪雨，基隆北海岸、新北（汐止）、宜蘭地區及新北山區有局部大雨發生的機率，請注意瞬間大雨。
+        </description>
+        <parameter><valueName>alert_title</valueName><value>${title}</value></parameter><parameter><valueName>severity_level</valueName><value>${grade}</value></parameter><parameter><valueName>alert_color</valueName><value>${color}</value></parameter>
+   ${areas.map(a=>`<area>
+            <areaDesc>${a}</areaDesc><geocode><valueName>Taiwan_Geocode_103</valueName><value>6301100</value></geocode>
+        </area>`).join('')}</info>`;
+  const x=cap([info('豪雨','橙色','豪雨特報',['臺北市士林區','臺北市北投區']),info('大雨','黃色','大雨特報',['新北市汐止區','基隆市中正區'])],{id:'CWA-Weather_extremely-rain_202411181105001',sent:'2024-11-18T11:11:26+08:00',refs:'x,CWA-Weather_extremely-rain_202411170405001,2024-11-17T04:12:16+08:00'}),then=Date.parse('2024-11-18T12:00:00+08:00'),at=(c,t,y=x)=>judge(y,t,c,pos,then,'heavyRain');
+  const a=O.notice(at('臺北市','士林區')),b=O.notice(at('基隆市','中正區')),c=O.notice(at('臺北市','中正區'));
+  assert.equal(a.title,'豪雨特報・橙色燈號');assert.equal(a.level,'danger');assert.equal(a.critical,true);assert.match(a.detail,/標準：24 小時 200 毫米以上/);assert.match(a.body,/^東北季風影響/);
+  assert.equal(b.title,'大雨特報・黃色燈號');assert.equal(b.level,'warn');assert.equal(b.critical,false);assert.equal(c.title,'豪雨特報不含中正區');assert.equal(at('臺北市','士林區').origin,'CWA-Weather_extremely-rain_202411170405001');
+  const red=g=>at('臺北市','士林區',cap([info(g,'紅色','豪雨特報',['臺北市士林區'])]));
+  assert.equal(O.notice(red('大豪雨')).title,'大豪雨特報・紅色燈號');assert.equal(O.notice(red('超大豪雨')).title,'超大豪雨特報・紅色燈號');assert.ok(red('超大豪雨').rank>red('大豪雨').rank,'升級時要再通知一次');assert.equal(O.notice(red('超大豪雨'),false).title,'Hujan ekstrem (merah)');
+});
 test('on a mountain without a station of similar height, the closest heights are used and fully converted',()=>{
   const row=(id,lat,alt)=>({id,lat,lon:120.8,alt}),T={rows:[row('low1',23.50,100),row('low2',23.51,150),row('mid1',23.60,900),row('mid2',23.62,1000),row('high',23.68,1400)]};
   assert.deepEqual(O.near(T,{lat:23.505,lon:120.8},3,25,2300).map(r=>r.id),['high','mid2','mid1'],'挑高度最接近的，不是最近的');

@@ -204,6 +204,11 @@ function ground(g,now=Date.now()){
   const t=g?twTime(g.obsTime):NaN;if(!g||!(Number(g.distanceKm)<=10)||!(now-t<45*60000)||t-now>120000)return 'none';
   const v=x=>x===null||x===undefined||x===''?null:Number(x),a=v(g.rain10Min),b=v(g.rain1h);return a===null&&b===null?'none':a>0?'now':b>0?'past':'dry';
 }
+/* 附近的站過去一小時量到多少，會影響「接下來一小時還會不會下」：加減分（勝率的對數），級距 <0.75、～1.25、～2.75、～5.25、更多 mm。
+   只看有沒有下過的話，剛量到 0.5 mm 和剛下過 3 mm 會得到同一個答案，實際上是 41% 對 77%。2026-12-14～29、5 萬次剛下過雨的對照訂出來的；
+   臺灣 40 站 2025-12～2026-11 的逐時雨量裡冬夏一致（0.5 mm：42%／44%，5 mm 以上：91%／89%）。scripts/accuracy/README.md */
+const SOFAR={now:[-.75,0,.35,.6,.6],past:[-.3,.2,.45,.55,.55]};
+function sofar(g,mm){const v=mm===null||mm===undefined||mm===''?NaN:Number(mm);return SOFAR[g]&&v>=0?SOFAR[g][[.75,1.25,2.75,5.25].filter(e=>v>=e).length]:0}
 async function gauge(pos,opt={}){
   pos=spot(pos);const table=opt.index.rain,pick=near(table,pos,2,20);if(!pick.length)return null;
   const c=client(opt),rows=await Promise.all(pick.map(r=>c.record('Observation/O-A0002-001.json','StationId',r.id,table.expect,table.len,1300).then(x=>x&&parseGauge(x.data,r)).catch(()=>null)));
@@ -232,6 +237,8 @@ async function cells(kind,pos,opt={}){
    大雷雨即時訊息畫的是多邊形，放在一個小的 zip 裡，通常只有效一小時。颱風警報另外處理（要看路徑與陸上／海上）。
    格式：https://docs.oasis-open.org/emergency/cap/v1.2/CAP-v1.2-os.html */
 const CAPS={heavyRain:'W-C0033-003.cap',cold:'W-C0033-004.cap',heat:'W-C0033-005.cap',strongWind:'W-C0033-006.cap',fog:'W-C0033-010.cap',storm:'W-C0033-007.zip'};
+/* 大豪雨和超大豪雨的標題、顏色都一樣（豪雨特報、紅色），要看 severity_level 才分得出來；標準照氣象署 alert_color.pdf */
+const RAINS={'大雨':[1,'24 小時 80 毫米以上，或 1 小時 40 毫米以上','Hujan lebat'],'豪雨':[2,'24 小時 200 毫米以上，或 3 小時 100 毫米以上','Hujan sangat lebat'],'大豪雨':[3,'24 小時 350 毫米以上，或 3 小時 200 毫米以上','Hujan ekstrem'],'超大豪雨':[4,'24 小時 500 毫米以上','Hujan ekstrem']};
 const RANK={'黃':1,'橙':2,'紅':3,'紫':4},NEAR={here:3,county:2,other:1};
 // 「臺南市山區」這種寫法不是行政區，看不出包不包含某個鄉鎮（但「鳳山區」「東山區」是）
 const VAGUE=/^(山區|平地|沿海|近海|離島|北部|南部|東部|西部|中部)|地區$|[及、，（(]/;
@@ -243,7 +250,7 @@ function parseCap(raw){
   let first={id,sent};for(const r of tag(head,'references').split(/\s+/)){const [,x,t]=r.split(','),ms=Date.parse(t);if(x&&ms<first.sent)first={id:x,sent:ms}}
   return {id,origin:first.id,sent,status:tag(head,'status'),type:tag(head,'msgType'),info:tags(s,'info').map(i=>{
     const p=Object.fromEntries(tags(i,'parameter').map(x=>[tag(x,'valueName'),tag(x,'value')])),areas=tags(i,'area');
-    return {event:tag(i,'event'),headline:tag(i,'headline'),title:p.alert_title||'',from:Date.parse(tag(i,'effective')||tag(i,'onset')),to:Date.parse(tag(i,'expires')),color:(p.alert_color||'').slice(0,1),criteria:p.alert_criteria||'',body:tag(i,'description'),advice:tag(i,'instruction'),
+    return {event:tag(i,'event'),headline:tag(i,'headline'),title:p.alert_title||'',from:Date.parse(tag(i,'effective')||tag(i,'onset')),to:Date.parse(tag(i,'expires')),color:(p.alert_color||'').slice(0,1),criteria:p.alert_criteria||'',grade:p.severity_level||p.Severity_level||'',body:tag(i,'description'),advice:tag(i,'instruction'),
       areas:areas.map(a=>clean(tag(a,'areaDesc'))).filter(Boolean),shapes:areas.flatMap(a=>tags(a,'polygon')).map(t=>t.trim().split(/\s+/).map(q=>q.split(',').map(Number))).filter(a=>a.length>3&&a.every(q=>q.length===2&&q.every(Number.isFinite)))};
   })};
 }
@@ -262,9 +269,9 @@ function judge(kind,cap,place,pos,now){
   let best=null;
   for(const i of cap.info){
     if(!(now>=i.from-300000)||!(now<i.to))continue;
-    const r=reach(i,place,pos);if(!r)continue;const rank=RANK[i.color]||1;
+    const r=reach(i,place,pos);if(!r)continue;const rain=kind==='heavyRain'&&RAINS[i.grade]||null,rank=rain?rain[0]:RANK[i.color]||1;
     if(best&&best.at==='other'&&r.at==='other')best.names=[...new Set([...best.names,...r.names])];
-    if(!best||NEAR[r.at]>NEAR[best.at]||r.at===best.at&&rank>best.rank)best={kind,at:r.at,names:best&&best.at===r.at?best.names:r.names,rank,color:i.color,title:i.title||i.headline,criteria:i.criteria,body:i.body,advice:i.advice,from:i.from,to:i.to,sent:cap.sent,id:cap.id,origin:cap.origin,county:clean(place&&place.county),town:clean(place&&place.town)};
+    if(!best||NEAR[r.at]>NEAR[best.at]||r.at===best.at&&rank>best.rank)best={kind,at:r.at,names:best&&best.at===r.at?best.names:r.names,rank,color:i.color,title:rain?i.grade+'特報':i.title||i.headline,criteria:i.criteria||(rain?rain[1]:''),body:i.body,advice:i.advice,from:i.from,to:i.to,sent:cap.sent,id:cap.id,origin:cap.origin,county:clean(place&&place.county),town:clean(place&&place.town)};
   }
   return best;
 }
@@ -294,7 +301,7 @@ async function warnings(place,pos,opt={}){
 const NAME={heavyRain:['大雨特報','Hujan lebat'],cold:['低溫特報','Suhu rendah'],heat:['高溫資訊','Suhu tinggi'],strongWind:['強風特報','Angin kencang'],fog:['濃霧特報','Kabut tebal'],storm:['大雷雨即時訊息','Hujan petir']},HUE={'黃':'kuning','橙':'oranye','紅':'merah','紫':'ungu'};
 const FORCE=[1,6,12,20,29,39,50,62,75,89,103,118],beaufort=v=>{const i=FORCE.findIndex(x=>v<x);return i<0?12:i};
 function notice(w,zh=true,gust=null){
-  const name=zh?(w.kind==='storm'?NAME.storm[0]:clean(w.title).replace(/^陸上/,'').replace(/[(（].*$/,'')||NAME[w.kind][0]):NAME[w.kind][1],hue=w.kind==='storm'||!w.color?'':zh?w.color+'色燈號':HUE[w.color]||w.color;
+  const name=zh?(w.kind==='storm'?NAME.storm[0]:clean(w.title).replace(/^陸上/,'').replace(/[(（].*$/,'')||NAME[w.kind][0]):w.kind==='heavyRain'&&(Object.entries(RAINS).find(x=>x[0]+'特報'===w.title)||[])[1]?.[2]||NAME[w.kind][1],hue=w.kind==='storm'||!w.color?'':zh?w.color+'色燈號':HUE[w.color]||w.color;
   const stamp=ms=>{const d=new Date(ms+TW).toISOString();return (zh?Number(d.slice(5,7))+'/'+Number(d.slice(8,10)):Number(d.slice(8,10))+'/'+Number(d.slice(5,7)))+' '+d.slice(11,16)},time=stamp(w.from)+'～'+(stamp(w.from).split(' ')[0]===stamp(w.to).split(' ')[0]?stamp(w.to).split(' ')[1]:stamp(w.to));
   const some=w.names.slice(0,6).join('、')+(w.names.length>6?(zh?` 等 ${w.names.length} 個鄉鎮`:` (+${w.names.length-6})`):''),wind=w.kind==='strongWind'&&gust!==null&&Number.isFinite(gust)?(zh?`你這裡預報陣風最大 ${beaufort(gust)} 級（${Math.round(gust)} km/h）`:`Hembusan maks di sini ${Math.round(gust)} km/h (skala ${beaufort(gust)})`):'';
   if(w.at==='other')return {title:zh?`${name}不含${w.town}`:`${name}: tidak termasuk ${w.town}`,detail:[(zh?`範圍是${w.county}`:`Wilayah: ${w.county} `)+some,hue&&(zh?hue:'Level '+hue),time].filter(Boolean).join('｜'),body:w.body,level:'info',local:false,critical:false};
@@ -303,6 +310,6 @@ function notice(w,zh=true,gust=null){
   return {title:!hue?name:zh?`${name}・${hue}`:`${name} (${hue})`,detail:[where,time,zh&&w.criteria&&'標準：'+w.criteria,wind].filter(Boolean).join('｜'),body:w.body,level:severe?'danger':w.kind==='fog'?'info':'warn',local:w.at==='here',critical:w.at==='here'&&(w.kind==='storm'||w.kind==='heavyRain'&&w.rank>=2||w.kind==='strongWind'&&w.rank>=3)};
 }
 
-const api={BASE,num,skyCode,shortSky,distanceKm,client,loadIndex,prepare,townOf,dataset,parseHours,parseWeek,forecast,near,parseStation,combine,stations,parseGauge,ground,gauge,cells,parseCap,judge,unzip,warnings,notice};
+const api={BASE,num,skyCode,shortSky,distanceKm,client,loadIndex,prepare,townOf,dataset,parseHours,parseWeek,forecast,near,parseStation,combine,stations,parseGauge,ground,sofar,gauge,cells,parseCap,judge,unzip,warnings,notice};
 root.WxOfficial=api;if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

@@ -75,6 +75,13 @@ test('the same radar answer is worth less over a dry gauge than over a wet one, 
   assert.equal(F.settle({state:'unknown'},{}),null);assert.equal(F.settle(null),null);
   for(const g in F.ODDS)for(const s in F.ODDS[g])for(const p of F.ODDS[g][s])assert.ok(p>0&&p<100);
 });
+test('after rain, how much has fallen decides how likely it is to go on',()=>{
+  const O=require('../wx-official.js'),c=(ground,mm,v={state:'dry'})=>F.settle(v,{ground,mm:null,sofar:O.sofar(ground,mm)}).chance;
+  for(const g of ['now','past'])for(const s of [{state:'raining',peak:22},{state:g==='now'?'gauge':'dry'}]){let last=0;for(const mm of [.5,1,2,4,20]){const q=c(g,mm,s);assert.ok(q>=last,`${g} ${s.state} ${mm}`);last=q}assert.ok(c(g,4,s)-c(g,.5,s)>=8)}
+  assert.equal(O.sofar('dry',5),0,'一小時內沒量到雨就沒有這一項');assert.equal(O.sofar('none',5),0);for(const v of [null,undefined,'','x',-1])assert.equal(O.sofar('now',v),0,'讀不到就不加不減');
+  const line=(v,g)=>plain(F.say(F.settle(v,g)).main);
+  assert.equal(line({state:'dry'},{ground:'past',mm:0,sofar:O.sofar('past',.5)}),'雨剛停，多半不會再下');assert.equal(line({state:'gauge'},{ground:'now',mm:null,sofar:O.sofar('now',.5)}),'現在有雨，可能快停了');assert.equal(line({state:'gauge'},{ground:'now',mm:null,sofar:O.sofar('now',4)}),'現在有雨，還會下一陣子');
+});
 test('every situation has a sentence in both languages, and only strong rain is stated as certain',()=>{
   const seen=new Set();
   for(const ground of ['now','past','dry','none'])for(const state of ['dry','graze','soon','raining','gauge'])for(const mm of [0,.2,1,null])for(const peak of [16,22,27,33,37,46])for(const [start,stop] of [[0,null],[12,24],[33,50],[58,null]]){
