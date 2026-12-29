@@ -5,9 +5,9 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const W=require('../weather-data.js');
+const W=require('../weather-data.js'),B=require('../wx-blend.js');
 const source=fs.readFileSync(path.join(__dirname,'../app.js'),'utf8');
-const adapterSource=fs.readFileSync(path.join(__dirname,'../weather-data.js'),'utf8');
+const adapterSource=['wx-blend.js','weather-data.js'].map(f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8')).join('\n;');
 const swSource=fs.readFileSync(path.join(__dirname,'../sw.js'),'utf8');
 const pos={lat:23.32,lon:120.2672,ts:Date.now()};
 const hour=()=>Math.floor(Date.now()/3600000)*3600000;
@@ -27,7 +27,7 @@ function appEnv(){
   // 讀數到期的計時器可能是二十分鐘後，不要讓測試等它
   const later=(run,ms)=>{const t=setTimeout(run,ms);if(ms>60000)t.unref();return t};
   const c={Date,Math,Number,String,Array,Object,Set,Map,Promise,console,URL,URLSearchParams,AbortController,Response,setTimeout:later,clearTimeout,
-    WeatherData:{...W},lang:'zh',wxData:null,wxErr:false,typhoonData:null,earthquakeData:null,window:{},document:{hidden:false,getElementById:()=>null},
+    WeatherData:{...W},WxBlend:B,WxOfficial:{loadIndex:async()=>({}),forecast:async()=>null,stations:async()=>null,gauge:async()=>null},lang:'zh',wxData:null,wxErr:false,typhoonData:null,earthquakeData:null,window:{},document:{hidden:false,getElementById:()=>null},
     navigator:{onLine:true,geolocation:{},permissions:{query:async()=>({state:'granted'})}},localStorage:{getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)},
     render(){renders.push(c.wxData)},loadCwaData(){},checkAndNotifyAlerts(){},studioIcon(){return ''},studioWeatherIcon(){return ''},studioWeatherSculpture(){return ''},uiIcon(){return ''},esc:x=>String(x),
     t:()=>['日','一','二','三','四','五','六'],uiPrecipChartHtml:()=>'',rainObsHtml:()=>'',tideHtml:()=>''};
@@ -48,7 +48,7 @@ function appEnv(){
 
 test('Open-Meteo preserves source time and zero coordinates, but rejects null values',()=>{
   const raw=forecast(),d=W.openMeteo(raw,{lat:0,lon:0});
-  assert.equal(d.temp,28);assert.equal(d.sourceTime,hour());assert.equal(d.hPrec[0],40);assert.equal(d.currentCloud,60);assert.equal(d.hCloud[0],60);assert.ok(W.validWeather(d));
+  assert.equal(d.temp,28);assert.equal(d.sourceTime,hour());assert.equal(d.hPrec[0],15,'ECMWF 說 40%，換算後 15%');assert.equal(d.currentCloud,60);assert.equal(d.hCloud[0],60);assert.ok(W.validWeather(d));
   raw.current.temperature_2m=null;assert.throws(()=>W.openMeteo(raw,pos));
   assert.equal(W.validPosition({lat:null,lon:0}),false);
 });
@@ -116,12 +116,12 @@ test('no GPS and no previous location is actionable, not a fabricated default ci
 });
 test('offline restores only a validated location-specific cache and labels it offline',async()=>{
   const e=appEnv(),d=W.openMeteo(forecast(),pos);d.updatedAt=Date.now()-3600000;
-  e.c.localStorage.setItem('_wxCache',JSON.stringify({schema:302,ts:d.updatedAt,d}));e.c.navigator.onLine=false;
+  e.c.localStorage.setItem('_wxCache',JSON.stringify({schema:465,ts:d.updatedAt,d}));e.c.navigator.onLine=false;
   assert.equal(await e.c.loadWx(),false);assert.equal(e.calls(),0);assert.equal(e.c.wxData.temp,28);assert.match(e.c.wxHtml(),/離線・顯示上次資料/);
 });
 test('invalid, future and another location caches are never accepted',async()=>{
   for(const mode of ['legacy','future','wrong-location','invalid']){
-    const e=appEnv(),d=W.openMeteo(forecast(),pos);const entry={schema:302,ts:Date.now(),d};
+    const e=appEnv(),d=W.openMeteo(forecast(),pos);const entry={schema:465,ts:Date.now(),d};
     if(mode==='legacy')entry.schema=301;if(mode==='future')entry.ts+=3600000;if(mode==='wrong-location')d.lat=0;if(mode==='invalid')d.days=[];
     e.c.localStorage.setItem('_wxCache',JSON.stringify(entry));e.c.navigator.onLine=false;await e.c.loadWx();assert.equal(e.c.wxData,null,mode);
   }
@@ -147,18 +147,18 @@ test('manual place weather is available without any GPS calls',async()=>{
   const p=e.c.loadWx();e.pending.resolve(W.openMeteo(forecast(),pos));assert.equal(await p,true);assert.equal(e.c.wxData.locationSource,'manual');assert.match(e.c.wxHtml(),/手選地點/);
 });
 test('CWA missing probability uses provider backup and null weather code is not sunshine',()=>{
-  const e=appEnv(),d=W.openMeteo(forecast(),pos);d.code=63;d.hCode=d.hCode.map(()=>63);e.c.wxData=d;
+  const e=appEnv(),d=W.openMeteo(forecast(),pos);e.c.wxData=d;
   const key=new Date(hour()+28800000).toISOString().slice(0,13);e.c._mergeCwaForecast(d,{hourly:{[key]:{pop:null,wmo:null}}});
-  assert.equal(d.hPrec[0],40);assert.equal(d.hCode[0],63);
+  assert.equal(d.hPrec[0],15);assert.equal(d.hCode[0],2,'官方沒有天氣碼時用模式');
 });
 test('CWA weather phenomenon replaces the model even when that period has no rain probability',()=>{
   const e=appEnv(),d=W.openMeteo(forecast(),pos);e.c.wxData=d;
   const i=e.c._wxHourIndex(),key=new Date(Date.parse(d.hTime[i])+8*3600000).toISOString().slice(0,13);
   assert.equal(e.c._mergeCwaForecast(d,{hourly:{[key]:{pop:null,wmo:0}}}),true);
-  assert.equal(d.code,0);assert.equal(d.currentWeatherSource,'cwa');assert.equal(d.hPrec[i],40);assert.equal(d.hPopSource[i],'open-meteo');
+  assert.equal(d.code,0);assert.equal(d.currentWeatherSource,'cwa');assert.equal(d.hPrec[i],15);assert.equal(d.hPopSource[i],'open-meteo');
 });
 test('fresh local dry rain-gauge evidence suppresses a model-only rain condition without inventing sunshine',()=>{
-  const e=appEnv(),d=W.openMeteo(forecast(),pos);d.code=61;d.hCode=d.hCode.map(()=>61);d.hPrec[0]=54;d.currentCloud=60;d.hCloud[0]=60;e.c.wxData=d;
+  const e=appEnv(),d=W.openMeteo(forecast(),pos);d.codeModel=61;d.hCode=d.hCode.map(()=>61);d.hPrec[0]=54;d.currentCloud=60;d.hCloud[0]=60;e.c.wxData=d;
   e.c.typhoonData={rainObservation:{obsTime:new Date().toISOString(),distanceKm:3,rain10Min:0,rain1h:.8}};
   const view=e.c._wxCurrentView(d);assert.equal(view.stationDry,true);assert.equal(view.code,2);assert.match(view.note,/10分鐘 0 mm/);assert.match(view.note,/近1小時 0\.8 mm/);assert.equal(e.c._rainObsMeta().raining,false);assert.equal(d.hPrec[0],54);
   e.c._wxStale=()=>false;const updates=[];e.c.window.WxFx={update:(...args)=>updates.push(args)};e.c._syncWeatherFx();
@@ -169,10 +169,10 @@ test('local rain observation confirms rain; stale or distant stations cannot ove
   e.c.typhoonData={rainObservation:{obsTime:new Date().toISOString(),distanceKm:3,rain10Min:.4,rain1h:.8}};
   assert.equal(e.c._wxCurrentView(d).stationWet,true);assert.equal(e.c._wxCurrentView(d).code,61);
   for(const observation of [
-    {obsTime:new Date(Date.now()-30*60000).toISOString(),distanceKm:3,rain10Min:0},
+    {obsTime:new Date(Date.now()-31*60000).toISOString(),distanceKm:3,rain10Min:0},
     {obsTime:new Date().toISOString(),distanceKm:18,rain10Min:0}
   ]){
-    d.code=61;d.hCode=d.hCode.map(()=>61);e.c.typhoonData={rainObservation:observation};
+    d.codeModel=61;d.hCode=d.hCode.map(()=>61);e.c.typhoonData={rainObservation:observation};
     const view=e.c._wxCurrentView(d);assert.equal(view.stationDry,false);assert.equal(view.code,61);
   }
 });
@@ -216,7 +216,7 @@ test('transient network cooldown is not mislabeled as quota exhaustion',async()=
 test('optional tide is selected by distance, filtered by date and sorted without zero-filling missing heights',async()=>{
   const e=appEnv(),wx=W.openMeteo(forecast(),pos);e.c.wxData=wx;
   const makeTime=(offset,height)=>({DateTime:new Date(Date.now()+offset*3600000).toISOString(),Tide:'滿潮',TideHeights:{AboveTWVD:height}});
-  e.c.reverseGeocodeGps=async()=>null;e.c._applyCwaPop=async()=>false;
+  e.c.reverseGeocodeGps=async()=>null;e.c._applyOfficial=async()=>false;e.c._applyStations=async()=>false;
   e.c.WeatherData.json=async()=>({data:{records:{TideForecasts:[{Location:{Latitude:0,Longitude:0,LocationName:'Far',TimePeriods:{Daily:[]}}},{Location:{Latitude:pos.lat,Longitude:pos.lon,LocationName:'Near',TimePeriods:{Daily:[{Date:new Date().toISOString().slice(0,10),Time:[makeTime(3,90),makeTime(1,80),makeTime(2,null),makeTime(-48,70),makeTime(240,70)]}]}}}]}}});
   e.run(source.slice(source.indexOf('async function _refreshWxExtras('),source.indexOf('// ═══ 現在天氣用哪一個測站')));
   await e.c._refreshWxExtras(wx,pos,0);
@@ -225,13 +225,13 @@ test('optional tide is selected by distance, filtered by date and sorted without
 
 test('future rain probability and forecast reminders cannot manufacture current rain effects',()=>{
  const {c}=appEnv(),wx=W.openMeteo(forecast(),pos),values=[];
- wx.code=2;wx.currentPrecip=0;wx.hRain=wx.hTime.map(()=>0);wx.hCode=wx.hTime.map(()=>2);wx.hPrec=wx.hTime.map(()=>90);wx.hPrecModel=wx.hPrec.slice();c.wxData=wx;
+ wx.codeModel=2;wx.currentPrecip=0;wx.hRain=wx.hTime.map(()=>0);wx.hCode=wx.hTime.map(()=>2);wx.hPrec=wx.hTime.map(()=>90);wx.hPrecModel=wx.hPrec.slice();c.wxData=wx;
  c.evaluateWxAlerts=()=>[{id:'rain'},{id:'heavyRainModel'}];c.window.WxFx={update:(...args)=>values.push(args)};
  c._syncWeatherFx();assert.equal(values.at(-1)[0],2);
  wx.currentPrecip=1;c._syncWeatherFx();assert.equal(values.at(-1)[0],61);
  // v341 rule: thunder is drawn only when the current condition code says so, never from an alert.
  c.evaluateWxAlerts=()=>[{id:'storm'}];c._syncWeatherFx();assert.equal(values.at(-1)[0],61);
- wx.hCode=wx.hTime.map(()=>95);wx.code=95;c._syncWeatherFx();assert.equal(values.at(-1)[0],95);
+ wx.hCode=wx.hTime.map(()=>95);wx.codeModel=95;c._syncWeatherFx();assert.equal(values.at(-1)[0],95);
 });
 
 // v406: the forecast worker answers with a county forecast chosen by nearest coordinates.

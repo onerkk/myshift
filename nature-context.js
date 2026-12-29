@@ -11,7 +11,10 @@ function normalizeObservation(raw){
  const text=raw.weatherText||raw.weather||'';const derived=weatherCode(text);const code=known&&text?derived:num(raw.code??raw.wmo);
  return {...raw,kind:'observation',time:timestamp(raw.time??raw.obsTime),code,temperature:bounded(raw.temperature,-60,60),windKmh:bounded(raw.windKmh??raw.windSpeedKmh,0,400),windDirection:bounded(raw.windDirection,0,360),humidity:bounded(raw.humidity??raw.relativeHumidity,0,100),cloud:bounded(raw.cloud,0,100)};
 }
-function fresh(o,now){const t=timestamp(o?.time),d=num(o?.distanceKm);return !!o&&Number.isFinite(t)&&now-t>=-120000&&now-t<=1200000&&d!==null&&d>=0&&d<=10&&o.kind==='observation'}
+/* 讀數多久內算「現在」。官方 10 分鐘氣象資料實測約 13～20 分鐘後才公開、雨量約 7～15 分鐘，
+   原本一律 20 分鐘就作廢，結果每 10 分鐘就有幾分鐘完全沒有實測可用，溫度與雨勢忽然跳回模式值。 */
+const LIVE={weather:2400000,rain:1800000};
+function fresh(o,now,limit=LIVE.weather){const t=timestamp(o?.time),d=num(o?.distanceKm);return !!o&&Number.isFinite(t)&&now-t>=-120000&&now-t<=limit&&d!==null&&d>=0&&d<=10&&o.kind==='observation'}
 function season(stamp,lat,lon){
  const d=new Date(stamp+(num(lon)||0)*240000),m=d.getUTCMonth()+1;
  let s=m>=3&&m<=5?0:m>=6&&m<=8?1:m>=9&&m<=11?2:3;if(num(lat)!==null&&lat<0)s=(s+2)%4;
@@ -22,11 +25,11 @@ function season(stamp,lat,lon){
    近 1 小時測過小雨、濕度 90% 以上、模式也判斷正在下，也算還在下毛毛雨。只有模式說有雨、雨量站是 0，仍然不算。 */
 const LIGHT_LAG=630000,LIGHT_MM=1,LIGHT_RATE=1;
 function resolve(input={},now=Date.now()){
- const o=normalizeObservation(input.observation),r=input.rainObservation,ok=fresh(o,now),rok=fresh(r,now),c=ok?num(o.code):null;
+ const o=normalizeObservation(input.observation),r=input.rainObservation,ok=fresh(o,now),rok=fresh(r,now,LIVE.rain),c=ok&&now-timestamp(o.time)<=LIVE.rain?num(o.code):null; // 天氣現象變得比溫度快，只採用雨量同樣的時限
  const rain10=rok?num(r.rain10):null,temp=ok?num(o.temperature):null,wind=ok?num(o.windKmh):null,cloud=ok?num(o.cloud):null;
  let mode='none',code=null,reason='missing-observation',expiresAt=0,light=false;
  if(ok){
-  expiresAt=timestamp(o.time)+1200000;code=c;
+  expiresAt=timestamp(o.time)+LIVE.weather;code=c;
   if([96,99].includes(c))mode='hail';else if(c===95)mode='storm';else if([68,69,71,73,75,77,85,86].includes(c))mode='snow';else if([45,48].includes(c))mode='fog';else if([65,67,82].includes(c))mode='heavy';else if([51,53].includes(c))mode='drizzle';else if(rainCodes.includes(c))mode='rain';else if(c!==null&&c>=0&&c<=3)mode=c>=2?'cloud':'clear';
   if(['clear','cloud','none'].includes(mode)){if(wind!==null&&wind>=35)mode='wind';else if(temp!==null&&temp<=10)mode='cold';else if(temp!==null&&temp>=34)mode='heat'}
   reason='station-observation';
@@ -43,11 +46,11 @@ function resolve(input={},now=Date.now()){
   if(light){
    reason=dryAt-wetAt<=LIGHT_LAG?'measured-light':'measured-light-hour';
    if(mode==='heavy'){mode='rain';code=61}else{mode='drizzle';code=51}
-   expiresAt=ok?Math.min(expiresAt,rt+1200000):rt+1200000;
+   expiresAt=ok?Math.min(expiresAt,rt+LIVE.rain):rt+LIVE.rain;
   }else if(!ok||rt>=ot){
    if(rain10===0&&textWet){code=cloud===null?null:cloud>70?3:cloud>30?2:cloud>10?1:0;mode=code===null?'none':code>=2?'cloud':'clear'}
    if(rain10>0&&!['hail','storm','snow'].includes(mode)){mode=rain10>=5?'heavy':rain10<.3?'drizzle':'rain';code=mode==='heavy'?65:mode==='drizzle'?51:rain10>=1.5?63:61}
-   expiresAt=ok?Math.min(expiresAt,rt+1200000):rt+1200000;reason=rain10===0?'measured-dry':'measured-rain';
+   expiresAt=ok?Math.min(expiresAt,rt+LIVE.rain):rt+LIVE.rain;reason=rain10===0?'measured-dry':'measured-rain';
   }
  }
  const alert=input.typhoon;
@@ -61,5 +64,5 @@ function ecology(state,night,stamp=Date.now()){
  const animals=!night&&dry&&warm&&calm?['butterfly','bird']:[];
  return {plant,animals,season:s,night,wet:['drizzle','rain','heavy','storm','typhoon'].includes(state.mode),cloudType:state.cloud===null?(state.mode==='clear'?'cirrus':state.mode==='cloud'?'stratocumulus':'unknown'):state.cloud<25?'cirrus':state.cloud<75?'cumulus':'stratocumulus',source:'seasonal-illustration'};
 }
-const api={resolve,season,ecology,fresh,normalizeObservation,weatherCode};root.NatureContext=api;if(typeof module==='object'&&module.exports)module.exports=api;
+const api={LIVE,resolve,season,ecology,fresh,normalizeObservation,weatherCode};root.NatureContext=api;if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

@@ -3,7 +3,7 @@ process.env.TZ='Asia/Taipei';
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
-const adapter=require('../weather-data.js');
+const adapter=require('../weather-data.js'),B=require('../wx-blend.js');
 const read=name=>fs.readFileSync(path.join(__dirname,'../v4/'+name+'.js'),'utf8');
 const studio=read('weather'),today=read('today'),ribbon=read('ribbon');
 function ui(at){
@@ -11,7 +11,7 @@ function ui(at){
   class Clock extends Date {static now(){return now}constructor(...args){super(...(args.length?args:[now]))}}
   const ctx={Date:Clock,lang:'zh',S:{step:'cal'},window:null,WeatherData:adapter,UI_TAB:'today',
     esc:s=>String(s),gs:()=>'晚',compass:()=>'',_wxTimeLabel:()=>'',WXZ:{},WXD:{},NatureEffects:{solarPosition:()=>({elevation:20})},
-    _wxStale:()=>false,_normalPop:x=>x,_popSourceLabel:s=>s,_popSourceAt:()=> 'CWA',
+    _wxStale:()=>false,_wxCurrentView:()=>({}),_normalPop:x=>x,_popSourceLabel:s=>s,_popSourceAt:()=> 'CWA',
     studioShiftLabel:()=> '晚班',studioShiftTime:()=>({range:'20:00–翌日 08:00'}),studioIcon:()=>'',uiIcon:()=>'',
     getShiftWorkRule:(y,m,d)=>({isWork:y===2026&&m===12&&d===21,shift:'晚',startMinute:1200,regularMinutes:480,shiftHours:12}),
     ek:(...parts)=>parts.join('-'),wxData:{hTime:['2026-12-21T03:00','2026-12-21T19:00','2026-12-21T20:00','2026-12-22T03:00','2026-12-22T07:00','2026-12-22T08:00'],hPrec:[99,98,20,74,18,92]}};
@@ -36,14 +36,17 @@ test('At 02:00 a previous night shift is active, after the risky hour it is no l
   assert.equal(ui('22T08:00:00').uiShiftWeatherHtml(),'','no scheduled shift left');
 });
 test('Open-Meteo precipitation and peak gust are aligned once to shift hours, leaving instantaneous temperatures in place',()=>{
-  const wx={provider:'open-meteo',hTime:['2026-12-21T23:00','2026-12-22T00:00','2026-12-22T01:00','2026-12-22T03:00'],
-    hRain:[0,7,0,12],hPrecModel:[11,78,0,90],hGust:[24,35,0,36],hCode:[2,63,1,3],hTemp:[22,21,18,15]};
-  adapter.alignOpenHours(wx);adapter.alignOpenHours(wx);
-  assert.deepEqual(wx.hPrecModel,[78,0,null,null]);
-  assert.deepEqual(wx.hGust,[35,0,null,null]);assert.deepEqual(wx.hRain,[7,0,null,null]);
-  assert.deepEqual(wx.hTemp,[22,21,18,15]);assert.deepEqual(wx.hCode,[63,1,1,3]);
-  const other={provider:'met-no',hTime:wx.hTime,hPrecModel:[0,20,10,null]};
-  adapter.alignOpenHours(other);assert.deepEqual(other.hPrecModel,[0,20,10,null]);
+  const times=['2026-12-21T23:00','2026-12-22T00:00','2026-12-22T01:00','2026-12-22T03:00'].map(t=>Date.parse(t));
+  assert.deepEqual(adapter.fromStart(times,[11,78,0,90]),[78,0,null,null]);
+  assert.deepEqual(adapter.fromStart(times,[24,35,0,36]),[35,0,null,null]);
+  assert.deepEqual(adapter.codesFromStart(times,[2,63,1,3]),[63,1,1,3]);
+  // 原始列放在 base，重算幾次結果都一樣，不會越移越多
+  const start=Math.floor(Date.now()/3600000)*3600000,iso=i=>new Date(start+i*3600000).toISOString().slice(0,16),T=[0,1,2,3].map(iso);
+  const wx=adapter.openMeteo({utc_offset_seconds:0,current:{time:T[0],temperature_2m:22,weather_code:2},daily:{time:[T[0].slice(0,10)],weather_code:[2],temperature_2m_max:[23],temperature_2m_min:[15]},
+    hourly:{time:T,temperature_2m:[22,21,18,15],precipitation:[0,7,0,12],precipitation_probability:[11,78,0,90],wind_gusts_10m:[24,35,0,36],weather_code:[2,63,1,3]}},{lat:23,lon:120});
+  const once=JSON.stringify([wx.hTemp,wx.hRain,wx.hGust,wx.hCode,wx.hPrec]);B.rebuild(wx);B.rebuild(wx);
+  assert.equal(JSON.stringify([wx.hTemp,wx.hRain,wx.hGust,wx.hCode,wx.hPrec]),once);
+  assert.deepEqual(wx.hTemp,[22,21,18,15]);assert.deepEqual(wx.hRain,[7,0,12,null]);assert.deepEqual(wx.hGust,[35,0,36,null]);
 });
 test('The 24-hour ribbon keeps missing values missing, drops past hours and marks the real shift',()=>{
   const c=ui('21T18:25:00');

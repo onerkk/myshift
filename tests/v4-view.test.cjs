@@ -36,6 +36,7 @@ function v4env(lang='zh',setup=()=>{}){
     _rainObsMeta:()=>null,_rainMm:v=>v==null?'—':String(v),_fmtTimeShort:s=>String(s).slice(11,16),_gpsPlaceText:()=>'GPS',
     tidePhaseInfo:()=>null,WeatherData:{num:v=>v===null||v===undefined||v===''?null:(Number.isFinite(Number(v))?Number(v):null)},
     SHIFT_HR:{早:[8,9,10,11,12,13,14,15,16,17,18,19],晚:[20,21,22,23,0,1,2,3,4,5,6,7]},
+    WxBlend:require('../wx-blend.js'),wxWord:(code,label)=>lang==='zh'&&label?label:(lang==='zh'?c.WXZ:c.WXD)[code]||'',
     wxDetailShow:false,wxDetailDay:0,tideDetailShow:false,tideDetailDay:null,USER_PREFS:{},APP_CFG:{wxAlerts:{}},
   });
   vm.runInContext(source.slice(source.indexOf("function _geoDistKm("),source.indexOf("\n}",source.indexOf("function _geoDistKm("))+2),c);

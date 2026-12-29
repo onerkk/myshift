@@ -15,7 +15,7 @@ window.__fit=(selector='.app-shell')=>{
     for(const[t,e,s]of all){
       if(!t.isConnected)continue;
       let q=lines(t);if(!q.length)continue;
-      if(q[0].top<70||q[0].bottom>innerHeight-90||q[0].left<0||q[0].right>innerWidth){e.scrollIntoView({block:'center',inline:'nearest'});q=lines(t)}
+      if(q[0].top<70||q[q.length-1].bottom>innerHeight-90||q[0].left<0||q[0].right>innerWidth){e.scrollIntoView({block:'center',inline:'nearest'});q=lines(t)}
       // cut by a clipping ancestor (a sideways scroller is meant to run on; an ellipsis is a decision, reported separately)
       let a=e,dots=false,done=false,strip=null;
       for(;a&&a!==document.body&&!done;a=a.parentElement){

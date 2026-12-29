@@ -3487,6 +3487,10 @@ const WXI={0:"☀️",1:"🌤",2:"⛅",3:"☁️",45:"🌫",48:"🌫",51:"🌦",
 const WXZ={0:"晴天",1:"大致晴",2:"局部多雲",3:"多雲",45:"霧",48:"霧",51:"小雨",53:"中雨",55:"大雨",61:"小雨",63:"中雨",65:"大雨",71:"小雪",73:"中雪",75:"大雪",80:"陣雨",81:"陣雨",82:"暴雨",95:"雷雨"};
 const WXD={0:"Cerah",1:"Cerah",2:"Berawan",3:"Mendung",45:"Kabut",48:"Kabut",51:"Gerimis",53:"Hujan",55:"Hujan Lebat",61:"Hujan",63:"Hujan",65:"Hujan Lebat",71:"Salju",80:"Hujan",81:"Hujan",82:"Badai",95:"Petir"};
 // Keep the full set of forecast and observation codes legible, including snow and hail.
+// 雲量四級用氣象署的說法：代碼 2 是「多雲」、3 是整片雲蓋住的「陰」。以前寫成「局部多雲／多雲」，會跟官方差一級。
+Object.assign(WXZ,{0:'晴',1:'晴時多雲',2:'多雲',3:'陰'});Object.assign(WXD,{1:'Cerah berawan'});
+/* 有官方原文時中文直接用官方的詞（例：短暫陣雨、午後雷陣雨），其他用天氣碼對照。 */
+function wxWord(code,label){return lang==='zh'&&label?label:(lang==='zh'?WXZ:WXD)[code]||''}
 Object.assign(WXZ,{51:'毛毛雨',53:'毛毛雨',55:'濃毛毛雨',56:'凍毛毛雨',57:'凍毛毛雨',66:'凍雨',67:'強凍雨',68:'雨夾雪',69:'雨夾雪',77:'雪粒',85:'陣雪',86:'強陣雪',96:'雷雨伴冰雹',99:'雷雨伴強冰雹'});
 Object.assign(WXD,{56:'Gerimis beku',57:'Gerimis beku',66:'Hujan beku',67:'Hujan beku lebat',68:'Hujan salju',69:'Hujan salju',73:'Salju',75:'Salju lebat',77:'Butir salju',85:'Hujan salju',86:'Hujan salju lebat',96:'Petir dan hujan es',99:'Petir dan hujan es lebat'});
 let tideData=null,tideErr=false;
@@ -3514,15 +3518,17 @@ function _wxStale(d=wxData){
   const now=Date.now(),updated=Number(d.updatedAt),source=Number(d.sourceTime||updated);
   return !Number.isFinite(updated)||!Number.isFinite(source)||updated>now||now-updated>WX_CACHE_MAX_AGE_MS||now-source>90*60000||source-now>30*60000;
 }
-function _saveWxCache(){if(WeatherData.validWeather(wxData))try{localStorage.setItem('_wxCache',JSON.stringify({schema:302,ts:wxData.updatedAt,d:wxData}))}catch(e){}}
+const WX_CACHE_SCHEMA=465; // 存的是原始資料＋算好的結果；欄位改變時加號，舊的就不再採用
+function _saveWxCache(){if(WeatherData.validWeather(wxData))try{localStorage.setItem('_wxCache',JSON.stringify({schema:WX_CACHE_SCHEMA,ts:wxData.updatedAt,d:wxData}))}catch(e){}}
 function _restoreWxCache(){
   if(wxData)return;
   const c=_readWxJson('_wxCache'),manual=_readWxManual(),pos=manual||_readWxJson('_wxPos');
   // Reject old service-worker caches with stripped location parameters, malformed arrays and future timestamps.
-  if(!c||c.schema!==302||!WeatherData.validWeather(c.d)||!c.ts||Date.now()-c.ts<0||Date.now()-c.ts>WX_OFFLINE_MAX_AGE_MS)return;
+  if(!c||c.schema!==WX_CACHE_SCHEMA||!WeatherData.validWeather(c.d)||!c.ts||Date.now()-c.ts<0||Date.now()-c.ts>WX_OFFLINE_MAX_AGE_MS)return;
   if(!!manual!==(c.d.locationSource==='manual')||c.ts!==c.d.updatedAt)return;
   if(WeatherData.validPosition(pos)&&_geoDistKm(pos.lat,pos.lon,c.d.lat,c.d.lon)>2)return;
-  wxData=WeatherData.alignOpenHours(c.d);wxData._cached=true;wxErr=false;_rebuildForecastPop(wxData);
+  // 重算一次：存檔時的測站修正會隨時間減弱，不能照抄幾小時前的結果。
+  wxData=WxBlend.rebuild(c.d);wxData._cached=true;wxErr=false;
 }
 function _wxErrorText(){
   const zh=lang==='zh';
@@ -3713,15 +3719,16 @@ function _wxHourIndex(){
   return wxData.hTime.findIndex(t=>String(t).startsWith(nh));
 }
 
-// ═══ v205：中央氣象署官方鄉鎮降雨機率覆蓋 ═══
-// 治本說明：Open-Meteo 的 precipitation_probability 來自 GFS 系集模式（約 25km 網格），
-// 算法是「系集成員中該小時降雨 >0.1mm 的比例 ×100」。台灣夏季對流旺、地形破碎，
-// 25km 格內幾乎總有成員報雨 → 機率被系統性高估（截圖的 94~100%）。
-// CWA 鄉鎮預報是針對單一鄉鎮校準過的官方機率，與手機內建天氣一致。
-// 這裡只把「逐時降雨機率 hPrec / 天氣圖示碼 hCode / 目前圖示 code」換成 CWA；
-// 溫度、陣風、濕度仍用 Open-Meteo（這些本來就跟手機差不多）。
-// 國外或 GPS 反查不到台灣縣市鄉鎮時，完全不覆蓋，維持 Open-Meteo。
-const CWA_FCST_URL='https://cwa-forecast.onerkk.workers.dev'; // CWA 鄉鎮預報 worker（內含你的 CWA 授權碼）
+// ═══ 預報來源 ═══
+// 畫面上的每個預報數字都由 WxBlend.rebuild（wx-blend.js）從三種原始資料算出：
+//   wx.base     兩個全球模式（weather-data.js）
+//   wx.official 中央氣象署鄉鎮預報：逐時 3 天＋一週（wx-official.js 直接讀官方公開檔案）
+//   wx.obs      附近測站的 10 分鐘實測
+// 任何一項更新只要放進 wx 再 rebuild 一次；不在別處改寫 hTemp、hPrec、days 這些結果。
+// 下面這個雲端服務只在官方檔案讀不到時當備援（只有機率、天氣與溫度）。
+const CWA_FCST_URL='https://cwa-forecast.onerkk.workers.dev';
+const WX_INDEX_URL='./wx-index.json?v=465',WX_OFFICIAL_CHECK_MS=10*60*1000;
+const _inTaiwan=p=>!!p&&p.lat>=21.5&&p.lat<=26.6&&p.lon>=117.9&&p.lon<=122.6;
 
 function _cwaForecastMatchesPlace(data,place){
   if(!place||!_isValidTwCounty(place.county)||data.scope==='county')return false;
@@ -3772,38 +3779,16 @@ function _cwaForecastCountyOf(data){
   return '';
 }
 
-// ═══ v220：降雨機率資料分層（官方預報與即時觀測完全分離）═══
-// 原則：
-// 1. hPrec 只代表「預報機率」；台灣地區優先採 CWA 鄉鎮預報原始值。
-// 2. CWA 缺值的小時才回退 Open-Meteo；不取兩者最大值，也不以預估雨量強制灌高機率。
-// 3. 雨量站只描述「現在附近是否有雨」，不得修改未來 1～2 小時的預報機率。
+// 降雨機率的原則（計算在 WxBlend.rebuild）：
+// 1. hPrec 只代表「預報機率」；官方有值就照原樣顯示，不改寫。
+// 2. 官方沒有的時段（第 4 天以後、國外）才用模式，而且先換算成實際發生的頻率；不取兩者最大值。
+// 3. 雨量站只描述「現在附近是否有雨」，不得修改未來的預報機率。
 // 4. hPrecModel / hPopCwa / hPopSource 保留來源，可在 UI 與警報中清楚標示。
 function _normalPop(v){
   if(v===null||v===undefined||v==='')return null;
   v=Number(v);
   return Number.isFinite(v)&&v>=0&&v<=100?Math.round(v):null;
 }
-function _rebuildForecastPop(wx){
-  if(!wx||!Array.isArray(wx.hTime)||!wx.hTime.length)return false;
-  const n=wx.hTime.length;
-  const cwa=Array.isArray(wx.hPopCwa)?wx.hPopCwa:[];
-  const model=Array.isArray(wx.hPrecModel)?wx.hPrecModel:(Array.isArray(wx.hPrec)?wx.hPrec:[]);
-  const out=new Array(n),src=new Array(n);let cwaHits=0,modelHits=0;
-  for(let i=0;i<n;i++){
-    const cp=_normalPop(cwa[i]);
-    const mp=_normalPop(model[i]);
-    if(cp!==null){out[i]=cp;src[i]='cwa';cwaHits++;}
-    else if(mp!==null){out[i]=mp;src[i]=wx.provider||'open-meteo';modelHits++;}
-    else{out[i]=null;src[i]='none';}
-  }
-  wx.hPrec=out;
-  wx.hPopSource=src;
-  wx._popSource=cwaHits>0?(modelHits>0?'cwa-mixed':'cwa'):(wx.provider||'open-meteo');
-  wx._cwaPopHours=cwaHits;
-  return cwaHits>0;
-}
-// 保留舊函式名稱，讓既有呼叫點與除錯工具不失效；實際只做來源選擇，不做任何「即時上修」。
-function _recomputeEffectivePop(){return _rebuildForecastPop(wxData)}
 function _popSourceAt(wx,i){
   if(wx&&Array.isArray(wx.hPopSource)&&wx.hPopSource[i])return wx.hPopSource[i];
   return wx&&wx._popSource&&String(wx._popSource).startsWith('cwa')?'cwa':'open-meteo';
@@ -3814,63 +3799,71 @@ function _popSourceLabel(src,isZh){
   if(src==='met-no')return isZh?'MET Norway 模式備援':'MET Norway model fallback';
   return isZh?'無資料':'No data';
 }
-try{window._recomputeEffectivePop=_recomputeEffectivePop;window._rebuildForecastPop=_rebuildForecastPop}catch(e){}
 
+/* 把備援服務的回應放進 wx.official，再由同一套算法重算。 */
 function _mergeCwaForecast(wx,fc){
-  if(!wx||!Array.isArray(wx.hTime)||!fc||!fc.hourly)return false;
-  const H=fc.hourly;let hit=0,codeHits=0;
-  if(!Array.isArray(wx.hPrecModel))wx.hPrecModel=Array.isArray(wx.hPrec)?wx.hPrec.slice():[];
-  if(!Array.isArray(wx.hCodeModel))wx.hCodeModel=Array.isArray(wx.hCode)?wx.hCode.slice():[];
-  if(wx.codeModel===undefined)wx.codeModel=wx.code;
-  wx.code=wx.codeModel;
-  wx.currentWeatherSource=wx.provider||'open-meteo';
-  wx.hCode=wx.hCodeModel.slice();
-  wx.hPopCwa=new Array(wx.hTime.length).fill(null);
-  wx.hPopCwaMeta=new Array(wx.hTime.length).fill(null);
-  wx.hCodeCwa=new Array(wx.hTime.length).fill(null);
-  for(let i=0;i<wx.hTime.length;i++){
-    const dt=new Date(wx.hTime[i]);
-    const k=new Date(dt.getTime()+8*3600000).toISOString().slice(0,13); // CWA keys are always Taiwan local time.
-    const c=H[k];if(!c)continue;
-    const pop=_normalPop(c.pop);
-    if(pop!==null){
-      wx.hPopCwa[i]=pop;hit++;
-      wx.hPopCwaMeta[i]={
-        start:c.start||c.startTime||c.dataTime||null,
-        end:c.end||c.endTime||null,
-        windowHours:Number(c.windowHours||fc.popWindowHours)||null
-      };
-    }
-    const wmo=WeatherData.num(c.wmo);
-    if(wmo!==null&&Array.isArray(wx.hCode)){
-      wx.hCodeCwa[i]=wmo;wx.hCode[i]=wmo;codeHits++;
-    }
-  }
-  wx._popWindowH=Number(fc.popWindowHours)||null;
-  wx._cwaScope=fc._scope==='county'?'county':'town';
-  wx._cwaForecastReceivedAt=Date.now();
-  wx._cwaForecastUpdatedAt=fc.updatedAt||fc.updateTime||fc.generatedAt||fc.issueTime||null;
-  wx._cwaForecastPlace=fc.place||fc.location||null;
-  wx._cwaForecastOk=hit>0||codeHits>0;
-  _rebuildForecastPop(wx);
-  if(codeHits>0){
-    // 天氣現象與降雨機率是不同欄位；CWA 有現象碼時，即使該區間 PoP 缺值也要採用。
-    const key=_nowHourKey(),hi=wx.hTime.findIndex(t=>String(t).startsWith(key));
-    const cwaCode=hi>=0?wx.hCodeCwa[hi]:null;
-    if(cwaCode!==null&&Number.isFinite(Number(cwaCode))){wx.code=Number(cwaCode);wx.currentWeatherSource='cwa'}
-  }
-  return hit>0||codeHits>0;
+  const official=wx&&Array.isArray(wx.hTime)?WxBlend.fromWorker(fc):null;if(!official)return false;
+  wx.official={...official,checkedAt:Date.now()};WxBlend.rebuild(wx);return true;
 }
-
-async function _applyCwaPop(wx,lat,lon,place,force){
-  // 只在核對過的台灣縣市採用官方預報。名稱只帶區、鄉、鎮或市不足以確認縣市。
-  const inTW=place&&_isValidTwCounty(place.county);
-  if(!inTW)return false;
-  const fc=await _fetchCwaForecast(lat,lon,place,force);
-  if(!fc)return false;
-  return _mergeCwaForecast(wx,fc);
+/* 官方鄉鎮預報：先直接讀氣象署公開檔案（逐時溫度、體感、濕度、風、機率、天氣＋一週高低溫）；讀不到才用備援服務。
+   地名反查失敗時用座標找最近的鄉鎮（只限臺灣）。同一鄉鎮 10 分鐘內不重複檢查。 */
+async function _applyOfficial(wx,pos,place){
+  const county=place&&_isValidTwCounty(place.county);
+  if(!county&&(place&&(place.county||place.town)||!_inTaiwan(pos)))return false;
+  const old=wx.official,same=old&&(!county||_cwaCleanName(old.county)===_cwaCleanName(place.county)&&(!place.town||_cwaCleanName(old.town)===_cwaCleanName(place.town)));
+  if(old&&!same)wx.official=null;
+  if(same&&old.kind==='cwa-town'&&Date.now()-old.checkedAt<WX_OFFICIAL_CHECK_MS)return false;
+  let next=null;
+  try{next=await WxOfficial.forecast(place,pos,{index:await WxOfficial.loadIndex(WX_INDEX_URL),previous:same?old:null})}catch(e){}
+  if(next){wx.official=next;WxBlend.rebuild(wx);return true}
+  if(same&&old.kind==='cwa-town'&&Date.now()-old.checkedAt<6*3600000)return false; // 這次讀不到，沿用上一份官方預報
+  const fc=county?await _fetchCwaForecast(pos.lat,pos.lon,place,false):null;
+  if(fc)return _mergeCwaForecast(wx,fc);
+  if(!same&&old)WxBlend.rebuild(wx);
+  return !same&&!!old;
 }
-try{window._applyCwaPop=_applyCwaPop}catch(e){}
+/* 沒有任何模式時，只用官方鄉鎮預報組成一份完整的天氣資料（第 4 天以後只有高低溫，逐時欄位留空，不補假值）。 */
+async function _officialOnly(pos,place){
+  if(!_inTaiwan(pos)||place&&place.county&&!_isValidTwCounty(place.county))return null;
+  try{
+    const official=await WxOfficial.forecast(place&&place.county?place:null,pos,{index:await WxOfficial.loadIndex(WX_INDEX_URL),previous:wxData&&wxData.official||null});
+    if(!official||!official.near||!official.week)return null;
+    const now=Date.now(),start=new Date(now).setHours(0,0,0,0),hTime=Array.from({length:168},(_,i)=>{const d=new Date(start+i*3600000),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:00`});
+    const wx=WxBlend.rebuild({lat:Number(pos.lat),lon:Number(pos.lon),elevation:null,provider:'cwa',source:'中央氣象署',models:[],updatedAt:now,sourceTime:now,code:null,currentPrecip:null,days:[],hTime,base:{ec:null,ic:null},official},now);
+    const live=WxBlend.live(wx,now);wx.temp=live&&live.temp!==null?Math.round(live.temp):null;
+    return WeatherData.validWeather(wx)?wx:null;
+  }catch(e){return null}
+}
+/* 附近測站與雨量站。官方每 10 分鐘一筆，實測約 13 分鐘後（雨量約 7 分鐘後）才公開；還不到時間就不抓。 */
+async function _applyStations(wx,pos){
+  if(!_inTaiwan(pos)||navigator.onLine===false)return false;
+  // 雲端服務那種單站讀數（沒有 stations）只是頂著用，仍要換成多站合成的。
+  const now=Date.now(),seen=wx.obs&&wx.obs.stations?wx.obs.time:0,rained=wx.gauge?Date.parse(wx.gauge.obsTime):0;
+  if(now-seen<22*60000&&now-rained<16*60000)return false;
+  try{
+    const index=await WxOfficial.loadIndex(WX_INDEX_URL),opt={index,elev:wx.elevation??null};
+    const [s,g]=await Promise.all([now-seen<22*60000?null:WxOfficial.stations(pos,opt).catch(()=>null),now-rained<16*60000?null:WxOfficial.gauge(pos,opt).catch(()=>null)]);
+    let changed=false;
+    if(s&&s.time>seen&&s.temperature!==null){wx.obs=s;WxBlend.rebuild(wx);changed=true}
+    if(g&&Date.parse(g.obsTime)>rained){wx.gauge=g;changed=true}
+    if(changed)_rememberWet({rainObservation:wx.gauge||null,weatherObservation:wx.obs||null},pos);
+    return changed;
+  }catch(e){return false}
+}
+/* 你所在那一格（約 1.4 公里見方）的雷達回波，與氣象署用雷達外推的「未來 1 小時雨量」。每 10 分鐘一版，約 15 分鐘後公開。 */
+async function _applyOutlook(wx,pos){
+  if(!_inTaiwan(pos)||navigator.onLine===false)return false;
+  const now=Date.now(),old=wx.outlook;if(old&&now-old.checkedAt<4*60000||old&&old.next&&now-old.next.at<24*60000)return false;
+  const [next,echo]=await Promise.all(['next','echo'].map(kind=>WxOfficial.cells(kind,pos).catch(()=>null)));
+  if(!next&&!echo)return false;
+  wx.outlook={next:next||old&&old.next||null,echo:echo||old&&old.echo||null,checkedAt:now};return true;
+}
+/* 官方檔案一時讀不到測站時，用雲端服務回的那一站頂著。 */
+function _takeWorkerReading(wx,data){
+  const o=NatureContext.normalizeObservation(data&&data.weatherObservation);
+  if(!wx||!wx.base||!o||o.temperature===null||!(o.distanceKm>=0&&o.distanceKm<=20)||!Number.isFinite(o.time)||wx.obs&&o.time-wx.obs.time<15*60000)return;
+  wx.obs={...o,obsTime:new Date(o.time).toISOString(),count:1,gustKmh:null,gustAt:null,hi:null,lo:null};WxBlend.rebuild(wx);
+}
 
 // 前景動畫只代表目前狀態；未來降雨機率與警報不能把尚未下雨的現在畫成雨天。
 function _syncWeatherFx(){
@@ -3934,10 +3927,13 @@ function loadWx(arg){
       const distance=oldPlace&&_geoDistKm(pos.lat,pos.lon,oldPlace.lat,oldPlace.lon);
       const place=oldPlace&&distance!==null&&distance<2&&(locSource==='manual'||(now>=oldPlace.ts&&now-oldPlace.ts<WX_PLACE_MAX_AGE_MS))?oldPlace:null;
       if(wxData&&_geoDistKm(pos.lat,pos.lon,wxData.lat,wxData.lon)>2){wxData=null;wxPlace=null;tideData=null;_wxTideAt=0;typhoonData=null;earthquakeData=null;_syncWeatherFx();render();}
-      const fresh=await _wxClient.get(pos);
+      // 兩個模式來源都連不上時，臺灣還有官方預報可以單獨撐起整頁。
+      const fresh=await _wxClient.get(pos).catch(async e=>{const alone=await _officialOnly(pos,place);if(alone)return alone;throw e});
       if(revision!==_wxRevision)return false;
-      wxData={...fresh,locationSource:locSource,positionAt:pos.ts,posAccuracy:pos.accuracy||null,place};
-      wxPlace=place;wxErr=false;_wxErrorCode='';_wxFailures=0;_wxRetryAt=0;_rebuildForecastPop(wxData);_saveWxCache();
+      // 官方預報、測站讀數各有自己的更新時間；換新模式資料時一起帶過來，畫面不會先跳回純模式再跳回官方。
+      const {official=fresh.official||null,obs=null,gauge=null,outlook=null}=wxData||{};
+      wxData=WxBlend.rebuild({...fresh,official:fresh.official||official,obs,gauge,outlook,locationSource:locSource,positionAt:pos.ts,posAccuracy:pos.accuracy||null,place});
+      wxPlace=place;wxErr=false;_wxErrorCode='';_wxFailures=0;_wxRetryAt=0;_saveWxCache();
       // Temperature and forecast are visible immediately; optional services run independently.
       render();_syncWeatherFx();
       _refreshWxExtras(wxData,pos,revision);
@@ -3959,7 +3955,10 @@ function loadWx(arg){
 }
 async function _refreshWxExtras(wx,pos,revision){
   if(_wxAuxPromise&&_wxAuxPromise.revision===revision)return _wxAuxPromise;
+  const here=()=>revision===_wxRevision&&wxData===wx,show=changed=>{if(changed&&here()){_saveWxCache();_syncWeatherFx();render()}};
   const task=(async()=>{
+    // 測站與雷達只需要座標，不等地名反查。
+    const stationJob=Promise.all([_applyStations(wx,pos).then(show),_applyOutlook(wx,pos).then(show)]);
     const locationJob=(async()=>{
       const place=wx.locationSource==='manual'?wx.place:await reverseGeocodeGps(pos.lat,pos.lon,false);
       if(revision!==_wxRevision||wxData!==wx)return;
@@ -3971,9 +3970,7 @@ async function _refreshWxExtras(wx,pos,revision){
       // The station report and the forecast are independent. A slow county
       // forecast should not hold back measured weather or official alerts.
       try{loadCwaData({force:false});loadPlaceStation()}catch(e){}
-      await _applyCwaPop(wx,pos.lat,pos.lon,place,false);
-      if(revision!==_wxRevision||wxData!==wx)return;
-      _saveWxCache();_syncWeatherFx();render();
+      show(await _applyOfficial(wx,pos,place));
     })();
     const tideJob=(async()=>{
       if(Date.now()-_wxTideAt<3600000)return;
@@ -3997,7 +3994,7 @@ async function _refreshWxExtras(wx,pos,revision){
       }catch(e){if(revision===_wxRevision){tideErr=true;_wxTideAt=Date.now()-3600000+WX_REFRESH_MS}}
       if(revision===_wxRevision)render();
     })();
-    await Promise.allSettled([locationJob,tideJob]);
+    await Promise.allSettled([locationJob,stationJob,tideJob]);
   })().finally(()=>{
     if(_wxAuxPromise!==task)return;
     _wxAuxPromise=null;
@@ -4038,7 +4035,7 @@ function _placeStationCoords(d=wxData){
 }
 function loadPlaceStation(){
   const at=_placeStationCoords(),url=_getCwaWorkerUrl(),now=Date.now();
-  if(!at||!url||navigator.onLine===false||at.lat<21.5||at.lat>26.6||at.lon<117.9||at.lon>122.6)return null; // 只有臺灣有測站
+  if(!at||!url||navigator.onLine===false||!_inTaiwan(at))return null; // 只有臺灣有測站
   if(_placeStationJob)return _placeStationJob;
   const same=placeStation&&placeStation.lat===at.lat&&placeStation.lon===at.lon;
   if(now-_placeStationAt<(same?60000:5000))return null;
@@ -4049,16 +4046,19 @@ function loadPlaceStation(){
       const {data}=await WeatherData.json(req.toString(),{timeout:8000});
       if(!data.ok||revision!==_wxRevision)return null;
       placeStation={...at,rainObservation:data.rainObservation||null,weatherObservation:data.weatherObservation||null};
-      _rememberWet(data,at);_syncWeatherFx();render();return placeStation;
+      _rememberWet(data,at);_takeWorkerReading(wxData,data);_syncWeatherFx();render();return placeStation;
     }catch(e){return null}finally{_placeStationJob=null;if(revision!==_wxRevision){_placeStationAt=0;loadPlaceStation()}}
   })();
   return _placeStationJob;
 }
-/* 畫面上「現在天氣」用的測站：GPS 用官方警報那一份；手選或上次的位置用上面那一份。 */
+/* 畫面上「現在天氣」用的測站：GPS 用官方警報那一份；手選或上次的位置用上面那一份。
+   wx.obs／wx.gauge 是直接從官方檔案讀到、屬於這份天氣座標的讀數；兩邊都有時用比較新的，
+   雲端服務空一下（它只收 20 分鐘內的讀數，而官方常常 13 分鐘後才公開）也不會退回模式。 */
 function _stationHere(d=wxData){
-  const at=_placeStationCoords(d);
-  if(at)return placeStation&&placeStation.lat===at.lat&&placeStation.lon===at.lon?placeStation:null;
-  return _wxStationPayload(d);
+  const at=_placeStationCoords(d),old=at?(placeStation&&placeStation.lat===at.lat&&placeStation.lon===at.lon?placeStation:null):_wxStationPayload(d);
+  if(!d||!d.obs&&!d.gauge)return old;
+  const seen=o=>o&&NatureContext.normalizeObservation(o)?.time||0,rained=g=>g&&_parseObsTimeMs(g.obsTime)||0,w=old&&old.weatherObservation,g=old&&old.rainObservation;
+  return {...old,weatherObservation:seen(d.obs)&&seen(d.obs)>=seen(w)?d.obs:w||null,rainObservation:rained(d.gauge)&&rained(d.gauge)>=rained(g)?d.gauge:g||null};
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -4131,6 +4131,7 @@ async function loadCwaData(arg){
       const fetchedAt=Date.now();_lastCwaFetchAt=fetchedAt;_stampCwaPayload(data,fetchedAt,coords);
       data._gpsQuery={lat:coords.lat,lon:coords.lon,place:place||null,ts:fetchedAt};
       typhoonData=data;earthquakeData=data;typhoonErr=false;earthquakeErr=false;_rememberWet(data,coords);
+      if(wxData&&_geoDistKm(coords.lat,coords.lon,wxData.lat,wxData.lon)<=2)_takeWorkerReading(wxData,data);
       try{localStorage.setItem('_cwaCache',JSON.stringify({ts:fetchedAt,key:cwaKey,place:place||null,d:data}))}catch(e){}
       try{applyWorkSuspension(data)}catch(e){console.warn('workSuspension',e)}
       _syncWeatherFx();render();try{checkAndNotifyAlerts()}catch(e){}return data;
@@ -4709,8 +4710,8 @@ function _rainObsMeta(ro){
   const km=ro.distanceKm;
   const distanceKm=typeof km==='number'||(typeof km==='string'&&km.trim())?WeatherData.num(km):null;
   const hasDistance=distanceKm!==null&&distanceKm>=0;
-  // Match NatureContext.fresh exactly. Do not round until after the 20-minute gate.
-  const fresh=Number.isFinite(ageMs)&&ageMs>=-120000&&ageMs<=1200000;
+  // Match NatureContext.fresh exactly. Do not round until after the freshness gate.
+  const fresh=Number.isFinite(ageMs)&&ageMs>=-120000&&ageMs<=NatureContext.LIVE.rain;
   const local=fresh&&hasDistance&&distanceKm<=10;
   const nearby=fresh&&hasDistance&&distanceKm<=20;
   const r10=_numRain(ro.rain10Min!=null?ro.rain10Min:ro.precipitation),r1=_numRain(ro.rain1h),r3=_numRain(ro.rain3h),r24=_numRain(ro.rain24h);
@@ -4753,11 +4754,14 @@ function _wxCurrentView(d=wxData,typhoon=null){
     rainObservation:stationFresh?{kind:'observation',time:obs.obsMs,distanceKm:obs.distanceKm,rain10:obs.r10,rain1h:obs.r1}:null,
     lastWet:stationFresh?_lastWetReading(obs.ro,d):null,modelWet
   },now);
-  const temp=s?.temperature??num(d.temp),humidity=s?.humidity??num(d.currentHum)??at(d.hHum);
-  const wind=s?.windKmh??num(d.currentWind)??at(d.hWind),windDirection=s?.windDirection??num(d.currentWindDir)??at(d.hWindDir);
-  const peak=num(s?.gustKmh),gust=peak!==null&&peak>=0&&peak<=540?peak:num(d.gust)??at(d.hGust);
-  const cloud=s?.cloud??num(d.currentCloud)??at(d.hCloud);
-  const wxObserved=valid&&[s.code,s.temperature,s.windKmh,s.windDirection,s.humidity,s.cloud,peak].some(v=>v!==null);
+  // 此刻的溫度、濕度、風：附近測站實測＋測站回報之後這十幾分鐘的預報變化（WxBlend.live）。
+  // 只有雲端服務那一站的讀數時，直接用它；都沒有時才是純預報。
+  const live=d.base?WxBlend.live(d,now):null,own=live&&live.measured?live:null;
+  const temp=own?.temp??s?.temperature??live?.temp??num(d.temp),humidity=own?.humidity??s?.humidity??live?.humidity??num(d.currentHum)??at(d.hHum);
+  const wind=own?.wind??s?.windKmh??live?.wind??num(d.currentWind)??at(d.hWind),windDirection=own?.windDirection??s?.windDirection??live?.windDirection??num(d.currentWindDir)??at(d.hWindDir);
+  const peak=num(s?.gustKmh),gust=live?.gust??(peak!==null&&peak>=0&&peak<=540?peak:num(d.gust)??at(d.hGust));
+  const cloud=s?.cloud??num(d.currentCloud)??at(d.hCloud),feels=WxBlend.feels(temp,humidity,wind);
+  const wxObserved=!!own||valid&&[s.code,s.temperature,s.windKmh,s.windDirection,s.humidity,s.cloud,peak].some(v=>v!==null);
   const stationCode=evidence.code!==null,light=evidence.reason.startsWith('measured-light');
   let code=stationCode?evidence.code:modelCode;
   const dryCorrection=stationDry&&!stationCode&&rainCodes.includes(code);
@@ -4766,15 +4770,16 @@ function _wxCurrentView(d=wxData,typhoon=null){
   }else if(!stationFresh&&!stationCode&&rate>0&&[0,1,2,3,45,48].includes(code)){
     code=rate>=5?65:rate<.3?51:61;
   }
-  const provider=d.source||'Open-Meteo';
-  let statusLabel=zh?'目前模式預報':'Prakiraan saat ini';
-  let sourceLabel=zh?provider+' 模式預報':provider+' · prakiraan model';
+  const provider=d.source||'Open-Meteo',official=!!(d.official&&d.official.near);
+  let briefLabel=zh?'預報值':'Prakiraan',statusLabel=official?(zh?'目前預報（氣象署＋模式）':'Prakiraan CWA + model'):zh?'目前模式預報':'Prakiraan saat ini';
+  const county=d._cwaScope==='county';
+  let sourceLabel=official?(zh?'中央氣象署'+(county?'縣市':'鄉鎮')+'預報＋模式':'Prakiraan '+(county?'kabupaten':'kecamatan')+' CWA + model'):zh?provider+' 模式預報':provider+' · prakiraan model';
   if(wxObserved){
-    statusLabel=zh?'近站實測與模式補充':'Observasi dan model';
-    const name=s.stationName|| (zh?'氣象站':'Stasiun');
-    const distance=Number(s.distanceKm).toFixed(1)+' km';
-    const dt=new Date(s.time),time=String(dt.getHours()).padStart(2,'0')+':'+String(dt.getMinutes()).padStart(2,'0');
-    sourceLabel='CWA '+name+' · '+distance+' · '+time+' · '+provider;
+    const o=own?own.obs:s,many=own&&o.count>1,name=o.stationName||(zh?'氣象站':'Stasiun'),distance=Number(o.distanceKm).toFixed(1)+' km';
+    const dt=new Date(o.time),time=String(dt.getHours()).padStart(2,'0')+':'+String(dt.getMinutes()).padStart(2,'0');
+    statusLabel=many?(zh?'附近 '+o.count+' 站實測':'Terukur di '+o.count+' stasiun'):zh?'附近測站實測':'Terukur di stasiun dekat';
+    sourceLabel='CWA '+name+(many?(zh?' 等 '+o.count+' 站':' +'+(o.count-1)):'')+' · '+distance+' · '+time;
+    briefLabel=(many?(zh?o.count+' 站實測':o.count+' stasiun'):name)+' · '+time;
   }else if(stationFresh){
     statusLabel=zh?'附近雨量實測＋雲況推估':'Pengukur hujan dan model';
     sourceLabel=zh?provider+' 模式預報＋CWA 雨量實測':provider+' + pengukur hujan CWA';
@@ -4791,18 +4796,18 @@ function _wxCurrentView(d=wxData,typhoon=null){
     if(dryCorrection)note+=cloud===null?(zh?'，雲量未知，暫以多雲呈現':', tutupan awan tidak tersedia'):(zh?'，雲況依模式估算':', awan dari model');
   }
   const modelTime=Number(d.sourceTime||d.updatedAt)||now;
-  const sourceTime=s?.temperature!=null?s.time:modelTime;
+  const sourceTime=own?own.obs.time:s?.temperature!=null?s.time:modelTime;
   const measured=stationCode;
   const mode=measured?evidence.mode:NatureEffects.classify(code,temp??20,wind??0);
   const reason=measured?evidence.reason:stationDry?'measured-dry-model':'model-forecast';
   const gpsExpiry=payload&&payload!==placeStation&&d.positionAt?Number(d.positionAt)+WX_POS_MAX_AGE_MS:Infinity;
-  const expiresAt=Math.min(gpsExpiry,evidence.expiresAt||Infinity,s?s.time+1200000:Infinity,
-    stationFresh?obs.obsMs+1200000:Infinity,modelTime+90*60000,(Number(d.updatedAt)||now)+WX_CACHE_MAX_AGE_MS);
+  const expiresAt=Math.min(gpsExpiry,evidence.expiresAt||Infinity,s?s.time+NatureContext.LIVE.weather:Infinity,
+    stationFresh?obs.obsMs+NatureContext.LIVE.rain:Infinity,modelTime+90*60000,(Number(d.updatedAt)||now)+WX_CACHE_MAX_AGE_MS);
   const context={...evidence,mode,code,temp,wind,windDirection,humidity,cloud,reason,expiresAt,observed:measured,
     sourceTime:stationFresh&&reason.startsWith('measured-')?obs.obsMs:measured?evidence.sourceTime:modelTime,
     rain:stationFresh?evidence.rain:stationCode?null:rate};
-  return{code,modelCode,sourceLabel,statusLabel,note,stationDry:stationDry&&!light,stationWet:stationWet||light,stationFresh,hourIndex,
-    weatherObserved:wxObserved,temp:temp===null?null:Math.round(temp),humidity,wind,windDirection,gust,cloud,sourceTime,context};
+  return{code,modelCode,sourceLabel,briefLabel,statusLabel,note,stationDry:stationDry&&!light,stationWet:stationWet||light,stationFresh,hourIndex,
+    weatherObserved:wxObserved,temp:temp===null?null:Math.round(temp),exact:temp,feels:feels===null?null:Math.round(feels),reading:own?own.obs:s,humidity,wind,windDirection,gust,cloud,sourceTime,context};
 }
 function _rainObservationAlert(cfg,userItems,isZh){
   const m=_rainObsMeta();if(!m||!m.fresh||!m.hasDistance||!m.nearby)return null;
@@ -4850,8 +4855,7 @@ function evaluateWxAlerts(){
 
   const curView=_wxCurrentView(wxData),curCode=curView.code||0;
   const curTemp=curView.temp??wxData.temp;
-  const curWind=(hi>=0&&wxData.hWind)?(wxData.hWind[hi]||0):0;
-  const curGust=(wxData.gust||((hi>=0&&wxData.hGust)?(wxData.hGust[hi]||0):curWind));
+  const curWind=curView.wind||0,curGust=curView.gust||curWind;
   const curPrec=(hi>=0&&wxData.hPrec)?(wxData.hPrec[hi]||0):0;
 
   // 計算未來 N 小時降雨機率最大值與時間

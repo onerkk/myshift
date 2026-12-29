@@ -3,7 +3,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
-const WeatherData=require('../weather-data.js'),NatureContext=require('../nature-context.js');
+const WeatherData=require('../weather-data.js'),NatureContext=require('../nature-context.js'),B=require('../wx-blend.js');
 const app=fs.readFileSync(path.join(__dirname,'../app.js'),'utf8');
 const region=(first,next)=>app.slice(app.indexOf(first),app.indexOf(next,app.indexOf(first)+1));
 const now=Date.parse('2026-11-14T10:47:00+08:00');
@@ -14,7 +14,8 @@ const model=(p=gps)=>WeatherData.openMeteo(raw(),p,now);
 const gauge={distanceKm:1,rain10Min:0,obsTime:'2026-11-14 10:30:00'};
 function env(){
   const events=[],store=new Map([['_wxPos',JSON.stringify(gps)]]);
-  const c={Date:Clock,console,lang:'zh',URL,WeatherData:{...WeatherData},NatureContext,window:{WxFx:{update:(...args)=>events.push(args)}},render(){},checkAndNotifyAlerts(){},navigator:{onLine:true},wxData:model(),wxPlace:null,typhoonData:null,earthquakeData:null,wxErr:false,localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)}};
+  const WxBlend={...B,rebuild:(wx,t=now)=>B.rebuild(wx,t),live:(wx,t=now)=>B.live(wx,t)};
+  const c={Date:Clock,console,lang:'zh',URL,WeatherData:{...WeatherData},WxBlend,WxOfficial:{loadIndex:async()=>({}),forecast:async()=>null,stations:async()=>null,gauge:async()=>null},NatureContext,window:{WxFx:{update:(...args)=>events.push(args)}},render(){},checkAndNotifyAlerts(){},navigator:{onLine:true},wxData:model(),wxPlace:null,typhoonData:null,earthquakeData:null,wxErr:false,localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)}};
   vm.createContext(c);
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../nature-effects.js'),'utf8'),c);
   c.NatureEffects=c.window.NatureEffects;
@@ -25,13 +26,14 @@ function env(){
   c._refreshWxExtras=()=>{};
   return {c,run,store,scene(){c._syncWeatherFx();return events.at(-1)[4].context}};
 }
-test('newer model conditions and zero wind take precedence over an hourly or county rain forecast in both views',()=>{
+test('a county forecast fills the hours but never declares a storm right now; both views agree on the current wind',()=>{
   const {c,scene}=env(),d=c.wxData;
   c._mergeCwaForecast(d,{_scope:'county',hourly:{'2026-11-14T10':{wmo:95,pop:90}}});
   const v=c._wxCurrentView(),s=scene();
   assert.equal(v.code,0);assert.equal(s.code,0);
-  assert.equal(v.wind,0);assert.equal(s.wind,0);assert.equal(v.windDirection,0);assert.equal(s.windDirection,0);
-  assert.equal(v.cloud,7);assert.equal(s.cloud,7);assert.equal(s.humidity,61);
+  // 沒有測站時，現在值由逐時預報內插到這一分鐘（10 點 25、11 點 21 → 10:47 約 21.9）
+  assert.ok(v.wind>21&&v.wind<25);assert.equal(s.wind,v.wind);assert.equal(s.windDirection,v.windDirection);assert.equal(s.humidity,v.humidity);
+  assert.equal(v.cloud,7);assert.equal(s.cloud,7);
   assert.equal(d.hPrec[0],90);assert.equal(d.hCode[0],95);assert.doesNotMatch(v.sourceLabel,/鄉鎮/);
 });
 test('station observations and weather scene share one resolution with no edits to forecast data',()=>{
@@ -41,12 +43,13 @@ test('station observations and weather scene share one resolution with no edits 
   assert.equal(v.temp,20);assert.equal(s.temp,19.7);assert.equal(v.code,45);assert.equal(v.sourceTime,now-60000);
   assert.equal(v.wind,12);assert.equal(v.windDirection,270);assert.equal(v.humidity,97);assert.equal(v.cloud,7);
   assert.equal(s.wind,v.wind);assert.equal(s.humidity,v.humidity);assert.equal(s.code,v.code);assert.match(v.sourceLabel,/測試站/);
-  assert.equal(c.wxData.temp,25);assert.equal(c.wxData.hTemp[0],27);assert.equal(c.wxData.hPrec[0],88);
-  c.typhoonData.weatherObservation.time=now-1200001;assert.equal(c._wxCurrentView().temp,25);
+  assert.equal(c.wxData.temp,25);assert.equal(c.wxData.hTemp[0],27);assert.equal(c.wxData.hPrec[0],45,'模式的 88% 換算後是 45%');
+  c.typhoonData.weatherObservation.time=now-2399999;assert.equal(c._wxCurrentView().temp,20,'官方 13～20 分鐘後才公開，40 分鐘內仍算數');
+  c.typhoonData.weatherObservation.time=now-2400001;assert.equal(c._wxCurrentView().temp,26,'過期後改用逐時預報內插');
 });
 test('missing distances, remote, expired, malformed and future gauge observations are never local',()=>{
   const {c}=env();
-  for(const invalid of [{distanceKm:null},{distanceKm:-1},{distanceKm:''},{distanceKm:10.1},{obsTime:new Date(now+121000).toISOString()},{obsTime:new Date(now-1200001).toISOString()},{obsTime:'invalid'}]){
+  for(const invalid of [{distanceKm:null},{distanceKm:-1},{distanceKm:''},{distanceKm:10.1},{obsTime:new Date(now+121000).toISOString()},{obsTime:new Date(now-1800001).toISOString()},{obsTime:'invalid'}]){
     assert.equal(c._rainObsMeta({...gauge,...invalid}).local,false,JSON.stringify(invalid));
   }
   const m=c._rainObsMeta({...gauge,distanceKm:0});assert.equal(m.local,true);assert.equal(m.rainDryNow,true);
@@ -62,12 +65,12 @@ test('rain station cannot contaminate a different location or manual weather',()
 test('rainfall interval converted to rate only in the visualization, never turns snowfall into rain',()=>{
   const {c,scene}=env();
   c.wxData.currentPrecip=1;assert.equal(scene().rain,4);assert.equal(c.wxData.currentPrecip,1);
-  c.wxData.code=73;assert.equal(scene().mode,'snow');assert.equal(c._wxCurrentView().code,73);
+  c.wxData.codeModel=73;assert.equal(scene().mode,'snow');assert.equal(c._wxCurrentView().code,73);
 });
 test('a dry station suppresses inferred rain until expiry; offline model cannot extend station lifetime',()=>{
   const {c,scene}=env();c.wxData.currentPrecip=4;
   c.typhoonData={rainObservation:gauge};
-  const ctx=scene();assert.equal(ctx.code,0);assert.equal(ctx.rain,0);assert.equal(ctx.expiresAt,now+3*60000);
+  const ctx=scene();assert.equal(ctx.code,0);assert.equal(ctx.rain,0);assert.equal(ctx.expiresAt,now+13*60000);
   c.typhoonData=null;c.wxData.updatedAt=now-19*60000;assert.equal(scene().expiresAt,now+60000);
 });
 test('same county, different township is not a county forecast; no county cannot match by empty text',async()=>{
@@ -129,7 +132,7 @@ test('when station freshness expires, the model resumes without an extra network
   run(region('function _refreshExpiredScene(', 'setInterval('));
   c.typhoonData={rainObservation:{...gauge,rain10Min:6}};
   assert.equal(scene().mode,'heavy');
-  class Later extends Clock {static now(){return now+3*60000+1000}}
+  class Later extends Clock {static now(){return now+13*60000+1000}}
   c.Date=Later;
   c.WeatherData.json=()=>{throw Error('must not refetch')};
   const modes=[];c.window.WxFx.update=(...args)=>modes.push(args[4].context.mode);
@@ -151,7 +154,7 @@ test('a temperature-only station may not overrule a valid rain measurement from 
     weatherObservation:{kind:'observation',distanceKm:2,time:now-60000,temperature:26,windKmh:22}};
   const v=c._wxCurrentView(),s=scene();
   assert.equal(v.temp,26);assert.equal(v.code,61);assert.equal(s.mode,'rain');
-  assert.equal(s.rain,3);assert.equal(s.expiresAt,now+3*60000);assert.equal(s.sourceTime,now-17*60000);
+  assert.equal(s.rain,3);assert.equal(s.expiresAt,now+13*60000);assert.equal(s.sourceTime,now-17*60000);
 });
 test('a late completion of the old location cannot clear the in-flight state for a newer location',async()=>{
   const {c,store,run}=env(),requests=[];
@@ -230,4 +233,40 @@ test('a place outside Taiwan never asks for a station',()=>{
   c._getCwaWorkerUrl=()=>'https://worker.example';c.WeatherData.json=async()=>{asked++;return {data:{ok:true}}};
   store.set('_wxManual',JSON.stringify(tokyo));c.wxData={...model(tokyo),locationSource:'manual'};
   assert.equal(c.loadPlaceStation(),null);assert.equal(asked,0);
+});
+
+// ── 官方公開檔案（v465）──
+const HOUR=3600000,cwaTown=(town='鹽水區',t=22)=>{const s=Date.parse('2026-11-14T06:00:00+08:00');return {kind:'cwa-town',id:town,county:'臺南市',town,checkedAt:now,
+  near:{modified:s,point:Array.from({length:36},(_,i)=>[s+i*HOUR,t,t-1,80]),wind:[],pop:Array.from({length:24},(_,i)=>[s+i*3*HOUR,s+(i*3+3)*HOUR,30]),sky:Array.from({length:24},(_,i)=>[s+i*3*HOUR,s+(i*3+3)*HOUR,2,'多雲'])},
+  week:{modified:s,half:Array.from({length:14},(_,i)=>({s:s+i*12*HOUR,e:s+(i+1)*12*HOUR,hi:t+3,lo:t-4,code:1,text:'晴時多雲'}))}}};
+const reading=(min,o={})=>({kind:'observation',sourceDataset:'O-A0003-001',time:now-min*60000,obsTime:new Date(now-min*60000).toISOString(),stationName:'甲',distanceKm:3.7,count:4,stations:[{name:'甲',km:3.7}],temperature:19,humidity:88,windKmh:9,windDirection:20,gustKmh:null,gustAt:null,weatherText:'陰',weather:'陰',hi:20,lo:16,...o});
+test('measured values stay on screen while the cloud service has nothing to say',()=>{
+  // 2026-12-29 08:42 實際發生：08:20 的讀數超過 20 分鐘被服務丟掉，08:30 的還沒公開，畫面整個退回模式值。
+  const {c}=env();c.wxData.obs=reading(25);c.wxData.gauge={...gauge,stationId:'A',rain10Min:0,obsTime:'2026-11-14T10:30:00+08:00'};c.WxBlend.rebuild(c.wxData);
+  c.typhoonData={_clientLat:gps.lat,_clientLon:gps.lon,weatherObservation:null,rainObservation:null};
+  const v=c._wxCurrentView();assert.equal(v.weatherObserved,true);assert.ok(Math.abs(v.exact-19)<.6);assert.match(v.statusLabel,/附近 4 站實測/);const t=new Date(now-25*60000);assert.ok(v.sourceLabel.includes(`甲 等 4 站 · 3.7 km · ${String(t.getHours()).padStart(2,'0')}:22`),v.sourceLabel);assert.equal(v.stationDry,true);
+  // 服務的讀數比較新時，天氣現象用新的那一筆
+  c.typhoonData.weatherObservation={kind:'observation',sourceDataset:'O-A0003-001',distanceKm:3.7,obsTime:'2026-11-14T10:40:00+08:00',weather:'陰有霧',temperature:19.2,humidity:97};assert.equal(c._wxCurrentView().code,45);
+});
+test('stations are asked again only when the next official report can exist, and never abroad',async()=>{
+  const {c}=env();let asked=0;c.WxOfficial={loadIndex:async()=>({}),stations:async()=>{asked++;return reading(13)},gauge:async()=>null};
+  assert.equal(await c._applyStations(c.wxData,gps),true);assert.equal(c.wxData.obs.temperature,19);await c._applyStations(c.wxData,gps);assert.equal(asked,1,'13 分鐘前的讀數，下一筆還沒公開');
+  c.wxData.obs=reading(23);await c._applyStations(c.wxData,gps);assert.equal(asked,2);
+  c.wxData.obs={...reading(5),stations:undefined};await c._applyStations(c.wxData,gps);assert.equal(asked,3,'只有單站頂著時仍要換成多站');
+  assert.equal(await c._applyStations(c.wxData,{lat:35.6,lon:139.7}),false);assert.equal(asked,3);
+});
+test('the official forecast is used for its own township only and survives a failed check',async()=>{
+  const {c}=env();let answer=cwaTown();c.WxOfficial={loadIndex:async()=>({}),forecast:async()=>answer};c._fetchCwaForecast=async()=>null;
+  assert.equal(await c._applyOfficial(c.wxData,gps,{county:'臺南市',town:'鹽水區'}),true);assert.equal(c.wxData.hPrec[0],30);assert.equal(c.wxData.hPopSource[0],'cwa');assert.equal(c.wxData.hTemp[0],22,'只有兩個小時的模式資料，不夠對齊時仍以官方為主');
+  assert.equal(await c._applyOfficial(c.wxData,gps,{county:'臺南市',town:'鹽水區'}),false,'10 分鐘內不重複檢查');
+  answer=null;c.wxData.official.checkedAt=now-20*60000;assert.equal(await c._applyOfficial(c.wxData,gps,{county:'臺南市',town:'鹽水區'}),false);assert.equal(c.wxData.official.town,'鹽水區','這次讀不到，保留上一份');
+  assert.equal(await c._applyOfficial(c.wxData,gps,{county:'臺南市',town:'新營區'}),true);assert.equal(c.wxData.official,null,'換了鄉鎮就不能沿用');assert.equal(c.wxData.hPopSource[0],'open-meteo');
+  assert.equal(await c._applyOfficial(c.wxData,{lat:35.6,lon:139.7},{county:'東京都',town:''}),false);
+});
+test('with both model services down, the official forecast alone still fills the page',async()=>{
+  const {c,run}=env();run('_wxClient.get=async()=>{throw Object.assign(new Error("down"),{code:"network"})}');c.wxData=null;
+  c.WxOfficial={loadIndex:async()=>({}),forecast:async()=>cwaTown(),stations:async()=>null,gauge:async()=>null};
+  assert.equal(await c.loadWx({force:true}),true);const d=c.wxData;assert.equal(d.provider,'cwa');assert.equal(d.days.length,7);const i=d.hTime.findIndex(t=>Date.parse(t)<=now&&now<Date.parse(t)+HOUR);assert.equal(d.hTemp[i],22);assert.equal(d.hTemp[160],null,'官方沒有逐時的日子留空');assert.equal(d.hPrec[i],30);
+  assert.equal(c._wxCurrentView().temp,22);
+  c.wxData=null;c.WxOfficial.forecast=async()=>null;assert.equal(await c.loadWx({force:true}),false,'官方也讀不到才算失敗');
 });

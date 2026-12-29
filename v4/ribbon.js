@@ -11,7 +11,7 @@ function onShift(ms){const d=new Date(ms);for(let k=-1;k<=0;k++){const b=new Dat
 function points(d,now=Date.now()){
   if(!d||!Array.isArray(d.hTime))return[];const from=new Date(now).setMinutes(0,0,0),o=[];
   d.hTime.forEach((t,i)=>{const ms=Date.parse(t);if(!Number.isFinite(ms)||ms<from||ms>from+24*H)return;const sun=typeof NatureEffects!=='undefined'?NatureEffects.solarPosition(ms,num(d.lat),num(d.lon)):null;
-    o.push({ms,i,temp:num(d.hTemp&&d.hTemp[i]),code:num(d.hCode&&d.hCode[i]),pop:d.hPrec?_normalPop(d.hPrec[i]):null,wind:num(d.hWind&&d.hWind[i]),hum:num(d.hHum&&d.hHum[i]),cloud:num(d.hCloud&&d.hCloud[i]),sun:sun?sun.elevation:(h=>h>=6&&h<18?30:-30)(new Date(ms).getHours()),shift:onShift(ms+H/2)})});
+    o.push({ms,i,temp:num(d.hTemp&&d.hTemp[i]),code:num(d.hCode&&d.hCode[i]),pop:d.hPrec?_normalPop(d.hPrec[i]):null,wind:num(d.hWind&&d.hWind[i]),hum:num(d.hHum&&d.hHum[i]),feel:num(d.hFeel&&d.hFeel[i]),word:d.hText&&d.hText[i]||'',cloud:num(d.hCloud&&d.hCloud[i]),sun:sun?sun.elevation:(h=>h>=6&&h<18?30:-30)(new Date(ms).getHours()),shift:onShift(ms+H/2)})});
   return o.sort((a,b)=>a.ms-b.ms);
 }
 const SKY=[[-18,[8,13,38],[20,28,66]],[-6,[22,30,78],[74,62,112]],[0,[52,74,138],[242,142,92]],[8,[66,124,194],[248,206,150]],[30,[52,128,212],[164,212,246]],[70,[40,116,206],[146,204,246]]];
@@ -66,8 +66,8 @@ function tell(){
   if(sel===null){if(shownHour===null)return;shownHour=null;host.classList.remove('is-ahead');for(const k in base){const n=f(k);if(n)n.innerHTML=base[k]}root.MyShiftOrrery&&MyShiftOrrery.preview&&MyShiftOrrery.preview(null);el.setAttribute('aria-valuetext',zh?'現在':'Sekarang');return}
   const p=near(sel);if(shownHour===p.ms)return;shownHour=p.ms;host.classList.add('is-ahead');const d=new Date(p.ms),today=new Date(),tm=d.getDate()!==today.getDate(),W2=zh?WXZ:WXD,night=p.sun<-1;
   const when=(zh?(tm?'明天 ':'今天 '):(tm?'Besok ':'Hari ini '))+two(d.getHours())+':00',set=(k,v)=>{const n=f(k);if(n)n.innerHTML=v};
-  set('when',when+(p.shift?` · ${zh?p.shift+'班時段':'jam kerja'}`:''));set('temp',p.temp===null?'—':Math.round(p.temp));set('desc',p.code===null?'':esc(W2[p.code]||''));if(p.code!==null&&typeof UI3D!=='undefined')set('icon',UI3D.icon(UI3D.weather(p.code,night),124));
-  set('pop',p.pop===null?'—':Math.round(p.pop)+'%');set('wind',p.wind===null?'—':Math.round(p.wind)+' km/h');set('hum',p.hum===null?'—':Math.round(p.hum)+'%');
+  set('when',when+(p.shift?` · ${zh?p.shift+'班時段':'jam kerja'}`:''));set('temp',p.temp===null?'—':Math.round(p.temp));set('desc',p.code===null?'':esc(zh&&p.word||W2[p.code]||''));set('feel',p.feel===null?'—':Math.round(p.feel)+'°');if(p.code!==null&&typeof UI3D!=='undefined')set('icon',UI3D.icon(UI3D.weather(p.code,night),124));
+  set('pop',p.pop===null?'—':Math.round(p.pop)+'%');set('wind',p.wind===null?'—':Math.round(p.wind)+'<u>km/h</u>');set('hum',p.hum===null?'—':Math.round(p.hum)+'%');
   el.setAttribute('aria-valuetext',`${when} ${p.temp===null?'':Math.round(p.temp)+'°'} ${p.code===null?'':W2[p.code]||''} ${p.pop===null?'':(zh?'降雨 ':'hujan ')+p.pop+'%'}`);el.setAttribute('aria-valuenow',Math.round((p.ms-t0)/H));
   root.MyShiftOrrery&&MyShiftOrrery.preview&&MyShiftOrrery.preview(d);
 }
