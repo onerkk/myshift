@@ -3794,10 +3794,10 @@ function _popSourceAt(wx,i){
   return wx&&wx._popSource&&String(wx._popSource).startsWith('cwa')?'cwa':'open-meteo';
 }
 function _popSourceLabel(src,isZh){
-  if(src==='cwa'){const county=typeof wxData!=='undefined'&&wxData&&wxData._cwaScope==='county';return isZh?(county?'中央氣象署縣市預報':'中央氣象署鄉鎮預報'):(county?'CWA county forecast':'CWA township forecast')}
-  if(src==='open-meteo')return isZh?'Open-Meteo 模式預報':'Open-Meteo model forecast';
-  if(src==='met-no')return isZh?'MET Norway 模式備援':'MET Norway model fallback';
-  return isZh?'無資料':'No data';
+  if(src==='cwa'){const county=typeof wxData!=='undefined'&&wxData&&wxData._cwaScope==='county';return isZh?(county?'中央氣象署縣市預報':'中央氣象署鄉鎮預報'):(county?'Prakiraan kabupaten CWA':'Prakiraan kecamatan CWA')}
+  if(src==='open-meteo')return isZh?'Open-Meteo 模式預報':'Prakiraan model Open-Meteo';
+  if(src==='met-no')return isZh?'MET Norway 模式備援':'Model cadangan MET Norway';
+  return isZh?'無資料':'Tidak ada data';
 }
 
 /* 把備援服務的回應放進 wx.official，再由同一套算法重算。 */
@@ -3982,15 +3982,19 @@ async function _refreshWxExtras(wx,pos,revision){
         const {data:td}=await WeatherData.json(tideUrl,{timeout:20000,cache:'default'});
         const forecasts=td.records?.TideForecasts||[];
         const ordered=forecasts.filter(f=>WeatherData.validPosition({lat:f.Location?.Latitude,lon:f.Location?.Longitude})).sort((a,b)=>_geoDistKm(pos.lat,pos.lon,a.Location.Latitude,a.Location.Longitude)-_geoDistKm(pos.lat,pos.lon,b.Location.Latitude,b.Location.Longitude));
-        const loc=ordered[0]?.Location,tides=[];
-        (loc?.TimePeriods?.Daily||[]).forEach(day=>(day.Time||[]).forEach(t=>{
-          const height=WeatherData.num(t.TideHeights?.AboveTWVD);
-          const ts=Date.parse(t.DateTime);
-          if(height!==null&&Number.isFinite(ts)&&ts>=Date.now()-24*3600000&&ts<Date.now()+7*24*3600000)tides.push({date:day.Date,time:t.DateTime,type:t.Tide||'',height});
+        // 一天只有一次潮的地方，官方給的是單一物件而不是清單；澎湖吉貝沒有臺灣高程，只有當地平均海平面
+        const loc=ordered[0]?.Location,tides=[],many=v=>Array.isArray(v)?v:v?[v]:[],station=_tidePlace(loc?.LocationName),recent=ts=>Number.isFinite(ts)&&ts>=Date.now()-24*3600000&&ts<Date.now()+7*24*3600000;
+        let msl=false;
+        many(loc?.TimePeriods?.Daily).forEach(day=>many(day.Time).forEach(t=>{
+          let height=WeatherData.num(t.TideHeights?.AboveTWVD);if(height===null){height=WeatherData.num(t.TideHeights?.AboveLocalMSL);if(height!==null)msl=true}
+          if(height!==null&&recent(Date.parse(t.DateTime)))tides.push({date:day.Date,time:t.DateTime,type:t.Tide||'',height});
         }));
+        // 官方檔案每天從當天零點重新開始；前一晚最後一次潮留著，半夜到第一次潮之間才推得出水位
+        const first=Math.min(...tides.map(x=>Date.parse(x.time)));
+        if(tides.length&&tideData&&tideData.station===station)tides.push(...tideData.tides.filter(x=>recent(Date.parse(x.time))&&Date.parse(x.time)<first-3600000));
         tides.sort((a,b)=>Date.parse(a.time)-Date.parse(b.time));
         if(revision!==_wxRevision||wxData!==wx)return;
-        tideData=tides.length?{station:loc.LocationName||'',tides}:null;tideErr=!tideData;
+        tideData=tides.length?{station,km:_geoDistKm(pos.lat,pos.lon,loc.Latitude,loc.Longitude),msl,tides}:null;tideErr=!tideData;
       }catch(e){if(revision===_wxRevision){tideErr=true;_wxTideAt=Date.now()-3600000+WX_REFRESH_MS}}
       if(revision===_wxRevision)render();
     })();
@@ -4003,6 +4007,11 @@ async function _refreshWxExtras(wx,pos,revision){
   task.revision=revision;
   _wxAuxPromise=task;
   return task;
+}
+/* 潮汐地點的官方寫法把類別放在前面（漁港布袋、海水浴場南灣、海釣梧棲港），換成平常的說法。 */
+function _tidePlace(name){
+  const m=/^(漁港|海水浴場|海釣)(.+)$/.exec(String(name||''));
+  return !m?String(name||''):m[1]==='海釣'||/(漁港|海水浴場|海園)$/.test(m[2])?m[2]:m[2]+m[1];
 }
 
 // ═══ 現在天氣用哪一個測站 ═══
@@ -4097,12 +4106,38 @@ function _alertCoords(){
   }catch(e){}
   return null;
 }
+/* 官方警特報的鄉鎮名單、燈號與大雷雨即時訊息（wx-official.js 的 warnings）。雲端服務只給縣市，看不出你的鄉鎮在不在內。
+   讀得到就以名單為準；讀不到的種類沿用縣市級的結果，不可以當成沒有警報。檔案沒更新時瀏覽器只會收到 304。 */
+let localWarnings=null,_warnAt=0,_warnJob=null,_warnFor='';
+function _loadWarnings(coords,place){
+  if(typeof WxOfficial==='undefined'||!WxOfficial.warnings||!coords||!_inTaiwan(coords)||navigator.onLine===false||_warnJob)return _warnJob;
+  const county=_cwaCleanName(place&&place.county),town=_cwaCleanName(place&&place.town),key=county+town,w=localWarnings,now=Date.now();
+  const same=w&&w.county===county&&w.town===town&&_geoDistKm(coords.lat,coords.lon,w.lat,w.lon)<=2;
+  // 地名常常比座標晚幾秒才查到；一確定（或換了鄉鎮）就馬上重查，不等下一輪
+  if(now-_warnAt<(same?120000:key===_warnFor?15000:0))return null;
+  _warnAt=now;_warnFor=key;const revision=_wxRevision;
+  _warnJob=WxOfficial.warnings({county,town},coords).then(next=>{
+    if(!next||revision!==_wxRevision)return;
+    const sign=x=>JSON.stringify((x&&x.list||[]).map(a=>[a.kind,a.at,a.rank,a.to,a.id])),changed=sign(next)!==sign(localWarnings);
+    localWarnings=next;if(changed){render();try{checkAndNotifyAlerts()}catch(e){}}
+  }).catch(()=>{}).finally(()=>{
+    _warnJob=null;const p=_currentGpsPlace();if(_cwaCleanName(p&&p.county)+_cwaCleanName(p&&p.town)!==_warnFor)_loadWarnings(_alertCoords(),p);
+  });
+  return _warnJob;
+}
+/* 還在有效時間內、而且是替現在這個位置查的；超過 10 分鐘沒有重新確認就不算數。 */
+function _localWarnings(cfg){
+  const w=localWarnings,at=w&&_alertCoords(),now=Date.now();
+  if(!at||now-w.checkedAt>(parseInt(cfg&&cfg.officialAlertCacheMaxMinutes)||10)*60000||_geoDistKm(at.lat,at.lon,w.lat,w.lon)>2)return[];
+  return w.list.filter(a=>now<a.to);
+}
 async function loadCwaData(arg){
   const force=!!(arg&&arg.force),url=_getCwaWorkerUrl();
   if(!url)return null;
   const coords=_alertCoords();
   // 無新鮮 GPS 時保留既有資料但不再抓取，避免錯用固定地點或舊位置。
   if(!coords)return typhoonData||earthquakeData||null;
+  _loadWarnings(coords,_currentGpsPlace());
   if(_cwaLoadPromise)return _cwaLoadPromise;
   const now=Date.now();
   if(now<_cwaRetryAt||(_lastCwaAttemptAt&&now-_lastCwaAttemptAt<30000))return typhoonData||earthquakeData||null;
@@ -4235,17 +4270,17 @@ function evaluateTyphoonCWA(cfg,isZh){
   const fetched=_capParseTs(typhoonData._clientFetchedAt),fresh=Number.isFinite(fetched)&&Date.now()-fetched<=(parseInt(cfg.officialAlertCacheMaxMinutes)||10)*60000;
   const notifyEligible=fresh&&hasOfficial&&(localLand||(sea&&distance<=distLim));
   let title;
-  if(land)title=isZh?`🌀 颱風陸上警報 — ${t.nameZh||t.name}`:`🌀 Typhoon Land Warning — ${t.name}`;
-  else if(sea)title=isZh?`🌀 颱風海上警報 — ${t.nameZh||t.name}`:`🌀 Typhoon Sea Warning — ${t.name}`;
-  else title=isZh?`🌀 颱風動態 — ${t.nameZh||t.name}`:`🌀 Typhoon update — ${t.name}`;
+  if(land)title=isZh?`🌀 颱風陸上警報 — ${t.nameZh||t.name}`:`🌀 Peringatan topan (darat) — ${t.name}`;
+  else if(sea)title=isZh?`🌀 颱風海上警報 — ${t.nameZh||t.name}`:`🌀 Peringatan topan (laut) — ${t.name}`;
+  else title=isZh?`🌀 颱風動態 — ${t.nameZh||t.name}`:`🌀 Info topan — ${t.name}`;
   const parts=[];
-  if(t.intensity)parts.push(isZh?`強度：${t.intensity}${t.maxWindKmh?`（最大風速 ${t.maxWindKmh} km/h）`:''}`:`Intensity: ${t.intensity}`);
-  if(t.distanceKm)parts.push(isZh?`距${t.nearestPoint||'台灣'} ${t.distanceKm} km`:`Distance ${t.distanceKm} km`);
-  if(t.movingDirection&&t.movingSpeedKmh)parts.push(isZh?`向${t.movingDirection}移動 ${t.movingSpeedKmh} km/h`:`Moving ${t.movingDirection} ${t.movingSpeedKmh} km/h`);
-  if(typhoonData.affectedAreas&&typhoonData.affectedAreas.length)parts.push(isZh?`警戒區：${typhoonData.affectedAreas.slice(0,6).join('、')}`:`Areas: ${typhoonData.affectedAreas.slice(0,6).join(', ')}`);
-  if(hasOfficial&&!fresh)parts.push(isZh?'官方資料已超過新鮮度上限；僅顯示不推播':'Official data is stale; display only');
-  else if(hasOfficial&&!notifyEligible)parts.push(isZh?'官方警報未精確命中所在地；僅顯示不推播':'Official warning does not precisely match current location; display only');
-  if(!hasOfficial)parts.push(isZh?'尚非中央氣象署海上／陸上颱風警報':'Not a CWA sea/land warning');
+  if(t.intensity)parts.push(isZh?`強度：${t.intensity}${t.maxWindKmh?`（最大風速 ${t.maxWindKmh} km/h）`:''}`:t.maxWindKmh?`Angin maks ${t.maxWindKmh} km/h`:`Kekuatan: ${t.intensity}`);
+  if(t.distanceKm)parts.push(isZh?`距${t.nearestPoint||'台灣'} ${t.distanceKm} km`:`Jarak ${t.distanceKm} km`);
+  if(t.movingDirection&&t.movingSpeedKmh)parts.push(isZh?`向${t.movingDirection}移動 ${t.movingSpeedKmh} km/h`:`Bergerak ${t.movingSpeedKmh} km/h`);
+  if(typhoonData.affectedAreas&&typhoonData.affectedAreas.length)parts.push(isZh?`警戒區：${typhoonData.affectedAreas.slice(0,6).join('、')}`:`Wilayah: ${typhoonData.affectedAreas.slice(0,6).join(', ')}`);
+  if(hasOfficial&&!fresh)parts.push(isZh?'官方資料已超過新鮮度上限；僅顯示不推播':'Data resmi sudah lama; hanya ditampilkan');
+  else if(hasOfficial&&!notifyEligible)parts.push(isZh?'官方警報未精確命中所在地；僅顯示不推播':'Lokasi Anda belum tentu termasuk; hanya ditampilkan');
+  if(!hasOfficial)parts.push(isZh?'尚非中央氣象署海上／陸上颱風警報':'Bukan peringatan resmi CWA');
   const eventKey='typhoon:'+String(t.id||t.typhoonNo||t.name||t.nameZh||'active');
   const revisionKey=[land?'land':sea?'sea':'track',(typhoonData.affectedAreas||[]).join(','),typhoonData.issueTime||typhoonData.sent||''].join('|');
   return {id:'typhoon',level:hasOfficial?'danger':'warn',icon:'🌀',title,detail:parts.join('；'),official:hasOfficial,modelOnly:!hasOfficial,critical:hasOfficial&&notifyEligible,notifyEligible,eventKey,revisionKey};
@@ -4337,14 +4372,14 @@ function evaluateEarthquake(cfg,isZh){
     if(!localOk&&!fallbackOk)continue;
     const isEew=eq.isEew===true||/速報|EEW/i.test(String(eq.reportType||eq.type||eq.source||''));
     const placeText=(String(eq.location||'').replace(/^[^（(]*[（(]/,'').replace(/[）)].*$/,'')||eq.maxIntensityArea||'台灣');
-    const title=isZh?`🌍 ${isEew?'地震速報':'地震報告'} — M${mag!==null?mag.toFixed(1):'--'} ${placeText}`:`🌍 Earthquake M${mag!==null?mag.toFixed(1):'--'}`;
+    const title=isZh?`🌍 ${isEew?'地震速報':'地震報告'} — M${mag!==null?mag.toFixed(1):'--'} ${placeText}`:`🌍 Gempa M${mag!==null?mag.toFixed(1):'--'} ${placeText}`;
     const parts=[];
-    if(eq.location)parts.push(isZh?`震央：${eq.location}`:`Epicenter: ${eq.location}`);
-    parts.push(isZh?`規模 ${mag!==null?mag.toFixed(1):'--'}，深度 ${dep.toFixed(1)} km`:`M${mag!==null?mag.toFixed(1):'--'}, depth ${dep.toFixed(1)} km`);
-    if(localInt)parts.push(isZh?`所在地觀測震度 ${localInt.label||localInt.value}`:`Local intensity ${localInt.label||localInt.value}`);
-    else if(eq.maxIntensityLabel&&eq.maxIntensityArea)parts.push(isZh?`全臺最大震度 ${eq.maxIntensityLabel} 於 ${eq.maxIntensityArea}`:`Max intensity ${eq.maxIntensityLabel} at ${eq.maxIntensityArea}`);
-    parts.push(isZh?`震央距離約 ${Math.round(epiDist)} km`:`Epicentral distance ~${Math.round(epiDist)} km`);
-    if(Number.isFinite(eventTime))parts.push(isZh?`發生於 ${new Date(eventTime).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}（${Math.round(ageMin)} 分鐘前）`:`${Math.round(ageMin)} min ago`);
+    if(eq.location)parts.push(isZh?`震央：${eq.location}`:`Pusat gempa: ${eq.location}`);
+    parts.push(isZh?`規模 ${mag!==null?mag.toFixed(1):'--'}，深度 ${dep.toFixed(1)} km`:`M${mag!==null?mag.toFixed(1):'--'}, kedalaman ${dep.toFixed(1)} km`);
+    if(localInt)parts.push(isZh?`所在地觀測震度 ${localInt.label||localInt.value}`:`Intensitas di sini ${localInt.label||localInt.value}`);
+    else if(eq.maxIntensityLabel&&eq.maxIntensityArea)parts.push(isZh?`全臺最大震度 ${eq.maxIntensityLabel} 於 ${eq.maxIntensityArea}`:`Intensitas maks ${eq.maxIntensityLabel} di ${eq.maxIntensityArea}`);
+    parts.push(isZh?`震央距離約 ${Math.round(epiDist)} km`:`Jarak dari pusat gempa ~${Math.round(epiDist)} km`);
+    if(Number.isFinite(eventTime))parts.push(isZh?`發生於 ${new Date(eventTime).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}（${Math.round(ageMin)} 分鐘前）`:`${Math.round(ageMin)} menit lalu`);
     const localCritical=localInt?localInt.value>=5:(mag!==null&&mag>=6&&hypoDist<=100);
     return {id:'earthquake',level:localCritical?'danger':'warn',icon:'🌍',title,detail:parts.join('；'),eqNo:_eqEventKey(eq),eventKey:'earthquake:'+_eqEventKey(eq),revisionKey:'event:'+_eqEventKey(eq),critical:localCritical,official:true,notifyEligible:ageMin<=notifyMaxAge};
   }
@@ -4494,15 +4529,15 @@ function _alertIdFromText(text){
 }
 function _alertIcon(id){return({typhoon:'🌀',heavyRain:'🌧',storm:'⛈',strongWind:'💨',heat:'🥵',cold:'🥶',fog:'🌫',weather:'⚠️'})[id]||'⚠️'}
 function _alertTitle(id,isZh){return({
-  heavyRain:isZh?'中央氣象署豪大雨特報':'CWA Rain Advisory',
-  storm:isZh?'中央氣象署雷雨特報':'CWA Thunderstorm Advisory',
-  strongWind:isZh?'中央氣象署強風特報':'CWA Strong Wind Advisory',
-  heat:isZh?'中央氣象署高溫資訊':'CWA Heat Advisory',
-  cold:isZh?'中央氣象署低溫特報':'CWA Cold Advisory',
-  fog:isZh?'中央氣象署濃霧特報':'CWA Fog Advisory',
-  typhoon:isZh?'中央氣象署颱風警報':'CWA Typhoon Warning',
-  weather:isZh?'中央氣象署天氣警特報':'CWA Weather Advisory'
-})[id]|| (isZh?'中央氣象署天氣警特報':'CWA Weather Advisory')}
+  heavyRain:isZh?'中央氣象署豪大雨特報':'Peringatan hujan lebat CWA',
+  storm:isZh?'中央氣象署雷雨特報':'Peringatan hujan petir CWA',
+  strongWind:isZh?'中央氣象署強風特報':'Peringatan angin kencang CWA',
+  heat:isZh?'中央氣象署高溫資訊':'Info suhu tinggi CWA',
+  cold:isZh?'中央氣象署低溫特報':'Peringatan suhu rendah CWA',
+  fog:isZh?'中央氣象署濃霧特報':'Peringatan kabut tebal CWA',
+  typhoon:isZh?'中央氣象署颱風警報':'Peringatan topan CWA',
+  weather:isZh?'中央氣象署天氣警特報':'Peringatan cuaca CWA'
+})[id]|| (isZh?'中央氣象署天氣警特報':'Peringatan cuaca CWA')}
 function _alertLevel(id,a){
   const text=String((a&&a.event||'')+' '+(a&&a.title||'')+' '+(a&&a.description||''));
   if(id==='typhoon'||id==='storm')return'danger';
@@ -4519,16 +4554,17 @@ function _localMaxGustForGate(hours){
   const nh=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0")+"-"+String(now.getDate()).padStart(2,"0")+"T"+String(now.getHours()).padStart(2,"0");
   const times=wxData.hTime||[];
   const hi=times.findIndex(s=>String(s).startsWith(nh));
-  const arr=(wxData.hGust&&wxData.hGust.length?wxData.hGust:wxData.hWind)||[];
-  let mx=Number.isFinite(parseFloat(wxData.gust))?parseFloat(wxData.gust):0;
+  // 官方預報沒有陣風；模式一時連不上時整排都是空的，那是「不知道」，不可以當成 0
+  const arr=wxData.hGust||[];
+  let mx=Number.isFinite(parseFloat(wxData.gust))?parseFloat(wxData.gust):null;
   let at=null;
   if(hi>=0&&arr.length){
     for(let k=hi;k<Math.min(hi+hours,arr.length);k++){
-      const v=parseFloat(arr[k])||0;
-      if(v>mx){mx=v;at=times[k]||null}
+      const v=parseFloat(arr[k]);
+      if(Number.isFinite(v)&&(mx===null||v>mx)){mx=v;at=times[k]||null}
     }
   }
-  return{mx,at,available:!!(arr.length||mx)};
+  return{mx:mx??0,at,available:mx!==null};
 }
 function _strongWindGustGatePass(cfg){
   const th=parseFloat((cfg&&cfg.windGustThreshold)||(cfg&&cfg.windThreshold))||62;
@@ -4538,11 +4574,8 @@ function _strongWindGustGatePass(cfg){
   return g.mx>=th;
 }
 function _appendGustGateDetail(detail,cfg,isZh){
-  const th=parseFloat((cfg&&cfg.windGustThreshold)||(cfg&&cfg.windThreshold))||62;
-  const g=_localMaxGustForGate(3);
-  const add=isZh
-    ?`本地最大陣風 ${Math.round(g.mx||0)} / ${Math.round(th)} km/h`
-    :`Local max gust ${Math.round(g.mx||0)} / ${Math.round(th)} km/h`;
+  const g=_localMaxGustForGate(12);if(!g.available)return detail;
+  const add=isZh?`你這裡預報陣風最大 ${Math.round(g.mx)} km/h`:`Hembusan maks di sini ${Math.round(g.mx)} km/h`;
   return (detail?detail+'｜':'')+add;
 }
 function _areasShort(areas){
@@ -4612,15 +4645,23 @@ function _parseCwaNarrative(a,isZh){
   return {validText,body:_cwaSmartTrim(body,140)};
 }
 function evaluateCwaWeatherWarnings(cfg,isZh){
-  const data=typhoonData||earthquakeData;
-  if(!data)return[];
+  const data=typhoonData||earthquakeData,named=_localWarnings(cfg),out=[];
+  for(const w of named){
+    if(cfg[w.kind]===false)continue;
+    const g=w.kind==='strongWind'?_localMaxGustForGate(12):null,n=WxOfficial.notice(w,isZh,g&&g.available?g.mx:null),elsewhere=w.at==='other';
+    // 同縣市別的鄉鎮才有的，換一個編號：不推播，也不可以擋掉你這裡自己的強風、低溫提醒
+    out.push({id:elsewhere?w.kind+'Elsewhere':w.kind,kind:w.kind,color:w.color,level:n.level,icon:_alertIcon(w.kind),official:true,elsewhere,regional:w.at==='county',notifyEligible:n.local,critical:n.critical,
+      eventKey:'official:'+w.kind+':'+w.origin,revisionKey:'L'+w.rank,title:n.title,detail:n.detail,bodyFull:[n.body,elsewhere?'':w.advice].filter(Boolean).join('\n\n')});
+  }
+  if(!data)return out;
+  const idOf=a=>a.id||_alertIdFromText((a.event||'')+' '+(a.title||'')+' '+(a.headline||'')+' '+(a.description||''));
   const all=[...(data.officialAlerts||[]),...(data.weatherWarnings||[]),...(data.capAlerts||[]),...(data.disasterAlerts||[])];
-  const raw=all.filter(a=>a&&_officialAlertIsActive(a,cfg)&&_officialAlertScope(a).match!=='none').sort((a,b)=>(_capParseTs(b.sent||b.updateTime||b.effective)||0)-(_capParseTs(a.sent||a.updateTime||a.effective)||0));
-  const out=[];
+  const raw=all.filter(a=>a&&!named.some(w=>w.kind===idOf(a))&&_officialAlertIsActive(a,cfg)&&_officialAlertScope(a).match!=='none').sort((a,b)=>(_capParseTs(b.sent||b.updateTime||b.effective)||0)-(_capParseTs(a.sent||a.updateTime||a.effective)||0));
   const seen=new Set();
-  if(raw.length){
+  // 服務已經用固定欄位回答（就算是空的），就不必再從整份文字裡猜；猜會把別的內容當成警報
+  if(raw.length||named.length||Array.isArray(data.officialAlerts)){
     raw.forEach(a=>{
-      const id=a.id||_alertIdFromText((a.event||'')+' '+(a.title||'')+' '+(a.headline||'')+' '+(a.description||''));
+      const id=idOf(a);
       if(id==='weather')return;
       if(cfg[id]===false)return;
       // 官方警特報已經過所在地與有效時間驗證，不再用數值模式反向否決官方訊息。
@@ -4632,7 +4673,7 @@ function evaluateCwaWeatherWarnings(cfg,isZh){
       const np=_parseCwaNarrative(a,isZh);
       let detail='';
       if(area)detail+='📍'+area;
-      if(np.validText)detail+=(detail?'｜':'')+(isZh?'⏰生效 ':'Valid ')+np.validText;
+      if(np.validText)detail+=(detail?'｜':'')+(isZh?'⏰生效 ':'Berlaku ')+np.validText;
       // v210：豪大雨特報的官方長敘述改放摺疊區（bodyFull），預設只留地點/時效（＋後面補上的逐時機率雨量）；
       //        其餘官方警報維持原樣（敘述本身即重點，不摺疊）。
       let bodyFull='';
@@ -4640,9 +4681,9 @@ function evaluateCwaWeatherWarnings(cfg,isZh){
         if(id==='heavyRain')bodyFull=np.body;
         else detail+=(detail?'｜':'')+np.body;
       }
-      if(!detail)detail=isZh?'中央氣象署官方警特報生效中':'CWA official alert is active';
+      if(!detail)detail=isZh?'中央氣象署官方警特報生效中':'Peringatan resmi CWA sedang berlaku';
       if(id==='strongWind')detail=_appendGustGateDetail(detail,cfg,isZh);
-      if(scope.match==='regional')detail+=(detail?'｜':'')+(isZh?'縣市級公告；尚無法確認本鄉鎮，僅顯示不推播':'County-level notice; shown without push');
+      if(scope.match==='regional')detail+=(detail?'｜':'')+(isZh?'縣市級公告；尚無法確認本鄉鎮，僅顯示不推播':'Tingkat kabupaten; kecamatan Anda belum pasti, tanpa notifikasi');
       const revision=_officialAlertRevision(a);
       const _alt={id,level:_alertLevel(id,a),icon:a.icon||_alertIcon(id),official:true,regional:scope.match==='regional',notifyEligible:scope.match==='local',critical:scope.match==='local'&&(id==='typhoon'||id==='storm'||(id==='heavyRain'&&_alertLevel(id,a)==='danger')),
         eventKey:'official:'+id+':'+capId,revisionKey:revision,title:_alertTitle(id,isZh),detail};
@@ -4812,25 +4853,25 @@ function _wxCurrentView(d=wxData,typhoon=null){
 function _rainObservationAlert(cfg,userItems,isZh){
   const m=_rainObsMeta();if(!m||!m.fresh||!m.hasDistance||!m.nearby)return null;
   const station=m.ro.stationName||'雨量站';
-  const where=m.local?(isZh?'本地':'local'):(isZh?'鄰近參考':'nearby reference');
-  const vals=[];
-  if(m.r10!==null)vals.push(`10分鐘 ${_rainMm(m.r10)}mm`);
-  if(m.r1!==null)vals.push(`1小時 ${_rainMm(m.r1)}mm`);
-  if(m.r3!==null)vals.push(`3小時 ${_rainMm(m.r3)}mm`);
-  if(m.r24!==null)vals.push(`24小時 ${_rainMm(m.r24)}mm`);
+  const where=m.local?(isZh?'本地':'di sini'):(isZh?'鄰近參考':'stasiun terdekat');
+  const vals=[],span=(n,zhUnit,idUnit)=>isZh?`${n}${zhUnit}`:`${n} ${idUnit}`;
+  if(m.r10!==null)vals.push(`${span(10,'分鐘','menit')} ${_rainMm(m.r10)}mm`);
+  if(m.r1!==null)vals.push(`${span(1,'小時','jam')} ${_rainMm(m.r1)}mm`);
+  if(m.r3!==null)vals.push(`${span(3,'小時','jam')} ${_rainMm(m.r3)}mm`);
+  if(m.r24!==null)vals.push(`${span(24,'小時','jam')} ${_rainMm(m.r24)}mm`);
   const base=`${station} ${m.distanceKm.toFixed(m.distanceKm<10?1:0)}km｜${where}${vals.length?'｜'+vals.join('｜'):''}`;
   // 強降雨門檻可用 20 km 內的新鮮測站作「鄰近風險」提醒；一般正在下雨只接受 10 km 內本地觀測。
   if((m.r3!==null&&m.r3>=100)||(m.r24!==null&&m.r24>=200)){
     if(cfg.heavyRain===false||userItems.heavyRain===false)return null;
-    return {id:'heavyRain',level:'danger',icon:'🌧',realtimeObs:true,critical:m.local,notifyEligible:m.local,eventKey:'rainobs:heavy:'+String(m.ro.stationId||m.ro.stationName||''),revisionKey:String(m.ro.obsTime||''),title:m.local?(isZh?'本地雨量達豪雨量級（非特報）':'Local heavy-rain observation (not advisory)'):(isZh?'鄰近雨量達豪雨量級（非特報）':'Nearby heavy-rain observation (not advisory)'),detail:base};
+    return {id:'heavyRain',level:'danger',icon:'🌧',realtimeObs:true,critical:m.local,notifyEligible:m.local,eventKey:'rainobs:heavy:'+String(m.ro.stationId||m.ro.stationName||''),revisionKey:String(m.ro.obsTime||''),title:m.local?(isZh?'本地雨量達豪雨量級（非特報）':'Terukur hujan sangat lebat di sini'):(isZh?'鄰近雨量達豪雨量級（非特報）':'Terukur hujan sangat lebat di dekat sini'),detail:base};
   }
   if((m.r1!==null&&m.r1>=40)||(m.r24!==null&&m.r24>=80)){
     if(cfg.heavyRain===false||userItems.heavyRain===false)return null;
-    return {id:'heavyRain',level:'warn',icon:'🌧',realtimeObs:true,notifyEligible:m.local,eventKey:'rainobs:rain:'+String(m.ro.stationId||m.ro.stationName||''),revisionKey:String(m.ro.obsTime||''),title:m.local?(isZh?'本地雨量達大雨量級（非特報）':'Local heavy-rain observation (not advisory)'):(isZh?'鄰近雨量達大雨量級（非特報）':'Nearby rain observation (not advisory)'),detail:base};
+    return {id:'heavyRain',level:'warn',icon:'🌧',realtimeObs:true,notifyEligible:m.local,eventKey:'rainobs:rain:'+String(m.ro.stationId||m.ro.stationName||''),revisionKey:String(m.ro.obsTime||''),title:m.local?(isZh?'本地雨量達大雨量級（非特報）':'Terukur hujan lebat di sini'):(isZh?'鄰近雨量達大雨量級（非特報）':'Terukur hujan lebat di dekat sini'),detail:base};
   }
   if(m.raining){
     if(cfg.rain===false||userItems.rain===false)return null;
-    return {id:'rain',level:'info',icon:'🌂',realtimeObs:true,notifyEligible:false,eventKey:'rainobs:now:'+String(m.ro.stationId||m.ro.stationName||''),revisionKey:String(m.ro.obsTime||''),title:isZh?'本地雨量站正在下雨':'Local rain station reports rain',detail:base};
+    return {id:'rain',level:'info',icon:'🌂',realtimeObs:true,notifyEligible:false,eventKey:'rainobs:now:'+String(m.ro.stationId||m.ro.stationName||''),revisionKey:String(m.ro.obsTime||''),title:isZh?'本地雨量站正在下雨':'Stasiun hujan di sini mencatat hujan',detail:base};
   }
   return null;
 }
@@ -4844,9 +4885,10 @@ function evaluateWxAlerts(){
   // 官方災防資料不依賴 Open-Meteo；即使一般天氣 API 暫時失敗，仍要顯示/判斷。
   if(cfg.typhoon!==false&&userItems.typhoon!==false){const a=evaluateTyphoonCWA(cfg,isZh);if(a)out.push(a)}
   if(cfg.earthquake!==false&&userItems.earthquake!==false){const a=evaluateEarthquake(cfg,isZh);if(a)out.push(a)}
-  evaluateCwaWeatherWarnings(cfg,isZh).filter(a=>userItems[a.id]!==false).forEach(a=>{if(a.id==='typhoon'&&out.some(x=>x.id==='typhoon'))return;if(!out.some(x=>x.eventKey&&x.eventKey===a.eventKey))out.push(a)});
+  const elsewhere=[]; // 同縣市別的鄉鎮才有的特報，永遠排在最後面
+  evaluateCwaWeatherWarnings(cfg,isZh).filter(a=>userItems[a.kind||a.id]!==false).forEach(a=>{if(a.elsewhere){elsewhere.push(a);return}if(a.id==='typhoon'&&out.some(x=>x.id==='typhoon'))return;if(!out.some(x=>x.eventKey&&x.eventKey===a.eventKey))out.push(a)});
   const roAlert=_rainObservationAlert(cfg,userItems,isZh);if(roAlert&&!out.some(x=>x.id===roAlert.id||x.id==='storm'||x.id==='typhoon'))out.push(roAlert);
-  if(!wxData||_wxStale())return out;
+  if(!wxData||_wxStale())return out.concat(elsewhere);
 
   // 找出當前小時 index
   const n=new Date();
@@ -4909,18 +4951,18 @@ function evaluateWxAlerts(){
     if((curGust>=wTh||w6.mx>=wTh) && (isStormCode||r6.mx>=80)){
       out.push({
         id:"typhoon",level:"warn",icon:"🌀",modelOnly:true,critical:false,notifyEligible:false,
-        title:isZh?"劇烈風雨模型提醒":"Severe weather model notice",
+        title:isZh?"劇烈風雨模型提醒":"Model: angin dan hujan kuat",
         detail:isZh?`模型陣風最高 ${Math.round(Math.max(curGust,w6.mx))} km/h，伴隨${isStormCode?"雷暴訊號":"高降雨機率"}；這不是中央氣象署颱風警報`
-          :`Model gust ${Math.round(Math.max(curGust,w6.mx))} km/h; not an official typhoon warning`
+          :`Hembusan menurut model ${Math.round(Math.max(curGust,w6.mx))} km/h; bukan peringatan topan resmi`
       });
     }
   }
   // 2. 雷雨
-  if(cfg.storm!==false && userItems.storm!==false && (curCode===95||curCode===96||curCode===99)){
+  if(cfg.storm!==false && userItems.storm!==false && !out.some(a=>a.id==='storm') && (curCode===95||curCode===96||curCode===99)){
     out.push({
       id:"storm",level:"warn",icon:"⛈",modelOnly:true,critical:false,notifyEligible:false,
-      title:isZh?"雷雨模型提醒":"Thunderstorm model notice",
-      detail:isZh?"模式格點顯示雷雨訊號；請以中央氣象署警特報與雷達實況確認":"Model indicates thunderstorm conditions; verify with official warnings"
+      title:isZh?"雷雨模型提醒":"Model: mungkin hujan petir",
+      detail:isZh?"模式格點顯示雷雨訊號；請以中央氣象署警特報與雷達實況確認":"Model menunjukkan tanda hujan petir; pastikan lewat peringatan resmi dan radar"
     });
   }
   // 3. 高降雨機率預報：可採 CWA 官方鄉鎮預報或 Open-Meteo 備援，但都不冒充「豪雨特報」。
@@ -4931,9 +4973,9 @@ function evaluateWxAlerts(){
       const srcLabel=_popSourceLabel(r.source,isZh);
       out.push({
         id:"heavyRainModel",level:"warn",icon:"🌧",modelOnly:!officialForecast,officialForecast:officialForecast,forecastOnly:true,critical:false,
-        title:isZh?"高降雨機率預報":"High rain probability forecast",
+        title:isZh?"高降雨機率預報":"Kemungkinan hujan tinggi",
         detail:isZh?`${hourLabel(r.at||rainMm.at)} 降雨機率 ${r.mx}%${rainMm.mx?`，模式預估雨量 ${rainMm.mx.toFixed(1)} mm/h`:''}｜來源：${srcLabel}；這不是中央氣象署豪雨特報`
-          :`${hourLabel(r.at||rainMm.at)} rain probability ${r.mx}%${rainMm.mx?`, model precipitation ${rainMm.mx.toFixed(1)} mm/h`:''} | Source: ${srcLabel}; not a CWA rain advisory`
+          :`${hourLabel(r.at||rainMm.at)} kemungkinan hujan ${r.mx}%${rainMm.mx?`, model ${rainMm.mx.toFixed(1)} mm/jam`:''} | ${srcLabel}; bukan peringatan hujan lebat CWA`
       });
     }
   }
@@ -4959,9 +5001,9 @@ function evaluateWxAlerts(){
     if(mxW>=wTh){
       out.push({
         id:"strongWind",level:"warn",icon:"💨",modelOnly:true,critical:false,notifyEligible:false,
-        title:isZh?"強風模型提醒":"Strong-wind model notice",
+        title:isZh?"強風模型提醒":"Model: angin kencang",
         detail:isZh?`模式最大陣風 ${Math.round(mxW)} km/h；非官方強風特報，騎車注意並固定戶外物品`
-          :`Model gust ${Math.round(mxW)} km/h; not an official warning`
+          :`Hembusan menurut model ${Math.round(mxW)} km/h; bukan peringatan resmi, hati-hati saat naik motor`
       });
     }
   }
@@ -4971,9 +5013,9 @@ function evaluateWxAlerts(){
     if(curTemp>=th){
       out.push({
         id:"heat",level:"warn",icon:"🥵",modelOnly:true,critical:false,notifyEligible:false,
-        title:isZh?"高溫實況提醒":"Heat observation notice",
+        title:isZh?"高溫實況提醒":"Sekarang sangat panas",
         detail:isZh?`目前約 ${curTemp}°C；非官方高溫資訊，多補水並避免長時間曝曬`
-          :`Current temperature ${curTemp}°C; not an official warning`
+          :`Sekarang sekitar ${curTemp}°C; bukan peringatan resmi, banyak minum air`
       });
     }
   }
@@ -4983,9 +5025,9 @@ function evaluateWxAlerts(){
     if(curTemp<=th){
       out.push({
         id:"cold",level:"warn",icon:"🥶",modelOnly:true,critical:false,notifyEligible:false,
-        title:isZh?"低溫實況提醒":"Cold observation notice",
+        title:isZh?"低溫實況提醒":"Sekarang dingin",
         detail:isZh?`目前約 ${curTemp}°C；非官方低溫特報，注意保暖`
-          :`Current temperature ${curTemp}°C; not an official warning`
+          :`Sekarang sekitar ${curTemp}°C; bukan peringatan resmi, jaga badan tetap hangat`
       });
     }
   }
@@ -4993,8 +5035,8 @@ function evaluateWxAlerts(){
   if(cfg.fog!==false && userItems.fog!==false && isInDetectionWindow('fog') && !out.some(a=>a.id==="fog") && (curCode===45||curCode===48)){
     out.push({
       id:"fog",level:"info",icon:"🌫",modelOnly:true,critical:false,notifyEligible:false,
-      title:isZh?"濃霧模型提醒":"Fog model notice",
-      detail:isZh?"模式顯示可能有霧；非官方濃霧特報，請以現場能見度為準":"Model indicates possible fog; verify on site"
+      title:isZh?"濃霧模型提醒":"Model: mungkin berkabut",
+      detail:isZh?"模式顯示可能有霧；非官方濃霧特報，請以現場能見度為準":"Model menunjukkan kemungkinan kabut; bukan peringatan resmi"
     });
   }
   // ★ 官方豪大雨特報補逐時降雨機率%：特報只說「縣市有豪雨」、不給逐時機率；
@@ -5006,10 +5048,10 @@ function evaluateWxAlerts(){
       const _src=_popSourceLabel(_r6.source,isZh);
       _hvy.detail+=(isZh
         ?`｜未來6小時最高降雨機率 ${_r6.mx}%${_r6.at?`（約${hourLabel(_r6.at)}）`:''}${_mm6.mx?`、模式預估雨量 ${_mm6.mx.toFixed(1)} mm/h`:''}（${_src}）`
-        :`｜Next 6h max rain prob ${_r6.mx}%${_r6.at?` (~${hourLabel(_r6.at)})`:''}${_mm6.mx?`, model precipitation ${_mm6.mx.toFixed(1)} mm/h`:''} (${_src})`);
+        :`｜6 jam ke depan maks ${_r6.mx}%${_r6.at?` (~${hourLabel(_r6.at)})`:''}${_mm6.mx?`, model ${_mm6.mx.toFixed(1)} mm/jam`:''} (${_src})`);
     }
   }
-  return out;
+  return out.concat(elsewhere);
 }
 
 // ═══ 警報橫幅 HTML ═══
@@ -5094,8 +5136,8 @@ function filterAlertsForNotify(alerts){
     const key=notifyKeyForAlert(a.id);
     if(!key||cfg[key]===false||userNotifyItems[a.id]===false)continue;
     if(inQuiet&&(!cfg.quietIgnoreCritical||!isCriticalAlert(a)))continue;
-    const eventKey=_notifyEventKey(a),revisionKey=_notifyRevisionKey(a);
-    if(a.eventKey&&_notifyStateRevision(st.events[eventKey])===revisionKey)continue;
+    const eventKey=_notifyEventKey(a),revisionKey=_notifyRevisionKey(a),told=_notifyStateRevision(st.events[eventKey]);
+    if(a.eventKey&&(told===revisionKey||/^L\d$/.test(told)&&/^L\d$/.test(revisionKey)&&told>revisionKey))continue; // 燈號降級不再吵一次
     // 有唯一事件鍵的官方/CAP/地震/雨量事件，依版本去重；一般門檻提醒才套類型冷卻。
     if(!a.eventKey){
       const last=st.lastByType[a.id]||st[a.id]||0;
@@ -5154,12 +5196,27 @@ async function tryRegisterPeriodicSync(){
   }catch(e){console.log('periodicSync register err',e)}
 }
 
+/* 背景檢查（sw.js）另有一份「推過哪些」的紀錄。兩邊合起來看，同一則警報才不會頁面推一次、背景再推一次。 */
+async function _shareNotifyState(){
+  try{
+    const box=await caches.open('wx-notify-state-v2'),hit=await box.match('notifyState'),far=hit?await hit.json():{},st=getNotifyState(),a=st.events=st.events||{},b=far.events=far.events||{};
+    let mine=false,theirs=false;const newer=(x,y)=>x&&x.ts&&!(y&&y.ts>=x.ts);
+    for(const k in b)if(newer(b[k],a[k])){a[k]=b[k];mine=true}
+    for(const k in a)if(newer(a[k],b[k])){b[k]=a[k];theirs=true}
+    if(mine)setNotifyState(st);
+    if(theirs)await box.put('notifyState',new Response(JSON.stringify(far),{headers:{'content-type':'application/json'}}));
+  }catch(e){}
+}
 // 主檢查函式 — 比對警報、過濾、推送
+let _notifyBusy=false;
 async function checkAndNotifyAlerts(){
+  if(_notifyBusy)return; // 名單和雲端服務幾乎同時回來時，只讓一輪在跑，同一則才不會推兩次
+  _notifyBusy=true;
   try{
     if(typeof Notification==='undefined') return;
     if(Notification.permission!=='granted') return;
     if(!wxData&&!earthquakeData&&!typhoonData)return;
+    await _shareNotifyState();
     const alerts=evaluateWxAlerts();
     if(!alerts.length) return;
     const toPush=filterAlertsForNotify(alerts);
@@ -5196,8 +5253,9 @@ async function checkAndNotifyAlerts(){
         if(a.id==='earthquake'&&a.eqNo)st._eqLastNo=a.eqNo;
       }catch(e){console.log('notify err',e)}
     }
-    setNotifyState(st);
+    setNotifyState(st);await _shareNotifyState();
   }catch(e){console.log('checkAndNotifyAlerts err',e)}
+  finally{_notifyBusy=false}
 }
 
 // 在前台顯示「啟用通知」提示卡（若未授權）

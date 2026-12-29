@@ -74,15 +74,17 @@ window.rainObsHtml=function(){
 
 window.wxAlertHtml=function(){
   if(S.step!=='cal')return'';
-  const alerts=evaluateWxAlerts();if(!alerts.length)return'';const zh=lang==='zh';
+  // 同縣市別的鄉鎮才有的特報：天氣頁說明一下就好，不佔今天頁的位置，也不算進數量
+  const alerts=evaluateWxAlerts().filter(a=>!a.elsewhere||UI_TAB==='weather');if(!alerts.length)return'';const zh=lang==='zh',mine=alerts.filter(a=>!a.elsewhere).length;
   const items=alerts.map(a=>{
     const level=['danger','warn','info'].includes(a.level)?a.level:'warn';
-    const detail=esc(_limitText(String(a.detail||'').replace(/[📍⏰]/g,'').replace(/\s*\|\s*/g,' · '),220));
-    const badge=a.official?(a.regional?(zh?'縣市公告':'Regional'):(zh?'官方警特報':'Official')):(a.realtimeObs?(zh?'測站實況':'Observation'):(a.officialForecast?(zh?'官方預報':'Forecast'):(a.modelOnly?(zh?'模式參考':'Model'):'')));
-    const more=a.bodyFull?`<details class="v4-alert-more"><summary>${zh?'查看官方說明':'Official detail'}</summary><div>${esc(_limitText(a.bodyFull,220))}</div></details>`:'';
-    return `<article class="v4-alert lv-${level}"><div class="v4-alert-ic" aria-hidden="true">${studioAlertVisual(a.id)}</div><div class="v4-alert-copy"><div class="v4-alert-title"><strong>${esc(a.title)}</strong>${badge?`<span class="v4-badge">${badge}</span>`:''}</div><p>${detail}</p>${more}</div></article>`;
+    // 每一項自成一塊，放不下就整塊換行，不留一條分隔線掛在行尾
+    const detail=_limitText(String(a.detail||'').replace(/[📍⏰]/g,''),240).split(/\s*[｜|]\s*/).filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join(''),hue={'黃':'#ffd54a','橙':'#ff9d3c','紅':'#ff5a52','紫':'#b98cff'}[a.color];
+    const badge=a.elsewhere?(zh?'同縣市':'Sekabupaten'):a.official?(a.regional?(zh?'縣市公告':'Tingkat kabupaten'):(zh?'官方警特報':'Resmi')):(a.realtimeObs?(zh?'測站實況':'Hasil ukur'):(a.officialForecast?(zh?'官方預報':'Prakiraan resmi'):(a.modelOnly?(zh?'模式參考':'Model'):'')));
+    const more=a.bodyFull?`<details class="v4-alert-more"><summary>${zh?'查看官方說明':'Keterangan resmi (Mandarin)'}</summary><div>${esc(String(a.bodyFull).slice(0,700))}</div></details>`:'';
+    return `<article class="v4-alert lv-${level}"><div class="v4-alert-ic" aria-hidden="true">${studioAlertVisual(a.id)}</div><div class="v4-alert-copy"><div class="v4-alert-title"><strong>${hue?`<i class="hue" style="--c:${hue}"></i>`:''}${esc(a.title)}</strong>${badge?`<span class="v4-badge">${badge}</span>`:''}</div><p class="bits">${detail}</p>${more}</div></article>`;
   }).join('');
-  return `<div class="v4-root v4-slab v4-alerts"><div class="v4-sec-head tight"><span class="v4-sec-ic">${obj('shield',40,studioIcon('shield',18))}</span><div><h2>${zh?'即時災防與天氣':'Disaster & weather'}</h2></div><span class="v4-sec-count">${alerts.length}</span></div>${items}</div>`;
+  return `<div class="v4-root v4-slab v4-alerts"><div class="v4-sec-head tight"><span class="v4-sec-ic">${obj('shield',40,studioIcon('shield',18))}</span><div><h2>${zh?'即時災防與天氣':'Bencana & cuaca'}</h2></div>${mine?`<span class="v4-sec-count">${mine}</span>`:''}</div>${items}</div>`;
 };
 
 window.wxHtml=function(){
@@ -163,7 +165,7 @@ function sourcesHtml(d,now,updated,zh){
       <p>${zh?'8 個測站（鹽水、新營、臺南、嘉義、臺中、臺北、花蓮、臺東），2025/11/29–2026/8/18。雨量站最小刻度 0.5 mm，毛毛雨可能沒算到。':'8 stasiun, 29/11/2025–18/8/2026. Gerimis di bawah 0,5 mm mungkin tidak terukur.'}</p></details>`:'');
 }
 /* 雷達縮圖：最新一張 RainViewer 實測疊在立體地形上，同時推估接下來一小時。只在天氣頁打開時才載入；失敗就只顯示地形 */
-const PARTS=['./radar/field.js?v=466','./radar/nowcast.js?v=466'];let parts=null,looked=0;
+const PARTS=['./radar/field.js?v=467','./radar/nowcast.js?v=466'];let parts=null,looked=0;
 const part=src=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=()=>{e.remove();no(new Error(src))};document.head.appendChild(e)});
 function radarThumb(lat,lon){
   const n=64,ok=lat!==null&&lon!==null,x=ok?(lon+180)/360*n-53:-1,y=ok?(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2*n-27.125:-1,inside=x>0&&x<1&&y>0&&y<1;
@@ -178,9 +180,9 @@ window.tideHtml=function(){
   const zh=lang==='zh';
   if(tideErr)return'';if(wxData&&!tideData&&!tideErr)return `<div class="v4-root v4-slab v4-tide loading">${studioIcon('wave',21)}<span>${zh?'潮汐資料載入中':'Memuat pasang surut'}</span></div>`;if(!tideData||!tideData.tides||!tideData.tides.length)return'';
   const wk=t('wk'),phase=tidePhaseInfo(),byDate={};tideData.tides.forEach(x=>{if(!byDate[x.date])byDate[x.date]=[];byDate[x.date].push(x)});
-  const dates=Object.keys(byDate).sort().slice(0,7),target=phase&&phase.target,targetTime=target&&target.item.time?target.item.time.slice(11,16):'--:--',targetHeight=target&&Number.isFinite(+target.item.height)?`${target.item.height}cm`:'—',phaseDetail=phase&&target?(phase.key==='high'||phase.key==='low'?(zh?`${phase.targetLabel}時刻附近 · ${targetTime}`:`Sekitar ${phase.targetLabel} · ${targetTime}`):(zh?`距${phase.targetLabel}約 ${phase.duration}`:`Menuju ${phase.targetLabel} ${phase.duration}`)):'',progress=phase&&phase.progress!==null?Math.round(phase.progress*100):50;
-  const fc=dates.map((date,i)=>{const dt=new Date(date+'T00:00:00+08:00'),items=byDate[date],hi=items.filter(x=>x.type==='滿潮').sort((a,b)=>b.height-a.height)[0],lo=items.filter(x=>x.type==='乾潮').sort((a,b)=>a.height-b.height)[0];return `<button class="v4-tday${i===0?' today':''}" onclick="showTideDetail('${date}');event.stopPropagation()"><span>${date===_nowHourKey().slice(0,10)?(zh?'今天':'Hari ini'):wk[dt.getDay()]}</span><b class="hi">${hi?hi.time.slice(11,16):'--:--'}<small>${zh?'滿':'P'}</small></b><b class="lo">${lo?lo.time.slice(11,16):'--:--'}<small>${zh?'乾':'S'}</small></b></button>`}).join('');
-  return `<div class="v4-root v4-slab v4-tide"><button class="v4-tide-head" aria-expanded="${!tideCollapsed}" onclick="toggleTide();event.stopPropagation()"><span class="v4-sec-ic">${obj('wave',40,studioIcon('wave',21))}</span><span class="c"><strong>${esc(tideData.station)} ${zh?'潮汐':'Pasut'}</strong><small>${zh?'中央氣象署潮位預報':'Prakiraan CWA'}</small></span><em>${tideCollapsed?(zh?'展開':'Buka'):(zh?'收合':'Tutup')} ${uiIcon('chevron',15)}</em></button><button class="v4-tide-status ${phase?phase.key:''}" onclick="showTideDetail('${dates[0]||''}');event.stopPropagation()"><span class="arrow">${phase&&phase.key==='rising'?'↗':phase&&phase.key==='falling'?'↘':phase&&phase.key==='high'?'▲':'▼'}</span><span class="c"><small>${zh?'目前預報潮況':'Prakiraan saat ini'}</small><strong>${phase?phase.state:(zh?'計算中':'Menghitung')}</strong><em>${phaseDetail}</em></span><span class="n"><strong>${targetHeight}</strong><small>${zh?'下一潮位':'Berikutnya'} ${targetTime}</small></span><i class="p"><b style="width:${progress}%"></b></i></button>${tideCollapsed?'':`${uiTideCurveHtml()}<div class="v4-tdays">${fc}</div><button class="v4-btn wide ghost" onclick="showTideDetail('${dates[0]||''}');event.stopPropagation()">${zh?'查看七日完整潮位':'Lihat detail 7 hari'} ${uiIcon('arrow',14)}</button>`}</div>`;
+  const today=_nowHourKey().slice(0,10),dates=Object.keys(byDate).sort().filter(d=>d>=today).slice(0,7),far=num(tideData.km),target=phase&&phase.target,targetTime=target&&target.item.time?target.item.time.slice(11,16):'--:--',targetHeight=target&&Number.isFinite(+target.item.height)?`${target.item.height}cm`:'—',phaseDetail=phase&&target?(phase.key==='high'||phase.key==='low'?(zh?`${phase.targetLabel}時刻附近 · ${targetTime}`:`Sekitar ${phase.targetLabel} · ${targetTime}`):(zh?`距${phase.targetLabel}約 ${phase.duration}`:`Menuju ${phase.targetLabel} ${phase.duration}`)):'',progress=phase&&phase.progress!==null?Math.round(phase.progress*100):50;
+  const fc=dates.map((date,i)=>{const dt=new Date(date+'T00:00:00+08:00'),items=byDate[date],hi=items.filter(x=>x.type==='滿潮').sort((a,b)=>b.height-a.height)[0],lo=items.filter(x=>x.type==='乾潮').sort((a,b)=>a.height-b.height)[0];return `<button class="v4-tday${date===today?' today':''}" onclick="showTideDetail('${date}');event.stopPropagation()"><span>${date===today?(zh?'今天':'Hari ini'):wk[dt.getDay()]}</span><b class="hi">${hi?hi.time.slice(11,16):'--:--'}<small>${zh?'滿':'P'}</small></b><b class="lo">${lo?lo.time.slice(11,16):'--:--'}<small>${zh?'乾':'S'}</small></b></button>`}).join('');
+  return `<div class="v4-root v4-slab v4-tide"><button class="v4-tide-head" aria-expanded="${!tideCollapsed}" onclick="toggleTide();event.stopPropagation()"><span class="v4-sec-ic">${obj('wave',40,studioIcon('wave',21))}</span><span class="c"><strong>${esc(tideData.station)} ${zh?'潮汐':'Pasut'}</strong><small>${zh?'氣象署預報':'Prakiraan CWA'}${far===null?'':zh?`・離你 ${far<10?far.toFixed(1):Math.round(far)} 公里`:` · ${far<10?far.toFixed(1):Math.round(far)} km`}</small></span><em>${tideCollapsed?(zh?'展開':'Buka'):(zh?'收合':'Tutup')} ${uiIcon('chevron',15)}</em></button><button class="v4-tide-status ${phase?phase.key:''}" onclick="showTideDetail('${dates[0]||''}');event.stopPropagation()"><span class="arrow">${phase&&phase.key==='rising'?'↗':phase&&phase.key==='falling'?'↘':phase&&phase.key==='high'?'▲':'▼'}</span><span class="c"><small>${zh?'目前預報潮況':'Prakiraan saat ini'}</small><strong>${phase?phase.state:(zh?'計算中':'Menghitung')}</strong><em>${phaseDetail}</em></span><span class="n"><strong>${targetHeight}</strong><small>${zh?'下一潮位':'Berikutnya'} ${targetTime}</small></span><i class="p"><b style="width:${progress}%"></b></i></button>${tideCollapsed?'':`${uiTideCurveHtml()}<div class="v4-tdays">${fc}</div><button class="v4-btn wide ghost" onclick="showTideDetail('${dates[0]||''}');event.stopPropagation()">${zh?'查看七日完整潮位':'Lihat detail 7 hari'} ${uiIcon('arrow',14)}</button>`}</div>`;
 };
 
 /* 版面編排（v4）：與原 rCal 相同的模組，一個都不少；只調整順序 —— 警報與雨具提醒往前、目前天氣放天氣頁最上面。 */
@@ -208,7 +210,7 @@ window.rCal=function(){
   }else if(UI_TAB==='weather'){
     content=`${opt(window.wxAlertHtml)}${wxHtml()}<button type="button" class="v4-root x-card x-row x-solo" data-a="prefs">${obj('bell',44,uiIcon('bell',22))}<span><strong>${zh?'天氣與警報設定':'Pengaturan cuaca'}</strong><small>${zh?'選擇要提醒的災防與天氣項目':'Pilih peringatan yang ingin diterima'}</small></span>${uiIcon('chevron',16)}</button>${opt(window.notifyCtaHtml)}`;
   }else if(UI_TAB==='more'){
-    content=`${fbBarHtml()}${uiMoreHtml(S.yr,S.mo)}<p class="app-version">${t('app')} · v466</p>`;
+    content=`${fbBarHtml()}${uiMoreHtml(S.yr,S.mo)}<p class="app-version">${t('app')} · v467</p>`;
   }else{
     content=uiTodayPageHtml();
   }

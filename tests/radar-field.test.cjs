@@ -65,26 +65,29 @@ test('only the tiles that can matter within an hour are loaded, and the place la
   b=F.block(...spot.kaohsiung);assert.deepEqual([b.y0,b.h,b.n],[27,2,1024],'南部要看南邊那一塊');
   for(const [lat,lon] of Object.values(spot).concat([[-6.2,106.82],[0,179.99]])){const q=F.block(lat,lon);assert.ok(q.x>=0&&q.x<q.w*512&&q.y>=0&&q.y<q.h*512,JSON.stringify(q));const back=(q.x0+q.x/512)/64*360-180;assert.ok(Math.abs(back-lon)<1e-6)}
 });
-test('the same radar answer is worth less over a dry gauge than over one that was just wet',()=>{
-  const v=s=>({state:s,start:20,peak:22}),c=(s,ground,mm)=>F.settle(v(s),{ground,mm}).chance;
-  for(const s of ['dry','soon','raining'])for(const mm of [0,.2,1])assert.ok(c(s,'past',mm)>=c(s,'dry',mm)-15,`${s} ${mm}`);
-  for(const g of ['dry','past','none'])for(const mm of [0,.2,1]){assert.ok(c('dry',g,mm)<=c('graze',g,mm)&&c('graze',g,mm)<=Math.max(c('soon',g,mm),c('raining',g,mm)),`${g} ${mm}`)}
-  assert.equal(F.settle(v('dry'),{ground:'dry',mm:0}).level,'dry');assert.notEqual(F.settle(v('raining'),{ground:'dry',mm:0}).level,'wet','上空有回波、地面一小時都沒雨，不能說一定下');
-  assert.equal(F.settle({state:'soon',start:20,peak:46},{ground:'dry',mm:0}).level,'wet','強回波不等雨量站');assert.equal(F.settle({state:'unknown'},{}),null);assert.equal(F.settle(null),null);
-  assert.equal(F.settle(v('soon'),{ground:'dry',mm:null}).chance,F.settle(v('soon'),{ground:'dry',mm:.2}).chance,'外推缺席時取中間');
+test('the same radar answer is worth less over a dry gauge than over a wet one, and more when the rain is stronger',()=>{
+  const v=(s,peak=17)=>({state:s,start:20,peak}),c=(s,ground,mm=null,peak=17)=>F.settle(v(s,peak),{ground,mm}).chance;
+  for(const s of ['dry','graze','soon','raining'])for(const mm of [null,0,.2,1])assert.ok(c(s,'past',mm)>c(s,'dry',mm),`${s} ${mm}`);
+  for(const g of ['dry','past','none','now'])for(const s of ['soon','raining']){if(g==='now'&&s==='soon')continue;let last=0;for(const p of [15,22,27,32,37]){const q=c(s,g,null,p);assert.ok(q>=last,`${g} ${s} ${p}`);last=q}}
+  for(const g of ['dry','past','now'])assert.ok(c('raining',g,0)<c('raining',g)&&c('raining',g)<c('raining',g,1),'外推沒雨減分、有雨加分');
+  assert.equal(F.settle(v('dry'),{ground:'dry',mm:0}).level,'dry');assert.equal(F.settle(v('raining'),{ground:'dry',mm:0}).level,'dry','上空有弱回波、地面一小時都沒雨、外推也沒有：18%');
+  assert.equal(F.settle(v('soon',46),{ground:'dry',mm:0}).level,'wet','強回波不等雨量站');assert.equal(F.settle(v('raining',18),{ground:'now',mm:0}).level,'wet','正在下雨時，下一個小時多半還有');
+  assert.equal(F.settle({state:'unknown'},{}),null);assert.equal(F.settle(null),null);
+  for(const g in F.ODDS)for(const s in F.ODDS[g])for(const p of F.ODDS[g][s])assert.ok(p>0&&p<100);
 });
 test('every situation has a sentence in both languages, and only strong rain is stated as certain',()=>{
   const seen=new Set();
-  for(const ground of ['now','past','dry','none'])for(const state of ['dry','graze','soon','raining','gauge'])for(const mm of [0,.2,1,null])for(const peak of [16,24,33,46])for(const start of [0,12,33,58]){
+  for(const ground of ['now','past','dry','none'])for(const state of ['dry','graze','soon','raining','gauge'])for(const mm of [0,.2,1,null])for(const peak of [16,22,27,33,37,46])for(const [start,stop] of [[0,null],[12,24],[33,50],[58,null]]){
     if(state==='gauge'&&ground!=='now'||ground==='now'&&state!=='raining'&&state!=='gauge')continue;
-    const r=F.settle({state,start,stop:state==='raining'?24:null,peak},{ground,mm});
+    const r=F.settle({state,start,stop:state==='raining'?stop:null,peak},{ground,mm});
     for(const zh of [true,false]){const q=F.say(r,zh),t=plain(q.main)+'|'+q.sub;assert.ok(q.main&&!/undefined|NaN|null/.test(t),t);assert.ok(['dry','graze','soon','raining'].includes(q.st));seen.add(t);
-      if(!r.strong&&zh)assert.ok(!/分(後|內)會下/.test(t),t);if(!zh){assert.ok(/^[A-Z0-9]/.test(plain(q.main)),t);assert.ok(!/[\u4e00-\u9fff]/.test(t),t)}
+      if(!r.strong&&zh)assert.ok(!/分(後|內)會下/.test(t),t);if(r.level==='dry'&&ground!=='now')assert.equal(q.st,'dry',t);if(!zh){assert.ok(/^[A-Z0-9]/.test(plain(q.main)),t);assert.ok(!/[\u4e00-\u9fff]/.test(t),t)}
       assert.equal((q.main.match(/<span>/g)||[]).length,(q.main.match(/<\/span>/g)||[]).length)}
   }
-  assert.ok(seen.size>40);assert.deepEqual([F.when(4),F.when(33),F.when(20)],[[0,20],[20,50],[5,35]]);
-  assert.equal(plain(F.say(F.settle({state:'soon',start:33,peak:22},{ground:'dry',mm:1})).main),'20～50 分後可能下雨');
-  assert.equal(plain(F.say(F.settle({state:'dry'},{ground:'dry',mm:0})).main),'1 小時內應該不會下雨');
+  assert.ok(seen.size>40);assert.deepEqual([4,19,20,39,40,60].map(F.when),[[0,30],[0,30],[10,45],[10,45],[20,60],[20,60]]);
+  const line=(v,g)=>plain(F.say(F.settle(v,g)).main);
+  assert.equal(line({state:'soon',start:33,peak:22},{ground:'dry',mm:1}),'10～45 分後可能下雨');assert.equal(line({state:'dry'},{ground:'dry',mm:0}),'1 小時內應該不會下雨');
+  assert.equal(line({state:'soon',start:8,peak:17},{ground:'dry',mm:0}),'1 小時內應該不會下雨','弱雨區經過、實際只有 17% 下到地面');assert.equal(line({state:'raining',stop:null,peak:33},{ground:'now',mm:1}),'現在有雨，1 小時內不太會停');
 });
 /* 天氣頁自己抓三張圖磚、雷達頁從整張大圖切：同一批雷達必須得到一模一樣的答案 */
 test('the weather page and the radar page reach the same answer from the same radar',async()=>{
@@ -111,4 +114,5 @@ test('both pages load the same version of the shared files, so they can never di
   const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8'),page=read('radar2.html'),card=read('v4/weather.js'),v=(s,f)=>(new RegExp(f.replace(/[./]/g,'\\$&')+'\\?v=(\\w+)').exec(s)||[])[1];
   assert.ok(v(page,'radar/field.js'));assert.equal(v(card,'radar/field.js'),v(page,'radar/field.js'));assert.ok(v(card,'radar/nowcast.js'));
   assert.equal(v(read('index.html'),'wx-official.js'),v(page,'wx-official.js'));assert.ok(page.indexOf('wx-official.js')<page.indexOf('radar/page.js'));
+  assert.equal((/importScripts\('\.\/wx-official\.js\?v=(\w+)'\)/.exec(read('sw.js'))||[])[1],v(page,'wx-official.js'),'背景通知也要用同一版');
 });

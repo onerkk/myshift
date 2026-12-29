@@ -86,8 +86,8 @@ window.tideDetailHtml=function(){
   if(!tideDetailShow||!tideData||!tideData.tides)return'';
   const zh=lang==='zh',wk=t('wk'),byDate={};
   tideData.tides.forEach(x=>{if(!byDate[x.date])byDate[x.date]=[];byDate[x.date].push(x)});
-  const dates=Object.keys(byDate).sort().slice(0,7),selDate=typeof tideDetailDay==='string'?tideDetailDay:dates[0],ev=DIO.tideEvents(tideData),all=ev.filter(e=>dates.includes(e.date)).map(e=>e.h);
-  const items=(byDate[selDate]||[]).slice().sort((a,b)=>a.time.localeCompare(b.time)),now=Date.now(),today=_nowHourKey().slice(0,10),h0=new Date(selDate+'T00:00').getTime(),lo=all.length?Math.min(...all):0,hi=all.length?Math.max(...all):1;
+  const today=_nowHourKey().slice(0,10),dates=Object.keys(byDate).sort().filter(d=>d>=today).slice(0,7),selDate=typeof tideDetailDay==='string'&&dates.includes(tideDetailDay)?tideDetailDay:dates[0]||today,ev=DIO.tideEvents(tideData),all=ev.filter(e=>dates.includes(e.date)).map(e=>e.h);
+  const items=(byDate[selDate]||[]).slice().sort((a,b)=>a.time.localeCompare(b.time)),now=Date.now(),h0=new Date(selDate+'T00:00').getTime(),lo=all.length?Math.min(...all):0,hi=all.length?Math.max(...all):1;
   const day=ev.filter(e=>e.date===selDate),spanOf=d=>{const v=ev.filter(e=>e.date===d).map(e=>e.h);return v.length>1?Math.max(...v)-Math.min(...v):null},sp=spanOf(selDate),rank=sp===null?0:1+dates.map(spanOf).filter(v=>v!==null&&v>sp).length,k=.92/Math.max(40,hi-lo),yb=cm=>(DIO.BASE+(.92+(cm-lo)*k)*DIO.S).toFixed(1);
   const rows=day.map(e=>{const past=e.ms<now,m=Math.round((e.ms-now)/6e4),q=((e.ms-h0)/36e5).toFixed(2);
     return `<button type="button" class="x-ex v4-trow ${e.hi?'hi':'lo'}${past?' past':''}${!past&&!day.some(z=>z.ms>=now&&z.ms<e.ms)&&selDate===today?' next':''}" data-dio-go="${q}"><i></i><span><small>${e.hi?(zh?'滿潮':'Pasang'):(zh?'乾潮':'Surut')}</small><b>${e.time}</b></span><strong>${e.h}<small>cm</small></strong>${selDate===today?`<em>${past?(zh?'已過':'Lewat'):m>=60?`${Math.floor(m/60)}${zh?' 小時 ':'j '}${m%60}${zh?' 分後':'m'}`:`${m}${zh?' 分後':'m'}`}</em>`:''}</button>`}).join('');
@@ -99,7 +99,7 @@ window.tideDetailHtml=function(){
   return `<div class="wx-detail" onclick="closeTideDetail()"><div class="wx-detail-sheet v4-wxsheet tide" onclick="event.stopPropagation()"><header class="v4-sheet-head"><div><p>${zh?'中央氣象署潮位預報':'Prakiraan CWA'}</p><h2 class="wx-detail-title">${esc(tideData.station)} ${zh?'潮汐':'Pasang surut'}${phase?`<em class="x-phase ${phase.key}">${phase.state}</em>`:''}</h2></div></header>${tabs(dayTabs,zh)}
    ${day.length?`${stage('tide',selDate,start,zh?'選擇時刻，左右滑動':'Geser untuk memilih jam',24,slots,zh,flags,` data-lo="${lo}" data-hi="${hi}"`,lv)}</div>
    <div class="x-exs v4-trows">${rows}</div>${sp===null?'':`<p class="x-spanline">${obj('wave',40)}<span><strong>${zh?`這天潮差 ${sp} 公分`:`Beda pasang ${sp} cm`}</strong><small>${rank===1?(zh?`這 ${dates.length} 天裡最大`:`Terbesar dalam ${dates.length} hari`):rank===dates.length?(zh?`這 ${dates.length} 天裡最小`:`Terkecil dalam ${dates.length} hari`):zh?`這 ${dates.length} 天裡第 ${rank} 大`:`Peringkat ${rank} dari ${dates.length} hari`}</small></span></p>`}`:`<p class="v4-empty">${zh?'這一天沒有潮汐資料。':'Tidak ada data.'}</p>`}
-   <p class="v4-note">${zh?'滿潮、乾潮的時間與高度是中央氣象署預報，以臺灣高程系統為基準；兩者之間的水位是餘弦推估，海邊活動請以現場為準。船、蚵架與天空只是示意。':'Waktu dan tinggi pasang/surut dari CWA (datum Taiwan). Nilai di antaranya adalah perkiraan kurva; perhatikan kondisi nyata di laut.'}</p><button class="modal-done v4-btn primary wide" onclick="closeTideDetail()">${t('done')}</button></div></div>`;
+   <p class="v4-note">${zh?`滿潮、乾潮的時間與高度是中央氣象署預報，${tideData.msl?'以當地平均海平面為基準':'以臺灣高程系統為基準'}；兩者之間的水位是餘弦推估，海邊活動請以現場為準。船、蚵架與天空只是示意。`:'Waktu dan tinggi pasang/surut dari CWA (datum Taiwan). Nilai di antaranya adalah perkiraan kurva; perhatikan kondisi nyata di laut.'}</p><button class="modal-done v4-btn primary wide" onclick="closeTideDetail()">${t('done')}</button></div></div>`;
 };
 if(typeof render==='function')render();
 })();

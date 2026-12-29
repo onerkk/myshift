@@ -217,27 +217,23 @@ function live(wx,now=Date.now()){
   return {index:i,temp,humidity:h,wind:w,gust:gust===null?null:Math.max(gust,w||0),windDirection:o&&o.windDirection!==null&&o.windDirection!==undefined?o.windDirection:num(wx.hWindDir&&wx.hWindDir[i]),cloud:num(wx.hCloud&&wx.hCloud[i]),feels:feels(temp,h,w),measured:!!(o&&o.temperature!==null&&o.temperature!==undefined),obs:o};
 }
 
-/* 接下來一小時會不會下雨：官方雷達外推的雨量，要先看附近雨量站「現在」是乾是濕才準。
-   同樣外推 0.5 mm 以上，附近的站剛下過雨時六成多會再下，一小時都沒雨的站只有四成多（冬天的雲雨常常還沒落地就蒸發）。
-   比例用 2026-12-29 上午的 1,335 個雨量站量的，資料延遲照使用者打開 App 那一刻算（scripts/accuracy/rain.cjs 可以重跑）；
-   只有一個上午、只有小雨，所以畫面只用文字分級，不顯示百分比；外推的 mm 平均高估一倍以上，也不顯示。 */
-const STEPS=[.05,.2,.5,1],SOON={now:[48,57,64,69,69],past:[29,53,62,66,67],dry:[11,16,30,38,49],none:[16,26,40,50,56]};
-/* 外推缺席時改看雷達回波（dBZ）。 */
-const ECHO=[10,20],SEEN={now:[59,60,60],past:[37,55,55],dry:[15,38,38],none:[18,47,47]};
-const step=(edges,v)=>{let i=0;while(i<edges.length&&v>=edges[i])i++;return i};
+/* 接下來一小時會不會下雨。天氣頁的雷達推估（radar/nowcast.js）還沒載入或抓不到時用這個：
+   所在地上空的官方回波（<10、10、20、≥30 dBZ）× 附近雨量站現在是乾是濕，再依氣象署的雷達外推加減分（勝率的對數）。
+   比例是 2026-12-14～29 共 15 天、1,335 個雨量站、47 萬次對照；外推沒有歷史檔，加減分用 12-29 上午量的（scripts/accuracy/rain.cjs history）。 */
+const ECHO=[10,20,30],SEEN={dry:[3,22,27,39],past:[39,60,65,73],now:[56,72,80,86],none:[5,37,52,74]},NUDGE={dry:[-.78,.17,1.09],past:[-.77,.23,.7],now:[-.54,.07,.51],none:[-.77,.2,.8]};
 function outlook(wx,now=Date.now(),gauge=wx&&wx.gauge){
   const o=wx&&wx.outlook;if(!o)return null;
   const next=o.next&&now-o.next.at<45*60000&&o.next.at-now<120000?o.next:null,echo=o.echo&&now-o.echo.at<35*60000&&o.echo.at-now<120000?o.echo:null;
   if(!next&&!echo)return null;
-  const mm=next?next.value||0:0,dbz=echo?Math.max(echo.near??-99,echo.value??-99):null;
-  const ground=official().ground(gauge,now);
+  const mm=next?next.value||0:null,dbz=echo?Math.max(echo.near??-99,echo.value??-99):null,ground=official().ground(gauge,now),rank=(edges,v)=>edges.filter(e=>v>=e).length;
   // 沒有雨時外推是「無效值」，資料中斷時也是；回波也讀不到就不下結論
   if(!mm&&dbz===null)return {state:'unknown',ground,chance:null,strong:false,at:next?next.at:null,until:next?next.at+HOUR:null,echoAt:null};
-  // 對流胞（回波 40 dBZ 以上、外推 4 mm 以上）雨勢夠強，地面還沒濕也算；這一條依雷達降雨公式（40 dBZ ≈ 每小時 12 mm），上面的樣本裡沒有
-  const strong=mm>=4&&dbz!==null&&dbz>=40,chance=strong?Math.max(75,SOON[ground][4]):mm>0||next?SOON[ground][step(STEPS,mm)]:SEEN[ground][step(ECHO,dbz)];
-  return {state:chance>=60?'wet':chance>=35?'maybe':chance>=20?'slight':'dry',ground,chance,strong,at:next?next.at:null,until:next?next.at+HOUR:null,echoAt:echo?echo.at:null};
+  // 外推的前兩級（0.05、0.5 mm）同時用來加減分；回波缺席時用外推推回大約幾級
+  const level=mm===null?null:rank([.05,.5],mm),base=SEEN[ground][dbz===null?level:rank(ECHO,dbz)],odds=base/(100-base)*Math.exp(level===null?0:NUDGE[ground][level]);
+  const chance=Math.round(100*odds/(1+odds)),strong=dbz!==null&&dbz>=40&&(mm===null||mm>=1);
+  return {state:chance>=60||strong?'wet':chance>=35?'maybe':chance>=20?'slight':'dry',ground,chance:strong?Math.max(75,chance):chance,strong,at:next?next.at:null,until:next?next.at+HOUR:null,echoAt:echo?echo.at:null};
 }
 
-const api={rebuild,live,outlook,SOON,perMeter,RISE,keep,feels,modelPop,realRain,fromWorker,between,KEEP,W,SHOW_MAX};
+const api={rebuild,live,outlook,SEEN,NUDGE,perMeter,RISE,keep,feels,modelPop,realRain,fromWorker,between,KEEP,W,SHOW_MAX};
 root.WxBlend=api;if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

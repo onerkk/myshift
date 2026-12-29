@@ -104,12 +104,13 @@ test('the next-hour answer needs evidence: no data is not "no rain"',()=>{
 test('the same radar estimate means different things over a dry gauge and a wet one',()=>{
   const at=D0+9*H,g=(r10,r1,km=3,age=12)=>({rain10Min:r10,rain1h:r1,distanceKm:km,obsTime:new Date(at-age*60000).toISOString()});
   const ask=(v,gauge,z=null)=>B.outlook({outlook:{next:{at:at-10*60000,value:v,near:v},echo:{at:at-8*60000,value:z,near:z}}},at,gauge),say=(...a)=>ask(...a).state;
-  assert.equal(say(1.5,g(0,1.5)),'wet','剛下過雨、外推 1.5 mm：六成會再下');assert.equal(say(1.5,g(0,0)),'maybe','一小時都沒雨：只有四成');assert.equal(say(.3,g(0,0)),'slight','四分之一：頂多飄幾滴');assert.equal(say(null,g(0,0)),'dry');
-  assert.equal(say(null,g(0,.5)),'slight');assert.equal(say(.3,g(.5,1)),'wet','正在下、外推還有雨');assert.ok(ask(null,g(.5,1)).chance<60,'正在下、外推沒有雨：可能會停');
+  assert.equal(say(1.5,g(0,1.5),22),'wet','剛下過雨、上空還有回波、外推 1.5 mm');assert.equal(say(1.5,g(0,0),22),'maybe','一小時都沒雨：可能');assert.equal(say(.3,g(0,0),15),'slight');assert.equal(say(null,g(0,0)),'dry');assert.equal(say(null,g(0,0),15),'dry','弱回波、外推沒有雨');
+  assert.equal(say(null,g(0,.5)),'slight');assert.equal(say(.3,g(.5,1),25),'wet','正在下、外推還有雨');assert.ok(ask(null,g(.5,1)).chance<60,'正在下、上空沒有回波、外推沒有雨：可能會停');
   assert.equal(ask(1.5,g(0,0,18)).ground,'none','18 公里外的站不能代表這裡');assert.equal(ask(1.5,g(0,0,3,60)).ground,'none','一小時前的讀數太舊');
-  assert.equal(say(6,g(0,0),46),'wet','對流胞靠近時，地面還沒濕也要說');assert.equal(ask(6,g(0,0),46).strong,true);assert.equal(say(6,g(0,0),28),'maybe','雨量大但回波弱，不當成強雨');
-  const only=z=>B.outlook({outlook:{next:null,echo:{at:at-8*60000,value:z,near:z}}},at,g(0,0)).state;assert.equal(only(null),'dry');assert.equal(only(24),'maybe','外推缺席時看回波');
-  for(const r of Object.values(B.SOON))for(let i=1;i<r.length;i++)assert.ok(r[i]>=r[i-1],'外推越多，比例不能反而變低');
+  assert.equal(say(6,g(0,0),46),'wet','對流胞靠近時，地面還沒濕也要說');assert.equal(ask(6,g(0,0),46).strong,true);assert.equal(ask(0,g(0,0),46).strong,false,'官方外推說沒雨時不當成強雨');
+  const only=z=>B.outlook({outlook:{next:null,echo:{at:at-8*60000,value:z,near:z}}},at,g(0,0)).state;assert.equal(only(null),'dry');assert.equal(only(24),'slight','外推缺席時看回波');assert.equal(only(33),'maybe');
+  const bare=v=>B.outlook({outlook:{next:{at:at-10*60000,value:v,near:v},echo:null}},at,g(0,0));assert.equal(bare(1).state,'maybe','回波缺席時看外推');assert.equal(bare(null).state,'unknown');
+  for(const r of Object.values(B.SEEN))for(let i=1;i<r.length;i++)assert.ok(r[i]>=r[i-1],'回波越強，比例不能反而變低');for(const r of Object.values(B.NUDGE))assert.ok(r[0]<0&&r[0]<r[1]&&r[1]<r[2]);
 });
 test('real cases: the mix beats the single model by a wide margin at every station',()=>{
   const cases=JSON.parse(fs.readFileSync(path.join(__dirname,'helpers/wx-cases.json'),'utf8')),sum={};

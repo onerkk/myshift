@@ -421,9 +421,11 @@ body.v4 .v4-alert-copy{flex:1;min-width:0}
 body.v4 .v4-alert-title{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
 body.v4 .v4-alert-title strong{font-size:.95rem;font-weight:800;color:var(--v4-strong)}
 body.v4 .v4-alert-copy p{margin:5px 0 0;font-size:.8rem;line-height:1.6;color:var(--v4-ink2)}
+body.v4 .v4-alert-copy p.bits{display:flex;flex-wrap:wrap;gap:1px 14px}
+body.v4 .v4-alert-title .hue{display:inline-block;width:.72em;height:.72em;margin-right:.4em;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px color-mix(in srgb,var(--c) 30%,transparent)}
 body.v4 .v4-alert-more{margin-top:8px;font-size:.78rem;color:var(--v4-ink2)}
 body.v4 .v4-alert-more summary{min-height:36px;display:flex;align-items:center;font-weight:700;color:var(--a);cursor:pointer}
-body.v4 .v4-alert-more div{padding:10px 12px;border-radius:12px;background:rgba(0,0,0,.22);line-height:1.6}
+body.v4 .v4-alert-more div{white-space:pre-line;padding:10px 12px;border-radius:12px;background:rgba(0,0,0,.22);line-height:1.6}
 /* ── 多日預報 ── */
 body.v4 .v4-fday{display:grid;grid-template-columns:58px 26px minmax(0,1fr) 30px minmax(60px,1.1fr) 34px;align-items:center;gap:8px;width:100%;min-height:52px;padding:6px 8px;text-align:left;border-radius:16px;background:none;border:1px solid transparent;color:var(--v4-ink)!important}
 body.v4 .v4-fday.today{background:rgba(var(--v4-w),.07);border-color:var(--v4-line2)}
@@ -456,7 +458,7 @@ body.v4 .v4-tide .tide-curve{margin:12px 0 4px;color:#7fd0ff}
 body.v4 .v4-tide .tide-curve svg{display:block;width:100%;height:auto;overflow:visible}
 body.v4 .v4-tide .tide-area{fill:url(#tideArea);stroke:none}body.v4 .v4-tide .tide-line{fill:none;stroke:#7fd0ff;stroke-width:2.4;stroke-linecap:round}
 body.v4 .v4-tide .tide-point circle{fill:#0b1424;stroke:#7fd0ff;stroke-width:2}body.v4 .v4-tide .tide-point.high circle{stroke:#fff}
-body.v4 .v4-tide .tide-curve text{font:700 9px var(--v4-num);fill:rgba(226,234,248,.62)}
+body.v4 .v4-tide .tide-curve text{font:700 11px var(--v4-num);fill:rgba(226,234,248,.8);stroke:none}
 body.v4 .v4-tide .tide-current-point line{stroke:rgba(var(--v4-w),.4);stroke-dasharray:3 3}body.v4 .v4-tide .tide-current-point circle{fill:#ffd27a;stroke:#0b1424;stroke-width:2}body.v4 .v4-tide .tide-current-point text{fill:#ffd27a}
 body.v4 .v4-tdays{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px}
 body.v4 .v4-tday{display:grid;justify-items:center;gap:6px;min-width:0;padding:10px 0 9px;border-radius:14px;background:rgba(var(--v4-w),.05);border:1px solid var(--v4-line2);color:var(--v4-ink)!important}

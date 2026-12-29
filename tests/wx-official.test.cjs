@@ -77,7 +77,7 @@ test('nearby stations are combined by distance and height; a broken one is left 
   const p=(id,o,km,alt)=>O.parseStation(station(id,o),{km,alt}),a=[p('a',{t:18},3,10),p('b',{t:18.4},5,10),p('c',{t:17.8},8,10)];
   const r=O.combine(a,10);assert.ok(Math.abs(r.temperature-18.1)<.15);assert.equal(r.hi,18.5);assert.equal(r.lo,16);assert.equal(r.count,3);
   assert.equal(O.combine([...a,p('x',{t:31},4,10)],10).count,3,'差超過 2.5 度的站不算');
-  assert.ok(O.combine([p('m',{t:12},3,1010)],10).temperature>=15,'高處的測站換算回平地（最多修 3 度）');
+  assert.equal(O.combine([p('m',{t:12},3,1010)],10).temperature,17.5,'高處的測站換算回平地');
   const n=O.combine([p('a',{d:350,v:4},3,10),p('b',{d:10,v:4},3,10)],10).windDirection;assert.ok(n<=5||n>=355,'350° 和 10° 的平均是北風，不是南風');
   assert.equal(O.combine([p('a',{t:'-99',h:'-99',v:'X',g:'-99'},3,10)],10).temperature,null);
   const y=O.combine([p('a',{t:18,hi:25,hiAt:'2026-12-28T13:00:00+08:00'},3,10)],10);assert.equal(y.hi,null,'昨天的最高溫不算今天的');
@@ -108,4 +108,109 @@ test('a grid that is replaced between the two reads is thrown away, not mixed',a
 test('official wording is kept, only shortened for lists',()=>{
   const c=[['晴',0],['晴時多雲',1],['多雲時晴',2],['多雲',2],['陰',3],['多雲時陰短暫雨',61],['短暫陣雨',80],['陰短暫陣雨或雷雨',95],['晴午後短暫雷陣雨',95]];for(const [t,k] of c)assert.equal(O.skyCode(t),k,t);
   assert.equal(O.shortSky('多雲時陰短暫陣雨或雷雨'),'陣雨或雷雨');assert.equal(O.shortSky('多雲午後短暫雷陣雨'),'午後雷陣雨');assert.equal(O.shortSky('晴時多雲'),'晴時多雲');assert.equal(O.shortSky('陰天'),'陰');assert.equal(O.skyCode(''),null);
+});
+
+/* 警特報：欄位與縮排照氣象署 2026-12-19～29 的正式檔案 */
+const zlib=require('node:zlib'),NOW=Date.parse('2026-12-29T14:00:00+08:00');
+const block=(o={})=>`
+    <info>
+        <language>zh-TW</language>
+        <event>${o.event||'強風'}</event>
+        <effective>${o.from||'2026-12-29T10:31:00+08:00'}</effective>
+        <onset>${o.from||'2026-12-29T10:31:00+08:00'}</onset>
+        <expires>${o.to??'2026-12-30T22:00:00+08:00'}</expires>
+        <headline>${o.title||'陸上強風特報'}(${o.color||'黃色'}燈號)</headline>
+        <description>${o.body||'局部地區有平均風6級以上或陣風8級以上發生的機率(黃色燈號)，請注意。'}</description>
+        <instruction>行車減速慢行 &amp; 留意路樹。</instruction>
+        <parameter> <!--NCDR要求的介接參數-->
+            <valueName>alert_title</valueName>
+            <value>${o.title||'陸上強風特報'}</value>
+        </parameter>
+        <parameter>
+            <valueName>alert_criteria</valueName>
+            <value>平均風6級以上或陣風8級以上</value>
+        </parameter>
+        <parameter>
+            <valueName>alert_color</valueName>
+            <value>${o.color||'黃色'}</value>
+        </parameter>${(o.areas||[]).map(a=>`
+        <area>
+            <areaDesc>${a}</areaDesc>${o.shape?`
+            <polygon>${o.shape}</polygon>`:''}
+        </area>`).join('')}
+    </info>`;
+const cap=(infos,o={})=>`<?xml version="1.0" encoding="utf-8"?>
+<alert xmlns="urn:oasis:names:tc:emergency:cap:1.2">
+    <identifier>${o.id||'CWA-Weather_strong-wind_202612291033001'}</identifier>
+    <sent>${o.sent||'2026-12-29T10:33:15+08:00'}</sent>
+    <status>${o.status||'Actual'}</status>
+    <msgType>${o.type||'Update'}</msgType>
+    <references>${o.refs??'weather@cwa.gov.tw,CWA-Weather_strong-wind_202612290431001,2026-12-29T04:31:53+08:00 weather@cwa.gov.tw,CWA-Weather_strong-wind_202612231033001,2026-12-23T10:33:31+08:00'}</references>${infos.join('')}
+</alert>`;
+const judge=(xml,town,county='臺南市',p=pos,now=NOW,kind='strongWind')=>O.judge(kind,O.parseCap(xml),{county,town},p,now);
+test('a county warning that names only another township does not claim yours',()=>{
+  const x=cap([block({areas:['南投縣信義鄉','臺南市北門區','屏東縣恆春鎮']})]);
+  const out=judge(x,'鹽水區'),here=judge(x,'北門區','台南市');
+  assert.equal(out.at,'other');assert.deepEqual(out.names,['北門區']);assert.equal(here.at,'here');assert.equal(judge(x,'新營區','嘉義縣'),null,'別的縣市沒有就是沒有');
+  const a=O.notice(out),b=O.notice(here,true,71.6);
+  assert.equal(a.title,'強風特報不含鹽水區');assert.match(a.detail,/範圍是臺南市北門區｜黃色燈號｜12\/29 10:31～12\/30 22:00/);assert.equal(a.level,'info');assert.equal(a.local,false);
+  assert.equal(b.title,'強風特報・黃色燈號');assert.match(b.detail,/包含你所在的北門區.*標準：平均風6級以上或陣風8級以上｜你這裡預報陣風最大 8 級（72 km\/h）/);assert.equal(b.level,'warn');assert.equal(b.local,true);assert.equal(b.critical,false);
+  assert.match(O.notice(out,false).title,/tidak termasuk 鹽水區/);assert.match(O.notice(here,false).detail,/29\/12 10:31～30\/12 22:00/,'印尼文用日／月');
+});
+test('a warning for the whole county covers every township; vague areas never exclude anyone',()=>{
+  assert.equal(judge(cap([block({areas:['臺中市','臺南市']})]),'鹽水區').at,'here');assert.equal(judge(cap([block({areas:['臺南市山區']})]),'鹽水區').at,'county','「山區」看不出包不包含，不可以說不在範圍');
+  assert.equal(judge(cap([block({areas:['臺南市東山區','臺南市白河區']})]),'鹽水區').at,'other','東山區是行政區');
+  const unsure=judge(cap([block({areas:['臺南市北門區']})]),'');assert.equal(unsure.at,'county','不知道鄉鎮時不下結論');assert.equal(O.notice(unsure).local,false);
+  assert.equal(judge(cap([block({areas:['新竹市東區']})]),'東區','新竹縣'),null);assert.equal(judge(cap([block({areas:['新竹市東區']})]),'東區','嘉義市'),null,'同名的區要連縣市一起對');
+});
+test('with two colours in one warning, the one that contains you wins, then the higher colour',()=>{
+  const x=cap([block({areas:['臺南市北門區'],color:'橙色'}),block({areas:['臺南市鹽水區','臺南市新營區']})]),m=judge(x,'鹽水區'),n=judge(x,'北門區'),o=judge(x,'安平區');
+  assert.equal(m.at,'here');assert.equal(m.rank,1);assert.equal(n.rank,2);assert.equal(O.notice(n).level,'danger');assert.equal(o.at,'other');assert.deepEqual(o.names,['北門區','鹽水區','新營區']);
+});
+test('cancelled, expired, test and not-yet-started warnings are silent',()=>{
+  const a=['臺南市'];
+  assert.equal(judge(cap([block({areas:a})],{type:'Cancel'}),'鹽水區'),null);assert.equal(judge(cap([block({areas:a})],{status:'Test'}),'鹽水區'),null);
+  assert.equal(judge(cap([block({areas:a,to:'2026-12-29T13:59:59+08:00'})]),'鹽水區'),null);assert.equal(judge(cap([block({areas:a,from:'2026-12-29T18:00:00+08:00'})]),'鹽水區'),null);
+  assert.equal(judge(cap([block({areas:a,to:''})]),'鹽水區'),null,'沒有結束時間就不採用');assert.equal(O.parseCap('<html>403</html>'),null);
+});
+test('six-hourly updates keep one identity, so nobody is notified again for the same event',()=>{
+  const x=judge(cap([block({areas:['臺南市']})]),'鹽水區');assert.equal(x.origin,'CWA-Weather_strong-wind_202612231033001');
+  assert.equal(judge(cap([block({areas:['臺南市']})],{refs:'',id:'CWA-Weather_strong-wind_202612291033001'}),'鹽水區').origin,'CWA-Weather_strong-wind_202612291033001');
+});
+/* 和官方一樣的 zip：前面是各檔案，最後才是目錄 */
+function zip(files){
+  const parts=[],dir=[];let at=0;
+  for(const [name,text,how=8] of files){const n=Buffer.from(name),raw=Buffer.from(text),z=how===8?zlib.deflateRawSync(raw):raw,h=Buffer.alloc(30),c=Buffer.alloc(46);
+    h.writeUInt32LE(0x04034b50,0);h.writeUInt16LE(how,8);h.writeUInt32LE(z.length,18);h.writeUInt32LE(raw.length,22);h.writeUInt16LE(n.length,26);
+    c.writeUInt32LE(0x02014b50,0);c.writeUInt16LE(how,10);c.writeUInt32LE(z.length,20);c.writeUInt32LE(raw.length,24);c.writeUInt16LE(n.length,28);c.writeUInt32LE(at,42);
+    parts.push(h,n,z);dir.push(c,n);at+=30+n.length+z.length}
+  const d=Buffer.concat(dir),e=Buffer.alloc(22);e.writeUInt32LE(0x06054b50,0);e.writeUInt16LE(files.length,8);e.writeUInt16LE(files.length,10);e.writeUInt32LE(d.length,12);e.writeUInt32LE(at,16);return Buffer.concat([...parts,d,e]);
+}
+const small=files=>async url=>{const b=files[url.slice(O.BASE.length)];if(!b)return {status:403,ok:false,headers:{get:()=>null}};const u=Buffer.isBuffer(b)?b:Buffer.from(b);return {status:200,ok:true,headers:{get:()=>null},arrayBuffer:async()=>u.buffer.slice(u.byteOffset,u.byteOffset+u.length)}};
+const storm=(shape,from,to)=>cap([block({event:'雷雨',title:'雷雨即時訊息',color:'橙色',areas:['臺南市及其沿海(共7個鄉鎮)'],shape,from,to})],{type:'Alert',refs:'',id:'cwa.gov.tw_thunderstorm_'+from.replace(/\D/g,'').slice(0,14)+'_000',sent:from});
+const box='23.50,120.10 23.50,120.40 23.20,120.40 23.20,120.10 23.50,120.10',far='25.02,121.92 25.00,121.92 24.99,121.96 25.01,121.97 25.02,121.92';
+test('an instant thunderstorm message reaches exactly the people inside its polygon',async()=>{
+  const old=storm(box,'2026-12-29T11:00:00+08:00','2026-12-29T12:00:00+08:00'),live=storm(box,'2026-12-29T13:50:00+08:00','2026-12-29T14:50:00+08:00'),other=storm(far,'2026-12-29T13:55:00+08:00','2026-12-29T14:55:00+08:00');
+  const get=small({'Warning/W-C0033-007.zip':zip([['a.cap',old],['b.cap',live],['c.cap',other,0]])}),r=await O.warnings(place,pos,{fetch:get,now:NOW});
+  assert.deepEqual(r.known,['storm']);assert.equal(r.list.length,1);assert.equal(r.list[0].at,'here');const n=O.notice(r.list[0]);assert.equal(n.title,'大雷雨即時訊息');assert.equal(n.level,'danger');assert.equal(n.critical,true);assert.match(n.detail,/鹽水區｜12\/29 13:50～14:50/);
+  assert.equal((await O.warnings(place,{lat:24.8,lon:121},{fetch:get,now:NOW})).list.length,0);
+  assert.equal((await O.warnings(null,pos,{fetch:get,now:NOW})).list.length,1,'地名查不到，雷雨仍然用座標判斷');
+});
+test('files that cannot be read are left out of "known"; nothing readable means no answer, not "no warning"',async()=>{
+  const some=await O.warnings(place,pos,{fetch:small({'Warning/W-C0033-006.cap':cap([block({areas:['臺南市']})])}),now:NOW});
+  assert.deepEqual(some.known,['strongWind']);assert.equal(some.list[0].at,'here');assert.equal(some.town,'鹽水區');
+  assert.equal(await O.warnings(place,pos,{fetch:small({}),now:NOW}),null);
+  const broken=await O.warnings(place,pos,{fetch:small({'Warning/W-C0033-007.zip':Buffer.from('not a zip'),'Warning/W-C0033-006.cap':'<html>'}),now:NOW});assert.deepEqual(broken.known,['strongWind']);assert.deepEqual(broken.list,[]);
+});
+test('rain, cold and fog use their own scale of danger',()=>{
+  const n=(kind,color,title)=>O.notice(judge(cap([block({areas:['臺南市'],color,title})]),'鹽水區','臺南市',pos,NOW,kind));
+  assert.deepEqual([n('heavyRain','黃色','大雨特報').level,n('heavyRain','橙色','豪雨特報').level,n('heavyRain','橙色','豪雨特報').critical],['warn','danger',true]);assert.equal(n('heavyRain','橙色','豪雨特報').title,'豪雨特報・橙色燈號');
+  assert.deepEqual([n('cold','橙色','低溫特報').level,n('cold','紅色','低溫特報').level,n('fog','黃色','濃霧特報').level],['warn','danger','info']);
+});
+test('on a mountain without a station of similar height, the closest heights are used and fully converted',()=>{
+  const row=(id,lat,alt)=>({id,lat,lon:120.8,alt}),T={rows:[row('low1',23.50,100),row('low2',23.51,150),row('mid1',23.60,900),row('mid2',23.62,1000),row('high',23.68,1400)]};
+  assert.deepEqual(O.near(T,{lat:23.505,lon:120.8},3,25,2300).map(r=>r.id),['high','mid2','mid1'],'挑高度最接近的，不是最近的');
+  assert.deepEqual(O.near(T,{lat:23.505,lon:120.8},4,25,1200).map(r=>r.id),['mid1','mid2','high'],'有高度相近的站就只用它們');
+  const p=(id,t,km,alt)=>O.parseStation(station(id,{t}),{km,alt});
+  assert.ok(Math.abs(O.combine([p('m',18,20,400)],2400).temperature-7)<.05,'高差 2000 公尺要換算 11 度，不再只給 3 度');
 });

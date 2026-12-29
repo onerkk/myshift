@@ -45,10 +45,10 @@ function shortSky(text){
 
 function client(opt={}){
   const send=opt.fetch||((...a)=>fetch(...a)),wait=opt.timeout||12000;
-  async function call(key,headers,method,body){
+  async function call(key,headers,method,body,cache){
     const c=new AbortController(),t=setTimeout(()=>c.abort(),wait);
     try{
-      const r=await send(BASE+key,{method:method||'GET',headers:headers||{},cache:'no-store',credentials:'omit',signal:c.signal});
+      const r=await send(BASE+key,{method:method||'GET',headers:headers||{},cache:cache||'no-store',credentials:'omit',signal:c.signal});
       if(r.status===416)return null;
       if(!r.ok)throw Object.assign(new Error('HTTP '+r.status),{status:r.status});
       return await body(r);
@@ -61,6 +61,8 @@ function client(opt={}){
     from=Math.max(0,Math.floor(from));
     return call(key,{Range:`bytes=${from}-${Math.floor(to)}`},'GET',async r=>{const bytes=new Uint8Array(await r.arrayBuffer());return {bytes,from:r.status===200?0:from,modified:stamp(r)}});
   }
+  /* 整個小檔（警特報，2～30 KB）。no-cache＝瀏覽器先問有沒有更新，沒有就只回 304，不重新下載。 */
+  const whole=key=>call(key,null,'GET',async r=>new Uint8Array(await r.arrayBuffer()),'no-cache');
   /* 從開頭的 { 找到對應的 }；字串裡的括號不算。 */
   function close(s,a){let depth=0,q=false;for(let i=a;i<s.length;i++){const c=s.charCodeAt(i);if(q){if(c===92)i++;else if(c===34)q=false;continue}if(c===34)q=true;else if(c===123)depth++;else if(c===125&&--depth===0)return i}return -1}
   /* 讀出一筆紀錄。field 是編號欄位（Geocode／StationId），expect(id) 回傳該編號預期的位置。 */
@@ -81,7 +83,7 @@ function client(opt={}){
     }
     return null;
   }
-  return {head,part,record};
+  return {head,part,record,whole};
 }
 
 /* ── 目錄 ── */
@@ -152,8 +154,10 @@ async function forecast(place,pos,opt={}){
 function near(table,pos,max,limit,elev){
   const all=[];for(const r of table.rows){if(Math.abs(r.lat-pos.lat)>.45||Math.abs(r.lon-pos.lon)>.45)continue;const km=distanceKm(pos.lat,pos.lon,r.lat,r.lon);if(km<=limit)all.push({...r,km})}
   all.sort((a,b)=>a.km-b.km);
-  const level=elev===null||elev===undefined?all:all.filter(r=>r.alt===null||Math.abs(r.alt-elev)<=400),use=level.length?level:all.slice(0,1);
-  return use.slice(0,max);
+  if(elev===null||elev===undefined)return all.slice(0,max);
+  // 高度相近的站優先；山上常常一站都沒有，這時改拿 25 公里內高度最接近的幾站，再依高差換算
+  const gap=r=>Math.abs(r.alt-elev),level=all.filter(r=>r.alt===null||gap(r)<=400);
+  return (level.length?level:all.sort((a,b)=>gap(a)-gap(b))).slice(0,max);
 }
 function parseStation(d,meta){
   const w=d.WeatherElement||{},g=w.GustInfo||{},x=w.DailyExtreme||{},hi=(x.DailyHigh||{}).TemperatureInfo||{},lo=(x.DailyLow||{}).TemperatureInfo||{},when=o=>Date.parse((o.Occurred_at||{}).DateTime)||null;
@@ -162,13 +166,14 @@ function parseStation(d,meta){
     t:within(w.AirTemperature,-30,50),h:within(w.RelativeHumidity,1,100),w:kmh(within(w.WindSpeed,0,90)),d:within(w.WindDirection,0,360),
     g:kmh(within(g.PeakGustSpeed,0,120)),gAt:when(g),text:/^-?\d/.test(text)?'':text,hi:within(hi.AirTemperature,-30,50),hiAt:when(hi),lo:within(lo.AirTemperature,-30,50),loAt:when(lo)};
 }
-/* 附近幾站合成「這裡的現在」：距離越近權重越大，並把測站與所在地的高度差換算成溫差（每 100 公尺 0.55°）。
-   以 361 個 10 分鐘測站推估另外 492 個自動站實測（2026-12-29 08:00）：只取最近一站平均差 1.04°，這個做法 0.54°。 */
+/* 附近幾站合成「這裡的現在」：越近、高度越接近，權重越大（高差 40 公尺當成遠 1 公里），再把高差換算成溫差（每 100 公尺 0.55°）。
+   15 天、約 870 站輪流當「這裡」、30 萬次對照（2026-12-14～29，scripts/accuracy/now.cjs）：只取最近一站平均差 1.24°，這個做法 0.66°；
+   500～1500 公尺 1.03°、更高的山 1.40°（v466 是 1.14°、2.56°，因為換算最多只給 3 度）。 */
 const LAPSE=.0055;
 function combine(rows,elev){
   const ok=rows.filter(r=>r&&Number.isFinite(r.time));if(!ok.length)return null;
   const time=Math.max(...ok.map(r=>r.time)),live=ok.filter(r=>time-r.time<=600000).sort((a,b)=>a.km-b.km);
-  const lift=r=>elev===null||elev===undefined||r.alt===null?0:Math.max(-3,Math.min(3,(r.alt-elev)*LAPSE)),weight=r=>1/(r.km*r.km+9);
+  const up=r=>elev===null||elev===undefined||r.alt===null?0:r.alt-elev,lift=r=>up(r)*LAPSE,weight=r=>1/(r.km*r.km+(up(r)/40)**2+9);
   const temps=live.filter(r=>r.t!==null).map(r=>r.t+lift(r)).sort((a,b)=>a-b),mid=temps.length?temps[Math.floor(temps.length/2)]:null;
   const good=live.filter(r=>r.t===null||temps.length<3||Math.abs(r.t+lift(r)-mid)<=2.5);
   const mean=f=>{let a=0,b=0;for(const r of good){const v=f(r);if(v!==null&&v!==undefined){a+=weight(r)*v;b+=weight(r)}}return b?a/b:null};
@@ -222,6 +227,82 @@ async function cells(kind,pos,opt={}){
   return {kind,at,value:good[7],near:center.length?Math.max(...center):null,known:v.some(n=>n>=0)};
 }
 
-const api={BASE,num,skyCode,shortSky,distanceKm,client,loadIndex,prepare,townOf,dataset,parseHours,parseWeek,forecast,near,parseStation,combine,stations,parseGauge,ground,gauge,cells};
+/* ── 警特報：寫明哪些鄉鎮、什麼燈號、到什麼時候的官方 CAP 檔 ──
+   縣市級清單（W-C0033-001）只說「臺南市有強風特報」，實際可能只有北門區；要回答「我這裡有沒有」得看這些檔案。
+   大雷雨即時訊息畫的是多邊形，放在一個小的 zip 裡，通常只有效一小時。颱風警報另外處理（要看路徑與陸上／海上）。
+   格式：https://docs.oasis-open.org/emergency/cap/v1.2/CAP-v1.2-os.html */
+const CAPS={heavyRain:'W-C0033-003.cap',cold:'W-C0033-004.cap',heat:'W-C0033-005.cap',strongWind:'W-C0033-006.cap',fog:'W-C0033-010.cap',storm:'W-C0033-007.zip'};
+const RANK={'黃':1,'橙':2,'紅':3,'紫':4},NEAR={here:3,county:2,other:1};
+// 「臺南市山區」這種寫法不是行政區，看不出包不包含某個鄉鎮（但「鳳山區」「東山區」是）
+const VAGUE=/^(山區|平地|沿海|近海|離島|北部|南部|東部|西部|中部)|地區$|[及、，（(]/;
+const plain=s=>s.replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&').trim();
+const tags=(s,k)=>[...s.matchAll(new RegExp('<'+k+'>([\\s\\S]*?)</'+k+'>','g'))].map(m=>m[1]),tag=(s,k)=>{const m=tags(s,k);return m.length?plain(m[0]):''};
+function parseCap(raw){
+  const s=String(raw||'').replace(/<!--[\s\S]*?-->/g,''),head=s.split('<info>')[0],id=tag(head,'identifier'),sent=Date.parse(tag(head,'sent'))||0;if(!id)return null;
+  // 同一波警報每 6 小時換一個編號；最早那一則才代表「這一波」，拿它當身分才不會每次更新都再通知一次
+  let first={id,sent};for(const r of tag(head,'references').split(/\s+/)){const [,x,t]=r.split(','),ms=Date.parse(t);if(x&&ms<first.sent)first={id:x,sent:ms}}
+  return {id,origin:first.id,sent,status:tag(head,'status'),type:tag(head,'msgType'),info:tags(s,'info').map(i=>{
+    const p=Object.fromEntries(tags(i,'parameter').map(x=>[tag(x,'valueName'),tag(x,'value')])),areas=tags(i,'area');
+    return {event:tag(i,'event'),headline:tag(i,'headline'),title:p.alert_title||'',from:Date.parse(tag(i,'effective')||tag(i,'onset')),to:Date.parse(tag(i,'expires')),color:(p.alert_color||'').slice(0,1),criteria:p.alert_criteria||'',body:tag(i,'description'),advice:tag(i,'instruction'),
+      areas:areas.map(a=>clean(tag(a,'areaDesc'))).filter(Boolean),shapes:areas.flatMap(a=>tags(a,'polygon')).map(t=>t.trim().split(/\s+/).map(q=>q.split(',').map(Number))).filter(a=>a.length>3&&a.every(q=>q.length===2&&q.every(Number.isFinite)))};
+  })};
+}
+function insideShape(shape,lat,lon){let hit=false;for(let i=0,j=shape.length-1;i<shape.length;j=i++){const [a,b]=shape[i],[c,d]=shape[j];if((a>lat)!==(c>lat)&&lon<(d-b)*(lat-a)/(c-a)+b)hit=!hit}return hit}
+/* 這一段警報和你這裡的關係：here＝名單裡有你的鄉鎮（或整個縣市）；other＝同縣市但只列了別的鄉鎮；county＝縣市有、但看不出是哪些鄉鎮。 */
+function reach(info,place,pos){
+  if(info.shapes.length)return pos&&info.shapes.some(s=>insideShape(s,pos.lat,pos.lon))?{at:'here',names:[]}:null;
+  const county=clean(place&&place.county),town=clean(place&&place.town);if(!county)return null;
+  const mine=info.areas.filter(a=>a.startsWith(county));if(!mine.length)return null;
+  if(mine.includes(county)||town&&mine.includes(county+town))return {at:'here',names:[]};
+  const names=mine.map(a=>a.slice(county.length));return {at:town&&names.every(n=>/[區鄉鎮市]$/.test(n)&&!VAGUE.test(n))?'other':'county',names};
+}
+/* 同一種警報可能有兩段（橙色一批鄉鎮、黃色另一批）：先看哪一段包含你，再看哪一段燈號高。過期、取消、測試的都不算。 */
+function judge(kind,cap,place,pos,now){
+  if(!cap||cap.status!=='Actual'||/cancel|error|ack/i.test(cap.type))return null;
+  let best=null;
+  for(const i of cap.info){
+    if(!(now>=i.from-300000)||!(now<i.to))continue;
+    const r=reach(i,place,pos);if(!r)continue;const rank=RANK[i.color]||1;
+    if(best&&best.at==='other'&&r.at==='other')best.names=[...new Set([...best.names,...r.names])];
+    if(!best||NEAR[r.at]>NEAR[best.at]||r.at===best.at&&rank>best.rank)best={kind,at:r.at,names:best&&best.at===r.at?best.names:r.names,rank,color:i.color,title:i.title||i.headline,criteria:i.criteria,body:i.body,advice:i.advice,from:i.from,to:i.to,sent:cap.sent,id:cap.id,origin:cap.origin,county:clean(place&&place.county),town:clean(place&&place.town)};
+  }
+  return best;
+}
+/* zip：只處理「儲存」與 deflate 兩種；瀏覽器沒有解壓功能時當作沒有這份資料。 */
+async function unzip(b){
+  const v=new DataView(b.buffer,b.byteOffset,b.byteLength),out=[];let e=b.length-22;while(e>=0&&v.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw new Error('zip');
+  let p=v.getUint32(e+16,true);
+  for(let n=v.getUint16(e+10,true);n>0&&p+46<=b.length&&v.getUint32(p,true)===0x02014b50;n--){
+    const how=v.getUint16(p+10,true),size=v.getUint32(p+20,true),at=v.getUint32(p+42,true),from=at+30+v.getUint16(at+26,true)+v.getUint16(at+28,true),raw=b.subarray(from,from+size);
+    if(size&&how===0)out.push(raw);else if(size&&how===8)out.push(new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()));
+    p+=46+v.getUint16(p+28,true)+v.getUint16(p+30,true)+v.getUint16(p+32,true);
+  }
+  return out;
+}
+/* 讀得到的才列在 known；讀不到的種類由呼叫端沿用縣市級的結果，不可以當成「沒有警報」。 */
+async function warnings(place,pos,opt={}){
+  pos=spot(pos);const c=client(opt),now=opt.now||Date.now(),known=[],list=[];
+  await Promise.all(Object.keys(CAPS).map(async kind=>{
+    try{const b=await c.whole('Warning/'+CAPS[kind]),docs=/zip$/.test(CAPS[kind])?await unzip(b):[b];known.push(kind);for(const d of docs){const w=judge(kind,parseCap(utf8(d)),place,pos,now);if(w)list.push(w)}}catch(e){}
+  }));
+  if(!known.length)return null;
+  list.sort((a,b)=>NEAR[b.at]-NEAR[a.at]||b.rank-a.rank||b.sent-a.sent);
+  // 雷雨即時訊息：同一時間可能有好幾則蓋到你，留最新的一則
+  return {lat:pos.lat,lon:pos.lon,county:clean(place&&place.county),town:clean(place&&place.town),checkedAt:now,known,list:list.filter((w,i)=>list.findIndex(x=>x.kind===w.kind)===i)};
+}
+/* 警報 → 畫面與通知用的句子。頁面和背景通知共用，兩邊才會說一樣的話。gust＝這裡預報的最大陣風（km/h）。 */
+const NAME={heavyRain:['大雨特報','Hujan lebat'],cold:['低溫特報','Suhu rendah'],heat:['高溫資訊','Suhu tinggi'],strongWind:['強風特報','Angin kencang'],fog:['濃霧特報','Kabut tebal'],storm:['大雷雨即時訊息','Hujan petir']},HUE={'黃':'kuning','橙':'oranye','紅':'merah','紫':'ungu'};
+const FORCE=[1,6,12,20,29,39,50,62,75,89,103,118],beaufort=v=>{const i=FORCE.findIndex(x=>v<x);return i<0?12:i};
+function notice(w,zh=true,gust=null){
+  const name=zh?(w.kind==='storm'?NAME.storm[0]:clean(w.title).replace(/^陸上/,'').replace(/[(（].*$/,'')||NAME[w.kind][0]):NAME[w.kind][1],hue=w.kind==='storm'||!w.color?'':zh?w.color+'色燈號':HUE[w.color]||w.color;
+  const stamp=ms=>{const d=new Date(ms+TW).toISOString();return (zh?Number(d.slice(5,7))+'/'+Number(d.slice(8,10)):Number(d.slice(8,10))+'/'+Number(d.slice(5,7)))+' '+d.slice(11,16)},time=stamp(w.from)+'～'+(stamp(w.from).split(' ')[0]===stamp(w.to).split(' ')[0]?stamp(w.to).split(' ')[1]:stamp(w.to));
+  const some=w.names.slice(0,6).join('、')+(w.names.length>6?(zh?` 等 ${w.names.length} 個鄉鎮`:` (+${w.names.length-6})`):''),wind=w.kind==='strongWind'&&gust!==null&&Number.isFinite(gust)?(zh?`你這裡預報陣風最大 ${beaufort(gust)} 級（${Math.round(gust)} km/h）`:`Hembusan maks di sini ${Math.round(gust)} km/h (skala ${beaufort(gust)})`):'';
+  if(w.at==='other')return {title:zh?`${name}不含${w.town}`:`${name}: tidak termasuk ${w.town}`,detail:[(zh?`範圍是${w.county}`:`Wilayah: ${w.county} `)+some,hue&&(zh?hue:'Level '+hue),time].filter(Boolean).join('｜'),body:w.body,level:'info',local:false,critical:false};
+  const severe=w.rank>=3||w.kind==='storm'||w.rank===2&&(w.kind==='heavyRain'||w.kind==='strongWind');
+  const where=w.at==='here'?(w.town?(zh?`範圍包含你所在的${w.town}`:`Termasuk ${w.town}`):zh?`範圍包含${w.county||'你的位置'}`:`Termasuk ${w.county||'lokasi Anda'}`):(zh?`${w.county}${some}，看不出包不包含你這裡`:`${w.county} ${some}`);
+  return {title:!hue?name:zh?`${name}・${hue}`:`${name} (${hue})`,detail:[where,time,zh&&w.criteria&&'標準：'+w.criteria,wind].filter(Boolean).join('｜'),body:w.body,level:severe?'danger':w.kind==='fog'?'info':'warn',local:w.at==='here',critical:w.at==='here'&&(w.kind==='storm'||w.kind==='heavyRain'&&w.rank>=2||w.kind==='strongWind'&&w.rank>=3)};
+}
+
+const api={BASE,num,skyCode,shortSky,distanceKm,client,loadIndex,prepare,townOf,dataset,parseHours,parseWeek,forecast,near,parseStation,combine,stations,parseGauge,ground,gauge,cells,parseCap,judge,unzip,warnings,notice};
 root.WxOfficial=api;if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

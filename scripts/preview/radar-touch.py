@@ -77,7 +77,10 @@ async def main():
         await pg.tap('#next');await pg.wait_for_timeout(300);check('step lands on a real frame',(await J("radarView.minutes"))%10==0,await J("radarView.minutes"))
         await pg.tap('#answer');await pg.wait_for_timeout(900);check('answer opens details',not await J("document.getElementById('sheet').hidden"))
         g=await J("(()=>{const r=document.getElementById('grip').getBoundingClientRect();return[r.left+r.width/2,r.top+10]})()");await drag([(g[0],g[1])],[(g[0],g[1]+190)],8);await pg.wait_for_timeout(900);check('swipe down closes details',await J("document.getElementById('sheet').hidden"))
-        await pg.tap('#answer');await pg.wait_for_timeout(700);await J("history.back()");await pg.wait_for_timeout(900);check('phone back closes details, stays on the page',await J("document.getElementById('sheet').hidden&&location.pathname.endsWith('radar2.html')"))
+        await pg.tap('#answer');await pg.wait_for_timeout(700);await J("history.back()")
+        try: await pg.wait_for_function("document.getElementById('sheet').hidden",timeout=6000)
+        except Exception: pass
+        check('phone back closes details, stays on the page',await J("document.getElementById('sheet').hidden&&location.pathname.endsWith('radar2.html')"))
         for i,k in (('radarToggle','rain'),('cloudToggle','cloud')):
             await pg.tap('#'+i);await pg.wait_for_timeout(300);v=await J(f"radarView.show.{k}+''+document.getElementById('{i}').getAttribute('aria-pressed')");await pg.tap('#'+i);check(i+' hides and shows',v=='falsefalse' and await J(f"radarView.show.{k}"),v)
         await pg.tap('#mapMax');await pg.wait_for_timeout(1600);v=await J("getComputedStyle(document.getElementById('answer')).opacity+document.body.className");await pg.tap('#mapMax');check('big map hides panels',v.startswith('0'),v)
