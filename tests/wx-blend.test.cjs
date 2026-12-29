@@ -23,6 +23,17 @@ test('hourly temperature is the measured-weight mix, and a model sitting on the 
   assert.equal(build(make(model(wave),null,official())).hTemp[20],Math.round(wave(20)*10)/10,'少一個模式也能算');
   assert.ok(build(make(model(wave),model(wave),null)).hTemp.every(v=>v!==null),'沒有官方也能算');
 });
+test('on a mountain the township forecast is carried up to where the phone is, and far above it the models take over',()=>{
+  const up=(m,of,rise)=>build({...make(model(i=>wave(i)-m),model(i=>wave(i)-m),{...of,alt:200}),elevation:200+rise}),flat=build(make(model(wave),model(wave),official()));
+  const same=up(0,official(),0);assert.deepEqual(same.hTemp,flat.hTemp,'高度相同就完全不變');
+  assert.deepEqual(build({...make(model(wave),model(wave),{...official(),alt:null}),elevation:900}).hTemp,flat.hTemp,'不知道高度時不亂換算');
+  const a=up(7,official(),1000);close(a.hTemp[25],wave(25)-.4*6-.6*7,.1);close(a.hTemp[37],wave(37)-.4*8-.6*7,.1);// 官方 40%（夜裡每 100 公尺 0.6°、白天 0.8°）＋模式 60%
+ 
+  const day=a.days[1];assert.ok(day.hi<=18&&day.hi>=15&&day.lo<=11,`每日高低也要換算：${day.lo}～${day.hi}`);
+  const top=up(19,official(),3300);for(const i of [10,30,60])close(top.hTemp[i],wave(i)-19,.15);assert.ok(top.days[2].hi<8,'高差 2.5 公里以上只看模式');
+  const low=build({...make(model(i=>wave(i)+5),model(i=>wave(i)+5),{...official(),alt:900}),elevation:100});assert.ok(low.hTemp[30]>wave(30)+4.5,'人在山下、代表點在山上，反過來換算');
+  for(let h=0;h<24;h++)assert.ok(B.perMeter(D0+h*H)>=B.RISE.night-1e-9&&B.perMeter(D0+h*H)<=B.RISE.day+1e-9);assert.ok(B.perMeter(D0+13*H)>B.perMeter(D0+1*H));
+});
 test('rebuilding any number of times gives the same answer',()=>{
   const wx=make(model(wave,{pop:60,rain:.3,code:61}),model(i=>wave(i)+1),official());wx.obs={time:D0+9*H,temperature:17,humidity:90,windKmh:5,gustKmh:18,gustAt:D0+9*H,hi:18,lo:15};
   const pick=()=>JSON.stringify([wx.hTemp,wx.hHum,wx.hWind,wx.hGust,wx.hPrec,wx.hCode,wx.days,wx.code]);build(wx,D0+9.2*H);const a=pick();build(wx,D0+9.2*H);build(wx,D0+9.2*H);assert.equal(pick(),a);
@@ -97,7 +108,7 @@ test('the same radar estimate means different things over a dry gauge and a wet 
   assert.equal(say(null,g(0,.5)),'slight');assert.equal(say(.3,g(.5,1)),'wet','正在下、外推還有雨');assert.ok(ask(null,g(.5,1)).chance<60,'正在下、外推沒有雨：可能會停');
   assert.equal(ask(1.5,g(0,0,18)).ground,'none','18 公里外的站不能代表這裡');assert.equal(ask(1.5,g(0,0,3,60)).ground,'none','一小時前的讀數太舊');
   assert.equal(say(6,g(0,0),46),'wet','對流胞靠近時，地面還沒濕也要說');assert.equal(ask(6,g(0,0),46).strong,true);assert.equal(say(6,g(0,0),28),'maybe','雨量大但回波弱，不當成強雨');
-  const only=z=>B.outlook({outlook:{next:null,echo:{at:at-8*60000,value:z,near:z}}},at,g(0,0)).state;assert.equal(only(null),'dry');assert.equal(only(24),'slight','外推缺席時看回波');
+  const only=z=>B.outlook({outlook:{next:null,echo:{at:at-8*60000,value:z,near:z}}},at,g(0,0)).state;assert.equal(only(null),'dry');assert.equal(only(24),'maybe','外推缺席時看回波');
   for(const r of Object.values(B.SOON))for(let i=1;i<r.length;i++)assert.ok(r[i]>=r[i-1],'外推越多，比例不能反而變低');
 });
 test('real cases: the mix beats the single model by a wide margin at every station',()=>{

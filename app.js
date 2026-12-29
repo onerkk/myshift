@@ -3727,7 +3727,7 @@ function _wxHourIndex(){
 // 任何一項更新只要放進 wx 再 rebuild 一次；不在別處改寫 hTemp、hPrec、days 這些結果。
 // 下面這個雲端服務只在官方檔案讀不到時當備援（只有機率、天氣與溫度）。
 const CWA_FCST_URL='https://cwa-forecast.onerkk.workers.dev';
-const WX_INDEX_URL='./wx-index.json?v=465',WX_OFFICIAL_CHECK_MS=10*60*1000;
+const WX_INDEX_URL='./wx-index.json?v=466',WX_OFFICIAL_CHECK_MS=10*60*1000;
 const _inTaiwan=p=>!!p&&p.lat>=21.5&&p.lat<=26.6&&p.lon>=117.9&&p.lon<=122.6;
 
 function _cwaForecastMatchesPlace(data,place){
@@ -3829,7 +3829,7 @@ async function _officialOnly(pos,place){
     const official=await WxOfficial.forecast(place&&place.county?place:null,pos,{index:await WxOfficial.loadIndex(WX_INDEX_URL),previous:wxData&&wxData.official||null});
     if(!official||!official.near||!official.week)return null;
     const now=Date.now(),start=new Date(now).setHours(0,0,0,0),hTime=Array.from({length:168},(_,i)=>{const d=new Date(start+i*3600000),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:00`});
-    const wx=WxBlend.rebuild({lat:Number(pos.lat),lon:Number(pos.lon),elevation:null,provider:'cwa',source:'中央氣象署',models:[],updatedAt:now,sourceTime:now,code:null,currentPrecip:null,days:[],hTime,base:{ec:null,ic:null},official},now);
+    const wx=WxBlend.rebuild({lat:Number(pos.lat),lon:Number(pos.lon),elevation:wxData&&_geoDistKm(pos.lat,pos.lon,wxData.lat,wxData.lon)<1?wxData.elevation??null:null,provider:'cwa',source:'中央氣象署',models:[],updatedAt:now,sourceTime:now,code:null,currentPrecip:null,days:[],hTime,base:{ec:null,ic:null},official},now);
     const live=WxBlend.live(wx,now);wx.temp=live&&live.temp!==null?Math.round(live.temp):null;
     return WeatherData.validWeather(wx)?wx:null;
   }catch(e){return null}

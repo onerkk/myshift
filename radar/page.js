@@ -1,6 +1,6 @@
 /* radar/page.js · 立體雷達頁：資料、主答案、時間軸、詳情
-   資料來源：RainViewer（雷達實測）、JMA／NASA GIBS（Himawari 紅外線實測）、中央氣象署（雨量站、逐時降雨機率）、Open-Meteo（雲層路徑；衛星抓不到時的雲量模式）
-   0–60 分的未來是本機推估，畫面上一律標「推估」。 */
+   資料來源：RainViewer（雷達實測）、JMA／NASA GIBS（Himawari 紅外線實測）、中央氣象署（雨量站、雷達外推、鄉鎮預報；直接讀公開檔，讀不到才走自己的雲端服務）、Open-Meteo（雲層路徑；衛星抓不到時的雲量模式）
+   0–60 分的未來是本機推估，畫面上一律標「推估」。主答案由 RadarField.settle／say 決定，和天氣頁的雷達卡同一句話。 */
 function returnToSchedule(){
   try{const from=new URL(document.referrer),root=new URL('./',location.href);if(from.origin===root.origin&&(from.pathname===root.pathname||from.pathname===root.pathname+'index.html')&&history.length>1){history.back();return false}}catch(e){}
   return true;
@@ -10,11 +10,11 @@ function returnToSchedule(){
 const F=window.RadarField,R=window.RadarScene,N=R.N,$=id=>document.getElementById(id),B=document.body;
 const store=k=>{try{return localStorage.getItem(k)}catch(e){return null}},keep=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},json=k=>{try{return JSON.parse(store(k)||'null')}catch(e){return null}};
 const zh=store('sb_l')!=='id',t=(a,b)=>zh?a:b,calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const RV='https://api.rainviewer.com/public/weather-maps.json',CWA='https://cwa-forecast.onerkk.workers.dev',KEEP=7;
+const RV='https://api.rainviewer.com/public/weather-maps.json',CWA='https://cwa-forecast.onerkk.workers.dev',KEEP=7,O=window.WxOfficial,INDEX='./wx-index.json?v=466';
 const ic=(n,s)=>window.UI3D?UI3D.icon(n,s):'',pad=n=>String(n).padStart(2,'0'),hm=ms=>{const d=new Date(ms);return pad(d.getHours())+':'+pad(d.getMinutes())},esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const DIRS=zh?['北','東北','東','東南','南','西南','西','西北']:['utara','timur laut','timur','tenggara','selatan','barat daya','barat','barat laut'],dir=d=>DIRS[Math.round(d/45)%8];
 const NAME=zh?['無雨','毛毛雨','小雨','中雨','大雨','豪雨級']:['tak hujan','gerimis','ringan','sedang','lebat','sangat lebat'];
-let view,frames=[],motion=null,trust=null,live=0,minutes=0,future=60,playing=false,me=null,probe=null,place=null,gauge=null,pops=null,popScope='',sat=null,cloudWay=null,curve=[],verdict=null,rev=0,busy=0,firstFix=true,geoMsg='',radarErr=false;
+let view,frames=[],motion=null,trust=null,live=0,minutes=0,future=60,playing=false,me=null,probe=null,place=null,gauge=null,pops=null,popScope='',town=null,sat=null,cloudWay=null,curve=[],verdict=null,counted=false,rev=0,busy=0,firstFix=true,geoMsg='',radarErr=false;
 
 /* ── 靜態文字（印尼文） ── */
 if(!zh){document.documentElement.lang='id';document.title='Radar 3D · My Shift';
@@ -52,12 +52,14 @@ function townAt(q){const G=view.geo;if(!G||!view.taiwan)return null;const x=q[0]
 const label=T=>T?(zh?T[0]+' · '+view.geo.counties[T[2]][0]:T[1]+' · '+view.geo.counties[T[2]][1]):'';
 function setMe(lat,lon,src){
   const w=R.toW(lat,lon);if(view.taiwan&&(Math.abs(w[0])>1.25||Math.abs(w[1])>1.25))return elsewhere(lat,lon,src);
-  me={lat,lon,src};view.setMe(lat,lon);placeMe();loadRain();loadPops();loadWay();if(firstFix){firstFix=false;goMe(calm?0:1900)}else if(!probe)refreshAnswer();refreshAnswer();
+  me={lat,lon,src};view.setMe(lat,lon);placeMe();early();loadRain();loadPops();loadWay();if(firstFix){firstFix=false;goMe(calm?0:1900)}else if(!probe)refreshAnswer();refreshAnswer();
 }
+/* 不等大地圖，先把附近那一小塊抓來回答 */
+function early(){since=Date.now();setTimeout(refreshAnswer,3600);if(!counted&&me&&window.MyShiftNowcast)MyShiftNowcast.refresh(+me.lat,+me.lon).then(()=>{if(!counted)refreshAnswer()}).catch(()=>{})}
 function placeMe(){if(!me)return;const T=townAt(view.me);place=T?{town:T[0],county:view.geo.counties[T[2]][0]}:null;view.setTown(T);head();if(T&&!pops)loadPops()}
 async function elsewhere(lat,lon,src){ // 不在臺灣：把 3×3 圖磚的中心移到使用者那裡，地形即時計算
-  const n=64,p=lat*Math.PI/180,x=Math.floor((lon+180)/360*n),y=Math.floor((1-Math.asinh(Math.tan(p))/Math.PI)/2*n);R.ORG.x=x+.5;R.ORG.y=y+.5;view.taiwan=false;view.setTown(null);frames=[];motion=null;view.setFrames([]);view.setMotion(null);view.setCloud(null);sat=null;
-  me={lat,lon,src};view.setMe(lat,lon);view.cam.x=view.me[0];view.cam.z=view.me[1];head();loadRadar();loadSat(true);loadWay();firstFix=false;goMe();try{view.setWide(await R.remoteGround(x,y))}catch(e){}
+  const n=64,p=lat*Math.PI/180,x=Math.floor((lon+180)/360*n),y=Math.floor((1-Math.asinh(Math.tan(p))/Math.PI)/2*n);R.ORG.x=x+.5;R.ORG.y=y+.5;view.taiwan=false;view.setTown(null);frames=[];motion=null;view.setFrames([]);view.setMotion(null);view.setCloud(null);sat=null;counted=false;
+  me={lat,lon,src};view.setMe(lat,lon);view.cam.x=view.me[0];view.cam.z=view.me[1];head();early();loadRadar();loadSat(true);loadWay();firstFix=false;goMe();try{view.setWide(await R.remoteGround(x,y))}catch(e){}
 }
 function locate(){
   const saved=()=>{const m=json('_wxManual'),g=json('_wxPos');return m&&isFinite(m.lat)&&isFinite(m.lon)?{lat:+m.lat,lon:+m.lon,src:'manual'}:g&&isFinite(g.lat)&&isFinite(g.lon)?{lat:+g.lat,lon:+g.lon,src:'last'}:null};
@@ -87,22 +89,25 @@ async function loadRadar(){
   try{
     const r=await fetch(RV,{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);const d=await r.json();
     const list=((d.radar&&d.radar.past)||[]).filter(f=>f&&isFinite(f.time)&&String(f.path).startsWith('/v2/radar/')).sort((a,b)=>a.time-b.time).slice(-KEEP);if(!list.length)throw new Error('no frames');
-    const have=new Map(frames.filter(f=>f.ok===9).map(f=>[f.time,f])),got=[];radarErr=false;
-    for(const f of list.slice().reverse()){const q=have.get(f.time)||await fill(d.host,f,my);if(my!==rev)return;if(q)got.unshift(q);
-      if(got.length===1&&!frames.length&&q)publish(got.slice())} // 最新一張先上畫面，其餘在背景補齊
-    if(!got.length)throw new Error('no tiles');publish(got);
+    const have=new Map(frames.filter(f=>f.ok===9).map(f=>[f.time,f])),got=[],first=!frames.length,last=list[list.length-1].time;radarErr=false;list.forEach(f=>{f.minutes=Math.round((f.time-last)/60)});
+    // 主答案只需要最新、10 分前、30 分前三張：先抓這三張就先回答，其餘在背景補齊給時間軸用
+    const need=F.three(list).reverse(),order=[...need,...list.slice().reverse().filter(f=>!need.includes(f))];let said=false;
+    for(const f of order){const q=have.get(f.time)||await fill(d.host,f,my);if(my!==rev)return;if(q){got.push(q);got.sort((a,b)=>a.time-b.time)}
+      if(first&&q&&got.length===1)publish(got.slice());else if(first&&!said&&need.every(n=>got.some(g=>g.time===n.time))){said=true;publish(got.slice(),true)}}
+    if(!got.length)throw new Error('no tiles');publish(got,true);
   }catch(e){if(my===rev){radarErr=true;if(!frames.length){$('ftag').dataset.k='past';$('ftag').textContent=t('沒有資料','Tidak ada data')}head();refreshAnswer()}}
   finally{work(-1)}
 }
-function publish(list){
+function publish(list,done){
   const was=live,atNow=!frames.length||Math.abs(minutes)<1;list.forEach(f=>{f.minutes=Math.round((f.time-list[list.length-1].time)/60)});frames=list;live=list[list.length-1].time;
   view.setFrames(list);if(!B.classList.contains('is-ready'))B.classList.add('is-ready');
-  setTimeout(()=>{if(frames!==list)return;motion=list.length>1?F.motion(list,N):null;view.setMotion(motion);
+  setTimeout(()=>{if(frames!==list)return;motion=list.length>1?F.motion(list,N):null;counted=!!done&&list.length>1;view.setMotion(motion); // 先上畫面的第一張還不能下結論；全部讀完仍算不出方向，代表整張圖沒什麼雨
+    
     if(list.length>=5){const q=view.me||[-.155,.115],p=w2p(q);trust=F.verify(list,N,p[0],p[1],pxkm(q),260)}else trust=null;ranges();showMotion();refreshAnswer()},30);
   if(!atNow&&was)minutes=Math.max(frames[0].minutes,minutes-(live-was)/60);ranges();show(atNow?0:minutes);head();refreshAnswer();
 }
 const nowMin=()=>frames.length?Math.max(0,Math.min(45,(Date.now()/1000-live)/60)):0;
-function ranges(){future=Math.min(90,Math.ceil((60+nowMin())/5)*5);if(!motion)future=0;const s=$('slider');s.min=frames.length>1?frames[0].minutes:-60;s.max=future||0}
+function ranges(){future=Math.min(90,Math.ceil((60+nowMin())/5)*5);if(!motion&&!counted)future=0;const s=$('slider');s.min=frames.length>1?frames[0].minutes:-60;s.max=future||0}
 function showMotion(){const el=$('ncMotion');if(!motion||!frames.length){el.innerHTML='';return}const q=view.pin||view.me||[-.155,.115],p=w2p(q),o=F.flow(motion,p[0],p[1],[0,0]),k=60/pxkm(q),v=Math.hypot(o[0],o[1])*k,deg=(Math.atan2(o[0],-o[1])*180/Math.PI+360)%360;motion.at={v,deg};
   el.innerHTML=v<4?t('雨區幾乎不動','Hujan hampir diam'):`<svg width="18" height="18" viewBox="0 0 24 24" style="transform:rotate(${deg.toFixed(0)}deg)"><path d="M12 3 19 20l-7-4-7 4Z" fill="#fff" stroke="#0a1524" stroke-width="1"/></svg>${t(`往${dir(deg)} ${Math.round(v)} 公里／時`,`ke ${dir(deg)} ${Math.round(v)} km/j`)}`}
 
@@ -117,27 +122,32 @@ let lt=0;(function run(now){requestAnimationFrame(run);const dt=Math.min(100,now
 function step(d){setPlay(false);const g=frames.map(f=>f.minutes);for(let q=10;q<=future;q+=10)g.push(q);const n=d>0?g.find(x=>x>minutes+.5):g.slice().reverse().find(x=>x<minutes-.5);if(n!==undefined)show(n)}
 
 /* ── 這個位置的雨勢曲線與主答案 ── */
+/* 和天氣頁用同一塊圖、同一套算法（F.local）；同一批雷達、同一塊只算一次 */
+let near3={key:''},since=0; // since：開始看這個位置的時間
+function around(b){const key=[live,frames.length,frames[0].time,b.x0,b.y0,b.w,b.h].join();if(near3.key!==key)near3=Object.assign({key},F.local(frames,N,R.ORG.x-1.5,R.ORG.y-1.5,b));return near3}
 function refreshAnswer(){
-  const q=probe?probe.w:view.me;
-  if(frames.length&&q){const p=w2p(q),k=pxkm(q);curve=F.series(frames,motion,N,p[0],p[1],k,frames[0].minutes,future,2);
-    const local=!probe&&gauge&&gauge.local,wet=local?gauge.min10>0||gauge.trace:null;verdict=F.answer(curve,nowMin(),wet);verdict.near=F.nearest(frames[frames.length-1].data,N,p[0],p[1],k,300)}else{curve=[];verdict=null}
+  const q=probe?probe.w:view.me,ll=probe?probe.ll:me?[+me.lat,+me.lon]:null,g=ll?groundAt(ll):null,ready=!ll||!view.taiwan||land.has(keyOf(ll))||Date.now()-since>3500;verdict=null;curve=[]; // 雨量站還沒回來時最多等 3.5 秒，免得答案先說一種又改口
+  if(frames.length&&q){const p=w2p(q),b=F.block(ll[0],ll[1]),L=around(b);curve=F.series(L.frames,L.motion,b.n,b.x,b.y,b.k,frames[0].minutes,future,2);
+    const v=F.answer(curve,nowMin(),g.ground==='now'?true:null);if(ready&&counted)verdict=F.settle(v,g);
+    if(verdict)verdict.near=F.nearest(frames[frames.length-1].data,N,p[0],p[1],pxkm(q),300)}
+  // 大地圖還在下載：先用天氣頁那三張小圖（多半已經在手機裡）回答，算法一樣，大圖讀完再換成自己的
+  if(!verdict&&ready&&!probe&&me&&window.MyShiftNowcast){verdict=F.settle(MyShiftNowcast.read(ll[0],ll[1],g.ground==='now'),g);if(verdict)verdict.early=true}
   paintAnswer();drawLine();
 }
 let shown='';
 function paintAnswer(){
-  let st='wait',icon='compass',main='',sub='';const v=verdict;
-  const r5=m=>Math.max(5,Math.round(m/5)*5),g=v&&v.peak!==undefined?F.grade(v.peak):0,nm=NAME[g],icn=['sun','wdrizzle','wrain','wrain','wheavy','wstorm'][g];
-  const nearTxt=()=>!v.near?t('方圓 300 公里沒有雨區','Tak ada hujan dalam 300 km'):t(`最近的雨區在${dir(v.near.deg)}方 ${Math.round(v.near.km)} 公里`,`Hujan terdekat ${Math.round(v.near.km)} km di ${dir(v.near.deg)}`);
+  let st='wait',icon='compass',main='',sub='';const v=verdict,day=()=>(view.env?view.env().day:1)>.4;
+  const nearTxt=()=>v.early?'':!v.near?t('方圓 300 公里沒有雨區','Tak ada hujan dalam 300 km'):t(`最近的雨區在${dir(v.near.deg)}方 ${Math.round(v.near.km)} 公里`,`Hujan terdekat ${Math.round(v.near.km)} km di ${dir(v.near.deg)}`);
   if(radarErr&&!frames.length){st='bad';icon='wfog';main=t('雷達暫時連不上','Radar tidak bisa dimuat');sub=t('點右上角重新讀取，或稍後自動再試','Ketuk muat ulang di kanan atas')}
-  else if(!frames.length||(me&&!v)){main=t('正在看你的上空…','Memeriksa langit…');sub=t('讀取最近 60 分鐘的雷達','Membaca radar 60 menit terakhir')}
+  else if(!v&&(probe||me)){const wet=!probe&&groundAt([+me.lat,+me.lon]).ground==='now';if(wet){st='raining';icon='wrain'}main=wet?t('現在有雨','Sedang hujan'):probe?t('正在看那裡的上空…','Memeriksa langit di sana…'):t('正在看你的上空…','Memeriksa langit…');sub=t('正在推估接下來 1 小時','Menghitung 1 jam ke depan')}
+  else if(!v&&!frames.length){main=t('正在讀取雷達…','Memuat radar…');sub=t('讀取最近 60 分鐘的雷達','Membaca radar 60 menit terakhir')}
   else if(!v){st='ask';icon='pin';main=t('點一下地圖上的地方','Ketuk tempat di peta');sub=(geoMsg?geoMsg+t('。','. '):'')+t('看那裡接下來會不會下雨','untuk melihat apakah akan hujan')}
-  else if(v.state==='raining'){st='raining';icon=icn;main=t('現在正在下雨','Sedang hujan');sub=nm+' · '+(v.stop!==null?t(`約 ${r5(v.stop)} 分後停`,`reda ±${r5(v.stop)} menit lagi`):motion?t('1 小時內不會停','belum reda dalam 1 jam'):t('推估計算中','menghitung'))}
-  else if(v.state==='gauge'){st='raining';icon='wdrizzle';main=t('附近正在下雨','Hujan di sekitar');sub=t('雨量站測到雨，雷達上回波很弱','Terukur di stasiun, radar lemah')}
-  else if(!motion){st='dry';icon='wpartd';main=t('現在沒有雨','Sekarang tidak hujan');sub=t('推估計算中…','Menghitung perkiraan…')}
-  else if(v.state==='soon'){st='soon';icon=icn;const a=r5(v.start);main=v.start<4?t('馬上會下雨','Segera hujan'):t(`<em>${a}</em>分後會下雨`,`Hujan <em>${a}</em>mnt lagi`);sub=nm+(v.length?t(` · 大約下 ${r5(v.length)} 分`,` · ±${r5(v.length)} menit`):t(' · 會持續一陣子',' · cukup lama'))+(v.chance<.6?t(' · 不一定下到',' · mungkin lewat'):'')}
-  else if(v.state==='graze'){st='graze';icon='umbrella';main=t('可能掃到一點雨','Mungkin gerimis sebentar');sub=t('雨區會從附近擦過，1 小時內','Hujan lewat di dekat sini dalam 1 jam')}
-  else if(!probe&&pops&&pops[0].pop>=50&&pops[0].ms-Date.now()<3700000){st='graze';icon='umbrella';main=t('雷達上還沒有雨','Belum ada hujan di radar');sub=t(`但預報 1 小時內降雨機率 ${pops[0].pop}%`,`Tetapi peluang hujan 1 jam ke depan ${pops[0].pop}%`)}
-  else{st='dry';const e=view.env?view.env().day:1;icon=v.near&&v.near.km<60?(e>.4?'wpartd':'wpartn'):e>.4?'sun':'moon';main=zh?'1 小時內應該沒雨':'Sejam ke depan tidak hujan';sub=nearTxt()}
+  else{
+    const q=F.say(v,zh),block=!probe&&pops&&pops[0];st=q.st;main=q.main;sub=q.sub;
+    icon=q.icon==='u'?'umbrella':q.icon?['sun','wdrizzle','wrain','wrain','wheavy','wstorm'][q.icon]:v.near&&v.near.km<60?(day()?'wpartd':'wpartn'):day()?'sun':'moon';
+    // 官方降雨機率是「這 3 小時」的，不是「1 小時內」的，照原本的時段寫
+    if(st==='dry')sub=block&&block.pop>=50?t(`氣象署預報 ${pad(block.h)}～${pad(block.to)} 時降雨機率 ${block.pop}%`,`Peluang CWA ${pad(block.h)}–${pad(block.to)}: ${block.pop}%`):nearTxt();
+  }
   const key=st+icon+main+sub;if(key===shown)return;shown=key;const a=$('answer');a.dataset.state=st;$('ansMain').innerHTML=main;$('ansSub').textContent=sub;const i=$('ansIcon');i.innerHTML=ic(icon,56);i.classList.remove('pop');void i.offsetWidth;i.classList.add('pop');requestAnimationFrame(layout);
 }
 /* 時間軸：每一格是這個位置那一刻的雨勢，顏色和地圖一致 */
@@ -159,7 +169,7 @@ function drawLine(){
 }
 
 /* ── 點地圖看別的地方 ── */
-view.ontap=(x,z)=>{if(Math.max(Math.abs(x),Math.abs(z))>1.35)return;const w=[x,z];if(view.me&&!probe&&Math.hypot(x-view.me[0],z-view.me[1])<view.cam.d*.03)return openSheet();probe={w,town:townAt(w)};view.setPin(w);const p=$('pinAt');p.classList.remove('drop');void p.offsetWidth;p.classList.add('drop');hint();head();showMotion();refreshAnswer();
+view.ontap=(x,z)=>{if(Math.max(Math.abs(x),Math.abs(z))>1.35)return;const w=[x,z];if(view.me&&!probe&&Math.hypot(x-view.me[0],z-view.me[1])<view.cam.d*.03)return openSheet();probe={w,town:townAt(w),ll:R.toLL(x,z)};since=Date.now();setTimeout(refreshAnswer,3600);view.setPin(w);loadGround(probe.ll);const p=$('pinAt');p.classList.remove('drop');void p.offsetWidth;p.classList.add('drop');hint();head();showMotion();refreshAnswer();
   // 選到的點若被面板遮住，移到看得見的範圍中央
   const s=view.project(x,0,z);if(s&&(s[1]<view.pads.t+40||s[1]>innerHeight-view.pads.b-20))view.fly({x,z},500)};
 $('probeClose').onclick=()=>{probe=null;view.setPin(null);head();showMotion();refreshAnswer();if(view.me)goMe(900)};
@@ -193,22 +203,42 @@ async function modelCloud(my){
 /* ── 雨量站、逐時機率、雲層路徑 ── */
 const obsMs=v=>{let s=String(v||'').trim();if(/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(?::\d{2})?$/.test(s))s=s.replace(' ','T')+'+08:00';const n=Date.parse(s);return isFinite(n)?n:NaN};
 const mm=v=>!v?null:v.note==='trace'?{v:0,s:t('微量','jejak'),trace:true}:v.note==='dry6h'?{v:0,s:'0'}:v.note!=='ok'||v.mm===null||v.mm===undefined?null:{v:+v.mm,s:v.mm>=10?String(Math.round(v.mm)):String(Math.round(v.mm*10)/10)};
+/* 一個位置的地面資料：附近雨量站、氣象署用雷達外推的 1 小時雨量。每分鐘最多查一次 */
+const land=new Map(),keyOf=q=>Number(q[0]).toFixed(3)+','+Number(q[1]).toFixed(3);
+function groundAt(q){const L=land.get(keyOf(q)),next=L&&L.next&&Date.now()-L.next.at<45*60000?L.next:null,s=json('_rainNow'),told=s&&s.wet&&Date.now()-s.ts<10*60000&&Math.abs(s.lat-q[0])<.02&&Math.abs(s.lon-q[1])<.02;return{ground:told?'now':O&&L?O.ground(L.gauge):'none',mm:next?next.value||0:null,gauge:L?L.gauge:null,next}}
+async function loadGround(q,force){
+  if(!O||!view.taiwan)return null;const k=keyOf(q),old=land.get(k);if(old&&!force&&Date.now()-old.at<55000)return old;
+  const pos={lat:+q[0],lon:+q[1]},ix=await O.loadIndex(INDEX).catch(()=>null),fresh=old&&old.next&&Date.now()-old.next.at<24*60000,[g,next]=await Promise.all([ix?O.gauge(pos,{index:ix}).catch(()=>null):null,fresh?old.next:O.cells('next',pos).catch(()=>null)]);
+  const o={at:Date.now(),gauge:g||old&&old.gauge||null,next:next||old&&old.next||null};land.set(k,o);if(land.size>40)land.delete(land.keys().next().value);
+  refreshAnswer();sheetRefresh();return o;
+}
+const amount=v=>v===null||v===undefined?null:v>0&&v<.1?{v:0,s:t('微量','jejak'),trace:true}:{v:+v,s:v>=10?String(Math.round(v)):String(Math.round(v*10)/10)};
 async function loadRain(){
-  if(!me||!view.taiwan)return;try{const r=await fetch(`${CWA}?rain=1&lat=${me.lat}&lon=${me.lon}`,{cache:'no-store'});if(!r.ok)throw 0;const d=await r.json();if(!d.ok||!d.rain)throw 0;
-    const ms=obsMs(d.obsTime),age=isFinite(ms)?Math.max(0,Math.round((Date.now()-ms)/60000)):9999,km=Number(d.distanceKm),q=['min10','hr1','hr3','hr24'].map(k=>mm(d.rain[k]));
-    gauge={station:d.station||t('最近的雨量站','Stasiun terdekat'),ms,age,km,cells:q,min10:q[0]?q[0].v:0,trace:!!(q[0]&&q[0].trace),local:age<=20&&km<=10}}
+  if(!me||!view.taiwan)return;const q=[me.lat,me.lon],L=await loadGround(q),g=L&&L.gauge,age=ms=>isFinite(ms)?Math.max(0,Math.round((Date.now()-ms)/60000)):9999;
+  if(g&&age(obsMs(g.obsTime))<=60){const ms=obsMs(g.obsTime);gauge={station:g.stationName,ms,age:age(ms),km:g.distanceKm,cells:[g.rain10Min,g.rain1h,g.rain3h,g.rain24h].map(amount),local:age(ms)<=30&&g.distanceKm<=10}}
+  else try{const r=await fetch(`${CWA}?rain=1&lat=${me.lat}&lon=${me.lon}`,{cache:'no-store'});if(!r.ok)throw 0;const d=await r.json();if(!d.ok||!d.rain)throw 0;
+    const ms=obsMs(d.obsTime),km=Number(d.distanceKm),q=['min10','hr1','hr3','hr24'].map(k=>mm(d.rain[k])),v=i=>q[i]?q[i].trace?.01:q[i].v:null;
+    gauge={station:d.station||t('最近的雨量站','Stasiun terdekat'),ms,age:age(ms),km,cells:q,local:age(ms)<=30&&km<=10};
+    // 官方檔案讀不到時，主答案也用這一站
+    const k=keyOf([me.lat,me.lon]);land.set(k,{at:Date.now(),next:L&&L.next||null,gauge:{obsTime:new Date(ms).toISOString(),distanceKm:km,rain10Min:v(0),rain1h:v(1)}})}
   catch(e){gauge=gauge&&Date.now()-gauge.ms<30*60000?gauge:{bad:true}}
   if(!probe)refreshAnswer();sheetRefresh();
 }
 const hourKey=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}`,clean=s=>String(s||'').replace(/台/g,'臺').replace(/\s/g,'');
+/* 官方鄉鎮預報的降雨機率，一格 3 小時；從現在這一格開始列 4 格 */
 async function loadPops(){
-  if(!me||!view.taiwan)return;const get=async(a,b)=>{const r=await fetch(`${CWA}?lat=${a}&lon=${b}`,{cache:'no-store'});if(!r.ok)throw 0;const d=await r.json();if(!d.ok||!d.hourly)throw 0;return d};
-  try{let d=await get(me.lat,me.lon);
-    // 代理服務用最近距離挑縣市，縣界附近會挑錯（例：鹽水區被配到嘉義縣）→ 用內建行政區界核對，不符就改用該縣市中心重查
-    if(place&&clean(d.county)&&clean(d.county)!==clean(place.county)){const c=view.geo.counties.find(q=>q[0]===place.county),ll=c&&R.toLL(c[2]/view.geo.k,c[3]/view.geo.k),e=ll&&await get(ll[0].toFixed(4),ll[1].toFixed(4));d=e&&clean(e.county)===clean(place.county)?e:null}
-    if(!d)throw 0;popScope=d.scope==='county'?clean(d.county):clean(d.town)||clean(d.county);
-    pops=[];for(let i=1;i<=4;i++){const w=new Date(Date.now()+i*3600000),c=d.hourly[hourKey(w)];if(c&&typeof c.pop==='number')pops.push({h:w.getHours(),ms:w.getTime(),pop:c.pop,wmo:c.wmo,t:c.t})}if(!pops.length)pops=null}
-  catch(e){pops=null}if(!probe)refreshAnswer();sheetRefresh();
+  if(!me||!view.taiwan)return;const blocks=list=>list.filter(b=>b.e>Date.now()).slice(0,4).map(b=>({h:new Date(b.s).getHours(),to:new Date(b.e).getHours()||24,ms:b.s,pop:b.pop,wmo:b.code}));
+  try{
+    const ix=O?await O.loadIndex(INDEX).catch(()=>null):null,f=ix?await O.forecast(place,{lat:me.lat,lon:me.lon},{index:ix,previous:town}).catch(()=>null):null;
+    if(f&&f.near&&f.near.pop.length){town=f;popScope=clean(f.town);pops=blocks(f.near.pop.map(p=>({s:p[0],e:p[1],pop:p[2],code:(f.near.sky.find(x=>x[0]<=p[0]&&p[0]<x[1])||[])[2]??2})))}
+    else{
+      const get=async(a,b)=>{const r=await fetch(`${CWA}?lat=${a}&lon=${b}`,{cache:'no-store'});if(!r.ok)throw 0;const d=await r.json();if(!d.ok||!d.hourly)throw 0;return d};let d=await get(me.lat,me.lon);
+      // 這個服務用最近距離挑縣市，縣界附近會挑錯（例：鹽水區被配到嘉義縣）→ 用內建行政區界核對，不符就改用該縣市中心重查
+      if(place&&clean(d.county)&&clean(d.county)!==clean(place.county)){const c=view.geo.counties.find(q=>q[0]===place.county),ll=c&&R.toLL(c[2]/view.geo.k,c[3]/view.geo.k),e=ll&&await get(ll[0].toFixed(4),ll[1].toFixed(4));d=e&&clean(e.county)===clean(place.county)?e:null}
+      if(!d)throw 0;popScope=d.scope==='county'?clean(d.county):clean(d.town)||clean(d.county);
+      const s0=Math.floor((Date.now()+288e5)/108e5)*108e5-288e5;pops=blocks([0,1,2,3].map(i=>{const s=s0+i*108e5,c=[0,1,2].map(k=>d.hourly[hourKey(new Date(s+k*36e5))]).find(x=>x&&typeof x.pop==='number');return{s,e:s+108e5,pop:c?c.pop:null,code:c?c.wmo:2}}).filter(b=>b.pop!==null))}
+    if(!pops.length)pops=null;
+  }catch(e){pops=null}if(!probe)refreshAnswer();sheetRefresh();
 }
 async function loadWay(){
   if(!me||!window.CloudForecast)return;try{const r=await fetch(CloudForecast.createUrl(me.lat,me.lon),{cache:'no-store'});if(!r.ok)throw 0;const q=CloudForecast.build(await r.json(),{lat:me.lat,lon:me.lon,now:Date.now()});cloudWay=q.ok?q:null}catch(e){cloudWay=null}
@@ -219,11 +249,19 @@ async function loadWay(){
 const LV=[[17,'0.3–1','kira 0,3–1'],[25,'1–3','1–3'],[35,'3–12','3–12'],[45,'12–50','12–50'],[54,'50＋','50+']];
 function dial(deg,v){const k=[];for(let i=0;i<24;i++){const a=i*15*Math.PI/180,r=i%6?44:41;k.push(`<line x1="${52+Math.sin(a)*r}" y1="${52-Math.cos(a)*r}" x2="${52+Math.sin(a)*48}" y2="${52-Math.cos(a)*48}" stroke="${i%6?'#fff5':'#fffc'}" stroke-width="${i%6?1:2}"/>`)}
   return`<svg class="rx-dial" viewBox="0 0 104 104" aria-hidden="true"><defs><radialGradient id="dg" cx=".35" cy=".25"><stop offset="0" stop-color="#3b5a80"/><stop offset="1" stop-color="#0c1a2c"/></radialGradient><linearGradient id="dn" x2="0" y2="1"><stop offset="0" stop-color="#b9ffe0"/><stop offset="1" stop-color="#2fbd81"/></linearGradient></defs><circle cx="52" cy="52" r="51" fill="url(#dg)" stroke="#fff4"/>${k.join('')}<text x="52" y="25" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">${t('北','U')}</text>${v<4?'<circle cx="52" cy="52" r="7" fill="url(#dn)"/>':`<g transform="rotate(${deg.toFixed(0)} 52 52)"><path d="M52 18 66 74 52 65 38 74Z" fill="#0006" transform="translate(2 4)"/><path d="M52 18 66 74 52 65Z" fill="#2fbd81"/><path d="M52 18 38 74 52 65Z" fill="url(#dn)"/></g>`}</svg>`}
+/* 三樣依據各是什麼，以及這種組合實際下了幾成 */
+function whyHtml(){
+  const v=verdict;if(!v||!v.level)return'';const g=groundAt(probe?probe.ll:[me.lat,me.lon]),G=g.gauge,near=G&&g.ground!=='none',km=near?(G.distanceKm<10?Number(G.distanceKm).toFixed(1):Math.round(G.distanceKm)):'';
+  const radar={raining:t('雨區現在就在上空','awan hujan tepat di atas'),gauge:t('上空的回波很弱','pantulan lemah'),soon:t('雨區正往這裡移動','hujan bergerak ke sini'),graze:t('雨區會從附近擦過','hujan lewat di dekat sini'),dry:t('1 小時內沒有雨區會到','tidak ada hujan yang tiba')}[v.state];
+  const rows=[[t('雨區推估','Gerak hujan'),radar],[t('附近雨量站','Stasiun hujan'),near?esc(G.stationName||t('最近一站','terdekat'))+` ${km} km・`+{now:t('正量到雨','sedang hujan'),past:t('1 小時內量到雨','hujan dalam 1 jam'),dry:t('1 小時沒量到雨','kering 1 jam')}[g.ground]:t('10 公里內沒有讀數','tidak ada dalam 10 km')]];
+  if(g.next)rows.push([t('氣象署雷達外推','Ekstrapolasi CWA'),g.mm>=.05?t(`1 小時約 ${g.mm>=10?Math.round(g.mm):Math.round(g.mm*10)/10} mm`,`±${Math.round(g.mm*10)/10} mm/jam`):t('1 小時沒有雨','kering 1 jam')]);
+  return`<dl class="rx-why">${rows.map(r=>`<div><dt>${r[0]}</dt><dd>${r[1]}</dd></div>`).join('')}</dl><p>${v.strong?t('強回波多半會下到地面，所以不等雨量站。','Pantulan sekuat ini hampir selalu sampai ke tanah.'):t(`這種情況，雨量站 1 小時內真的量到雨的大約 ${v.chance}%。用 2026/12/29 上午 1,335 個雨量站對照，當時都是小雨；夏天的雷雨可能不同。`,`Dalam keadaan seperti ini, sekitar ${v.chance}% stasiun benar-benar mengukur hujan dalam 1 jam (1.335 stasiun, 29/12/2026 pagi, hujan ringan).`)}</p>`;
+}
 function sheetHtml(){
   const S=[],now=Date.now(),ago=ms=>{const m=Math.max(0,Math.round((now-ms)/60000));return m<90?t(m+' 分前',m+' mnt lalu'):t(Math.round(m/60)+' 小時前',Math.round(m/60)+' jam lalu')};
-  const wet=curve.length?`<section><h3>${ic('umbrella',30)}${probe?(probe.town?esc(zh?probe.town[0]:probe.town[1]):t('選取的位置','Titik pilihan')):t('接下來 1 小時','1 jam ke depan')}<small>${t('雷達推估','Perkiraan radar')}</small></h3><p style="margin:0;font-size:15px;font-weight:700;color:var(--tx)">${$('ansMain').innerHTML.replace(/<\/?em>/g,' ')}</p><p style="margin-top:2px">${esc($('ansSub').textContent)}</p></section>`:'';S.push(wet);
+  const wet=curve.length?`<section><h3>${ic('umbrella',30)}${probe?(probe.town?esc(zh?probe.town[0]:probe.town[1]):t('選取的位置','Titik pilihan')):t('接下來 1 小時','1 jam ke depan')}<small>${t('雷達推估','Perkiraan radar')}</small></h3><p style="margin:0;font-size:15px;font-weight:700;color:var(--tx)">${$('ansMain').innerHTML.replace(/<\/?em>/g,' ')}</p><p style="margin-top:2px">${esc($('ansSub').textContent)}</p>${whyHtml()}</section>`:'';S.push(wet);
   if(view.taiwan&&me&&!probe){const g=gauge;S.push(`<section><h3>${ic('drop',30)}${t('最近雨量站','Stasiun hujan terdekat')}<small>${g&&!g.bad?esc(g.station)+(isFinite(g.km)?' · '+(g.km<10?g.km.toFixed(1):Math.round(g.km))+t(' 公里',' km'):''):''}</small></h3>${!g?`<p>${t('讀取中…','Memuat…')}</p>`:g.bad?`<p>${t('雨量站暫時讀不到，每分鐘會自動再試。','Data stasiun belum tersedia, dicoba lagi tiap menit.')}</p>`:`<div class="rx-tubes">${[[t('10 分','10 mnt'),5],[t('1 小時','1 jam'),20],[t('3 小時','3 jam'),50],[t('24 小時','24 jam'),120]].map((k,i)=>{const c=g.cells[i],l=c?Math.min(1,Math.sqrt(c.v/k[1]))*.92+(c.trace?.05:0):0;return`<div class="rx-tube" style="--l:${l.toFixed(3)};--i:${i}"><i>${l>0?'<em></em>':''}</i><b>${c?c.s:'—'}${c&&!c.trace?'<small>mm</small>':''}</b><span>${k[0]}</span></div>`}).join('')}</div><p>${g.local?t(`${hm(g.ms)} 實測。`,`Diukur ${hm(g.ms)}.`):t(`${isFinite(g.ms)?hm(g.ms)+' 觀測，':''}${g.age>20?'資料偏舊':'測站離你較遠'}，不拿來判斷你這裡有沒有下雨。`,'Stasiun jauh atau data lama, hanya sebagai rujukan.')}</p>`}</section>`);
-    S.push(`<section><h3>${ic('wrain',30)}${t('1–4 小時降雨機率','Peluang hujan 1–4 jam')}<small>${pops?t(`氣象署 · ${esc(popScope)}`,'CWA · '+esc(popScope)):''}</small></h3>${pops?`<div class="rx-hours">${pops.map((p,i)=>`<div class="rx-hour" style="--p:${p.pop};--i:${i}"><span>${pad(p.h)}:00</span>${ic(p.pop>=60?'wheavy':p.pop>=30?'wrain':window.UI3D?UI3D.weather(p.wmo,p.h<6||p.h>=18):'wcloud',44)}<b>${p.pop}<small>%</small></b></div>`).join('')}</div><p>${t('這是預報機率，不是雷達實況。','Ini peluang dari prakiraan, bukan radar.')}</p>`:`<p>${t('逐時預報暫時讀不到。','Prakiraan per jam belum tersedia.')}</p>`}</section>`)}
+    S.push(`<section><h3>${ic('wrain',30)}${t('接下來 12 小時降雨機率','Peluang hujan 12 jam')}<small>${pops?t(`氣象署 · ${esc(popScope)}`,'CWA · '+esc(popScope)):''}</small></h3>${pops?`<div class="rx-hours">${pops.map((p,i)=>`<div class="rx-hour" style="--p:${p.pop};--i:${i}"><span>${pad(p.h)}–${pad(p.to)}</span>${ic(p.pop>=60?'wheavy':p.pop>=30?'wrain':window.UI3D?UI3D.weather(p.wmo,p.h<6||p.h>=18):'wcloud',44)}<b>${p.pop}<small>%</small></b></div>`).join('')}</div><p>${t('一格是 3 小時，這段時間內任何時候下雨都算；不是雷達實況。','Tiap kotak 3 jam: hujan kapan saja di rentang itu. Bukan data radar.')}</p>`:`<p>${t('鄉鎮預報暫時讀不到。','Prakiraan belum tersedia.')}</p>`}</section>`)}
   const m=motion&&motion.at;S.push(`<section><h3>${ic('wind',30)}${t('雨區往哪走','Arah gerak hujan')}</h3>${m?`<div class="rx-way">${dial(m.deg,m.v)}<dl><div><dt>${t('方向與速度','Arah dan kecepatan')}</dt><dd>${m.v<4?t('幾乎不動','Hampir diam'):t(`往${dir(m.deg)}，每小時 ${Math.round(m.v)} 公里`,`${dir(m.deg)}, ${Math.round(m.v)} km/jam`)}</dd></div><div><dt>${t(`剛剛 ${trust?trust.lead:30} 分的推估`,'Perkiraan 30 menit tadi')}</dt><dd>${trust?t(`和實際雨區重疊 ${Math.round(trust.score*100)}%`,`cocok ${Math.round(trust.score*100)}% dengan kenyataan`):t('附近雨太少，無法驗證','Hujan terlalu sedikit untuk diuji')}</dd></div></dl></div><p>${t('推估是把現在的雨區照目前方向往前推。新長出來或突然消散的雨算不出來，越後面越不準。','Perkiraan menggeser hujan yang ada searah geraknya. Hujan baru atau yang tiba-tiba hilang tidak terhitung.')}</p>`:`<p>${t('附近沒有足夠的雨區可以計算移動。','Hujan di sekitar terlalu sedikit untuk dihitung.')}</p>`}</section>`);
   if(cloudWay&&me&&!probe){const q=cloudWay,e=q.points[q.points.length-1];S.push(`<section><h3>${ic('wcloud',30)}${t('雲往哪飄','Arah gerak awan')}<small>${t('Open-Meteo 模式','Model Open-Meteo')}</small></h3><p style="margin:0">${q.bearing===null?t('高空風向不一致，判斷不出方向。','Arah angin atas tidak seragam.'):t(`你上空的雲正往${dir(q.bearing)}飄，4 小時約移動 ${Math.round(q.distanceKm)} 公里。`,`Awan di atas Anda bergerak ke ${dir(q.bearing)}, ±${Math.round(q.distanceKm)} km dalam 4 jam.`)}</p>${q.bearing!==null?`<div class="rx-path"><button class="rx-btn" type="button" id="wayBtn" aria-pressed="${!!view.show.path}">${view.show.path?t('從地圖上移除路線','Hapus dari peta'):t('在地圖上畫出路線','Tampilkan di peta')}</button></div>`:''}</section>`)}
   const L=frames[frames.length-1];S.push(`<section><h3>${ic('gear',30)}${t('資料時間','Waktu data')}</h3><div class="rx-src">${[['drop',t('雨區','Hujan'),t('RainViewer 雷達實測，每 10 分一張','Radar RainViewer, tiap 10 menit'),L&&L.time*1000],['wpartn',t('雲層','Awan'),sat?sat.name+(sat.src==='jma'||sat.src==='gibs'?t('，紅外線實拍轉成立體雲',', citra inframerah'):'')+(sat.part?t('（部分載入）',' (sebagian)'):''):t('讀取中…','Memuat…'),sat&&sat.time],['umbrella',t('雨量站','Stasiun hujan'),t('中央氣象署，每分鐘檢查','CWA, dicek tiap menit'),gauge&&gauge.ms]].map(q=>`<div>${ic(q[0],32)}<span><b>${q[1]}</b><small>${esc(q[2])}</small></span><time>${q[3]?hm(q[3])+`<small style="display:block">${ago(q[3])}</small>`:'—'}</time></div>`).join('')}</div><button class="rx-btn" type="button" id="reloadBtn" style="margin-top:10px">${t('全部重新讀取','Muat ulang semua')}</button></section>`);
@@ -253,7 +291,7 @@ function reload(){radarErr=false;loadRadar();loadSat(true);loadRain();loadPops()
 $('cloudReload').onclick=reload;
 view.onmove=()=>hint();view.onlost=()=>location.reload();
 document.addEventListener('visibilitychange',()=>{if(document.hidden)setPlay(false);else if(frames.length&&Date.now()/1000-live>660)loadRadar()});
-setInterval(()=>{if(!document.hidden)loadRain()},60000);
+setInterval(()=>{if(document.hidden)return;loadRain();if(probe)loadGround(probe.ll)},60000);
 setInterval(()=>{if(document.hidden)return;head();ranges();if(frames.length&&Date.now()/1000-live>840)loadRadar();refreshAnswer()},60000);
 setInterval(()=>{if(document.hidden)return;loadRadar();loadSat();loadPops();loadWay()},300000);
 

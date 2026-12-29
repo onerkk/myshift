@@ -93,6 +93,7 @@
     return {clearsky:0,fair:1,partlycloudy:2,cloudy:3,fog:45}[s.replace(/_(day|night|polartwilight)$/,'')]??null;
   }
   function metNorway(data,pos,now=Date.now()){
+    const ground=num(data.geometry&&data.geometry.coordinates&&data.geometry.coordinates[2]);
     const p=data.properties||{},all=p.timeseries;
     if(!Array.isArray(all)||!all.length)throw failure('invalid');
     const issued=Date.parse(p.meta?.updated_at);
@@ -112,7 +113,7 @@
       const list=byDay[date],temps=list.map(r=>instant(r).air_temperature);
       return {date,code:code(list[Math.floor(list.length/2)]),hi:Math.round(Math.max(...temps)),lo:Math.round(Math.min(...temps))};
     });
-    const wx={lat:Number(pos.lat),lon:Number(pos.lon),provider:'met-no',source:'MET Norway',updatedAt:now,
+    const wx={lat:Number(pos.lat),lon:Number(pos.lon),elevation:ground,provider:'met-no',source:'MET Norway',updatedAt:now,
       sourceTime:Date.parse(current.time),modelUpdatedAt:Date.parse(p.meta?.updated_at)||null,
       temp:Math.round(instant(current).air_temperature),code:code(current),currentPrecip:null,
       currentCloud:num(instant(current).cloud_area_fraction),currentWind:wind(instant(current).wind_speed),currentWindDir:num(instant(current).wind_from_direction),currentHum:num(instant(current).relative_humidity),gust:wind(instant(current).wind_speed_of_gust),

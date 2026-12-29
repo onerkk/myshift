@@ -27,6 +27,15 @@ for(let id=1;id<=85;id+=4){
   if(!same||oa.length!==L.Location.length||ob.length!==oa.length)throw Error('鄉鎮順序不一致：'+L.LocationsName);
   out.towns[L.LocationsName]={id,size:[a.length,b.length],list:L.Location.map((x,i)=>[x.Geocode,x.LocationName,r3(x.Latitude),r3(x.Longitude),oa[i],ob[i]])};
 }
+/* 每個鄉鎮代表點的地面高度（公尺）。人在山上時，官方鄉鎮預報要依高差換算（wx-blend.js 的 RISE）。 */
+{
+  const all=Object.values(out.towns).flatMap(c=>c.list);
+  for(let i=0;i<all.length;i+=90){
+    const q=all.slice(i,i+90),u='https://api.open-meteo.com/v1/elevation?latitude='+q.map(x=>(x[2]/1000).toFixed(3)).join(',')+'&longitude='+q.map(x=>(x[3]/1000).toFixed(3)).join(',');
+    const e=JSON.parse(execFileSync('curl',['-sf','-m','60',u])).elevation;if(!Array.isArray(e)||e.length!==q.length||e.some(v=>!Number.isFinite(v)))throw Error('高度讀取失敗');
+    q.forEach((x,k)=>x.push(Math.round(e[k])));
+  }
+}
 function stations(key,withAltitude){
   const buf=read(key),d=JSON.parse(buf).cwaopendata,ds=d.dataset||d.Dataset,o=offsets(buf,'"StationName":');
   if(o.length!==ds.Station.length)throw Error('測站數不一致：'+key);

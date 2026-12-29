@@ -12,6 +12,8 @@
  */
 (function(root){
 'use strict';
+const official=()=>root.WxOfficial||(typeof require==='function'?require('./wx-official.js'):null);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const HOUR=3600000,TW=8*HOUR,num=v=>v===null||v===undefined||v===''?null:Number.isFinite(Number(v))?Number(v):null;
 const W={temp:{cwa:.4,ec:.2,ic:.4},hum:{cwa:.4,ec:.2,ic:.4},wind:{cwa:.2,ec:.8},near:{cwa:.4,ec:.3,ic:.3},far:{cwa:.25,ec:.375,ic:.375}};
 /* 測站「現在值與預報的差」往後還剩多少有用（小時, 係數）。溫度在 24 小時後又升高，是因為同一時刻的誤差每天會重複。 */
@@ -23,8 +25,13 @@ const KEEP={
 };
 // 三個來源的濕度平均都偏高 2.5%，扣掉後誤差 6.1→5.8%
 const DAMP=2.5,OBS_MAX=3*HOUR,SHOW_MAX=40*60000;
+/* 官方鄉鎮預報講的是那個鄉鎮的代表點（多半在山腳），人在山上時要依高差換算：每 100 公尺白天差 0.8°、夜裡 0.6°。
+   高差超過 1 公里，代表點就越來越說明不了山上，逐步改信模式（模式已經依所在地高度算過），2.5 公里以上只看模式。
+   阿里山、鞍部、竹子湖、日月潭、玉山 5 個測站對照 9 個月：只用 ECMWF 平均差 1.82°，換算後 1.54°；不換算會差 7.1°（scripts/accuracy/mountain.py）。 */
+const RISE={night:.006,day:.008,trust:1000,drop:2500};
+const perMeter=t=>(RISE.night+RISE.day)/2+(RISE.day-RISE.night)/2*Math.cos(((t+TW)/HOUR%24-13)/12*Math.PI);
 function keep(kind,h){const t=KEEP[kind];if(h<=0)return 1;for(let i=1;i<t.length;i++)if(h<=t[i][0]){const a=t[i-1],b=t[i];return a[1]+(b[1]-a[1])*(h-a[0])/(b[0]-a[0])}return 0}
-const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null,wet=c=>c!==null&&c>=51&&c<=99;
+const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null,wet=c=>c!==null&&c>=51&&c<=99;
 /* 依權重平均；缺的來源不算，權重自動補滿。 */
 function mix(parts){let a=0,b=0;for(const [w,v] of parts)if(v!==null&&v!==undefined&&w>0){a+=w*v;b+=w}return b?a/b:null}
 /* 在時間點之間做直線內插；頭尾不外插。points=[[ms,值]…] 已排序。 */
@@ -56,7 +63,9 @@ function fromWorker(fc){
 
 function rebuild(wx,now=Date.now()){
   if(!wx||!wx.base||!Array.isArray(wx.hTime))return wx;
-  const T=wx.hTime.map(t=>Date.parse(t)),n=T.length,ec=wx.base.ec||{},ic=wx.base.ic||{},of=wx.official||null,near=of&&of.near,half=of&&of.week?of.week.half:[];
+  const T=wx.hTime.map(t=>Date.parse(t)),n=T.length,ec=wx.base.ec||{},ic=wx.base.ic||{},of=wx.official||null;
+  const rise=of&&num(of.alt)!==null&&num(wx.elevation)!==null?wx.elevation-of.alt:0,local=clamp((RISE.drop-Math.abs(rise))/(RISE.drop-RISE.trust),0,1),lifted=(v,per)=>v===null||v===undefined?v:v-rise*per;
+  const near=of&&of.near&&{...of.near,point:of.near.point.map(p=>[p[0],lifted(p[1],perMeter(p[0])),lifted(p[2],perMeter(p[0])),p[3]])},half=of&&of.week?of.week.half.map(x=>({...x,hi:lifted(x.hi,RISE.day),lo:lifted(x.lo,RISE.night)})):[];
   const g=(m,k)=>{const a=m[k];return Array.isArray(a)&&a.length===n?a.map(num):new Array(n).fill(null)},E={},I={};
   for(const k of ['temp','hum','wind','dir','gust','pop','rain','code','cloud']){E[k]=g(ec,k);I[k]=g(ic,k)}
   // 官方的「白天 6～18 時」是臺灣時間；手機設在別的時區（例如印尼時間）也要對到同一段。國外地點才看手機時間。
@@ -111,6 +120,11 @@ function rebuild(wx,now=Date.now()){
     }
     pins.sort((p,q)=>p[0]-q[0]);
     if(pins.length>1)temp=temp.map((v,i)=>T[i]<=lastPoint||model[i]===null?v:model[i]+(between(pins,T[i])??pins[pins.length-1][1]));
+  }
+
+  if(local<1){
+    const alone=(a,b)=>mix([[.5,a],[.5,b]]);temp=temp.map((v,i)=>{const m=alone(E.temp[i],I.temp[i]);return v===null||m===null?v??m:local*v+(1-local)*m});
+    for(const d of dates)for(const [k,j] of [['hi',0],['lo',1]]){const m=alone(info[d].e&&info[d].e[j],info[d].i&&info[d].i[j]);if(m!==null)D[d][k]=D[d][k]===null?m:local*D[d][k]+(1-local)*m}
   }
 
   /* 4. 濕度、風、陣風、雲、雨量 */
@@ -204,20 +218,19 @@ function live(wx,now=Date.now()){
 }
 
 /* 接下來一小時會不會下雨：官方雷達外推的雨量，要先看附近雨量站「現在」是乾是濕才準。
-   同樣外推 0.5 mm 以上，附近的站剛下過雨時六成會再下，一小時都沒雨的站只有四成（冬天的雲雨常常還沒落地就蒸發）。
-   比例用 2026-12-29 上午的 1,335 個雨量站量的，資料延遲照使用者打開 App 那一刻算（scripts/accuracy/rain.py 可以重跑）；
+   同樣外推 0.5 mm 以上，附近的站剛下過雨時六成多會再下，一小時都沒雨的站只有四成多（冬天的雲雨常常還沒落地就蒸發）。
+   比例用 2026-12-29 上午的 1,335 個雨量站量的，資料延遲照使用者打開 App 那一刻算（scripts/accuracy/rain.cjs 可以重跑）；
    只有一個上午、只有小雨，所以畫面只用文字分級，不顯示百分比；外推的 mm 平均高估一倍以上，也不顯示。 */
-const STEPS=[.05,.2,.5,1],SOON={now:[50,57,63,63,63],past:[22,45,57,61,61],dry:[10,15,25,40,40],none:[14,23,37,50,50]};
+const STEPS=[.05,.2,.5,1],SOON={now:[48,57,64,69,69],past:[29,53,62,66,67],dry:[11,16,30,38,49],none:[16,26,40,50,56]};
 /* 外推缺席時改看雷達回波（dBZ）。 */
-const ECHO=[10,20],SEEN={now:[50,61,63],past:[19,58,60],dry:[11,27,33],none:[13,34,40]};
+const ECHO=[10,20],SEEN={now:[59,60,60],past:[37,55,55],dry:[15,38,38],none:[18,47,47]};
 const step=(edges,v)=>{let i=0;while(i<edges.length&&v>=edges[i])i++;return i};
 function outlook(wx,now=Date.now(),gauge=wx&&wx.gauge){
   const o=wx&&wx.outlook;if(!o)return null;
   const next=o.next&&now-o.next.at<45*60000&&o.next.at-now<120000?o.next:null,echo=o.echo&&now-o.echo.at<35*60000&&o.echo.at-now<120000?o.echo:null;
   if(!next&&!echo)return null;
   const mm=next?next.value||0:0,dbz=echo?Math.max(echo.near??-99,echo.value??-99):null;
-  const t=gauge?Date.parse(gauge.obsTime):NaN,ok=gauge&&Number(gauge.distanceKm)<=10&&now-t<45*60000&&t-now<120000,r10=ok?num(gauge.rain10Min):null,r1=ok?num(gauge.rain1h):null;
-  const ground=r10===null&&r1===null?'none':r10>0?'now':r1>0?'past':'dry';
+  const ground=official().ground(gauge,now);
   // 沒有雨時外推是「無效值」，資料中斷時也是；回波也讀不到就不下結論
   if(!mm&&dbz===null)return {state:'unknown',ground,chance:null,strong:false,at:next?next.at:null,until:next?next.at+HOUR:null,echoAt:null};
   // 對流胞（回波 40 dBZ 以上、外推 4 mm 以上）雨勢夠強，地面還沒濕也算；這一條依雷達降雨公式（40 dBZ ≈ 每小時 12 mm），上面的樣本裡沒有
@@ -225,6 +238,6 @@ function outlook(wx,now=Date.now(),gauge=wx&&wx.gauge){
   return {state:chance>=60?'wet':chance>=35?'maybe':chance>=20?'slight':'dry',ground,chance,strong,at:next?next.at:null,until:next?next.at+HOUR:null,echoAt:echo?echo.at:null};
 }
 
-const api={rebuild,live,outlook,SOON,keep,feels,modelPop,realRain,fromWorker,between,KEEP,W,SHOW_MAX};
+const api={rebuild,live,outlook,SOON,perMeter,RISE,keep,feels,modelPop,realRain,fromWorker,between,KEEP,W,SHOW_MAX};
 root.WxBlend=api;if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

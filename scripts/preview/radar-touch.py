@@ -50,6 +50,13 @@ async def main():
             await pg.wait_for_timeout(hold);await T('touchEnd',[])
         J=lambda s:pg.evaluate(s)
         cam=lambda:J("Object.assign({},radarView.cam)")
+        async def still(): # 等鏡頭真的停下來：慢的電腦一格可能超過半秒，連續三次都沒動才算停
+            p=None;same=0
+            for _ in range(40):
+                q=await cam();same=same+1 if p and abs(q['d']-p['d'])<.0005 and abs(q['x']-p['x'])<.0005 else 0
+                if same>=3: return q
+                p=q;await pg.wait_for_timeout(700)
+            return q
         def check(n,v,x=''):
             ok[0 if v else 1]+=1;print(('PASS ' if v else 'FAIL ')+n,x)
         await J("radarView.fixed=true;0");await pg.wait_for_timeout(2500)
@@ -61,7 +68,7 @@ async def main():
         n0=await J("document.getElementById('placeName').textContent");await pg.touchscreen.tap(110,470);await pg.wait_for_timeout(1500);n1=await J("document.getElementById('placeName').textContent+'|'+!!radarView.pin");check('tap reads another place',n1.endswith('true') and not n1.startswith(n0+'|'),n1)
         if sc.get('out'): await pg.screenshot(path=sc['out'],type='jpeg',quality=84)
         await pg.tap('#probeClose');await pg.wait_for_timeout(2500);v=await J("document.getElementById('placeName').textContent+'|'+!!radarView.pin");check('returns to my place',v.startswith('鹽水區') and v.endswith('false'),v)
-        a=await cam();await asyncio.gather(T('touchStart',[(150,400)]),T('touchEnd',[]),T('touchStart',[(151,401)]),T('touchEnd',[]));await pg.wait_for_timeout(1500);b=await cam();check('double tap zooms, no pin',b['d']<a['d']*.7 and not await J("!!radarView.pin"),(round(a['d'],2),round(b['d'],2)))
+        a=await still();await asyncio.gather(T('touchStart',[(150,400)]),T('touchEnd',[]),T('touchStart',[(151,401)]),T('touchEnd',[]));await pg.wait_for_timeout(600);b=await still();check('double tap zooms, no pin',b['d']<a['d']*.7 and not await J("!!radarView.pin"),(round(a['d'],2),round(b['d'],2)))
         r=await J("(()=>{const r=document.querySelector('.rx-line').getBoundingClientRect();return[r.left,r.top,r.width,r.height]})()")
         await drag([(r[0]+r[2]*.5,r[1]+r[3]*.4)],[(r[0]+r[2]*.9,r[1]+r[3]*.4)],8,60);await pg.wait_for_timeout(400);v=await J("[radarView.minutes,document.getElementById('ftag').textContent]");check('scrub to the future is labelled as an estimate',v[0]>30 and '推估' in v[1],v)
         await drag([(r[0]+r[2]*.9,r[1]+r[3]*.4)],[(r[0]+r[2]*.12,r[1]+r[3]*.4)],8,60);await pg.wait_for_timeout(400);v=await J("[radarView.minutes,document.getElementById('ftag').textContent]");check('scrub to the past is labelled as measured',v[0]<-30 and '實測' in v[1],v)

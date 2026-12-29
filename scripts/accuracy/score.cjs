@@ -4,7 +4,15 @@
    「舊」＝ v464 以前畫面用的 ECMWF 原值；數字是平均絕對誤差，括號是平均偏差。 */
 process.env.TZ='Asia/Taipei';
 const fs=require('node:fs'),path=require('node:path'),root=path.resolve(__dirname,'../..'),args=process.argv.slice(2),flag=k=>args.includes(k),at=args.indexOf('--dir'),dir=at>=0?args[at+1]:'/tmp/myshift-accuracy';
-const O=globalThis.WxOfficial=require(path.join(root,'wx-official.js')),B=require(path.join(root,'wx-blend.js')),cases=JSON.parse(fs.readFileSync(path.join(dir,'cases.json'),'utf8')),H=3600000;
+const O=globalThis.WxOfficial=require(path.join(root,'wx-official.js')),B=require(path.join(root,'wx-blend.js'));
+if(flag('--mountain')){ // 山區：官方預報要不要換算高度（資料由 mountain.py 產生）
+  const M=JSON.parse(fs.readFileSync(path.join(dir,'mountain.json'),'utf8')),sum={},blank=M[0].hTime.map(()=>null),rows=t=>({temp:t,hum:blank,wind:blank,dir:blank,gust:blank,pop:blank,rain:blank,code:blank,cloud:blank});
+  for(const c of M){const run=alt=>B.rebuild({hTime:c.hTime,provider:'open-meteo',elevation:c.ground,base:{ec:rows(c.ec),ic:rows(c.ic)},official:{alt,near:{point:c.cwa.map(p=>[p[0],p[1],null,null]),wind:[],pop:[],sky:[]}},days:[]},Date.parse(c.hTime[7])).hTemp,plain=run(null),lift=run(c.alt),s=sum[c.site]=sum[c.site]||[c.ground-c.alt,0,0,0,0];
+    c.obs.forEach((o,i)=>{if(o===null||o===undefined||o<-50||i<7||c.ec[i]===null||c.ic[i]===null)return;s[1]++;s[2]+=Math.abs(c.ec[i]-o);s[3]+=Math.abs(plain[i]-o);s[4]+=Math.abs(lift[i]-o)})}
+  const T=[0,0,0];for(const [k,s] of Object.entries(sum)){const v=s.slice(2).map(x=>x/s[1]);v.forEach((x,i)=>T[i]+=x/Object.keys(sum).length);console.log(k.padEnd(5),`比代表點高 ${Math.round(s[0])} 公尺`.padEnd(16),`只用 ECMWF ${v[0].toFixed(2)}°　官方不換算 ${v[1].toFixed(2)}°　換算後 ${v[2].toFixed(2)}°　(${s[1]} 小時)`)}
+  console.log('平均　　',T.map(x=>x.toFixed(2)).join('　'));process.exit(0);
+}
+const cases=JSON.parse(fs.readFileSync(path.join(dir,'cases.json'),'utf8')),H=3600000;
 const acc={},add=(k,e)=>{const a=acc[k]=acc[k]||[0,0,0];a[0]++;a[1]+=e;a[2]+=Math.abs(e)},show=k=>acc[k]?`${(acc[k][2]/acc[k][0]).toFixed(2)}(${acc[k][1]>=0?'+':''}${(acc[k][1]/acc[k][0]).toFixed(2)})`:'—',row=(k,list,name=k)=>console.log(name.padEnd(10),list.map(x=>show(k+x)).join('  '));
 const real=v=>v!==null&&v!==undefined&&v>-50,ok=v=>v!==null&&v!==undefined&&v>=0,brier={new:[0,0],old:[0,0],far:[0,0],farOld:[0,0]},odds={};
 for(const c of cases){

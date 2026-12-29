@@ -57,3 +57,58 @@ test('map assets: every township has a closed outline and a county, and textures
   assert.ok(G.counties.every(c=>!c[0].includes('台')),'臺 is used consistently');
   let sum=0;for(const f of fs.readdirSync(dir))sum+=fs.statSync(path.join(dir,f)).size;assert.ok(sum<900*1024,'radar map assets '+Math.round(sum/1024)+' KB');
 });
+
+/* ── 接下來一小時的答案 ── */
+const spot={yanshui:[23.3218,120.2581],kaohsiung:[22.62,120.31],keelung:[25.128,121.739]},plain=s=>s.replace(/<[^>]+>/g,'');
+test('only the tiles that can matter within an hour are loaded, and the place lands on the right pixel',()=>{
+  let b=F.block(...spot.yanshui);assert.deepEqual([b.x0,b.y0,b.w,b.h,b.n],[53,27,1,1,512]);
+  b=F.block(...spot.kaohsiung);assert.deepEqual([b.y0,b.h,b.n],[27,2,1024],'南部要看南邊那一塊');
+  for(const [lat,lon] of Object.values(spot).concat([[-6.2,106.82],[0,179.99]])){const q=F.block(lat,lon);assert.ok(q.x>=0&&q.x<q.w*512&&q.y>=0&&q.y<q.h*512,JSON.stringify(q));const back=(q.x0+q.x/512)/64*360-180;assert.ok(Math.abs(back-lon)<1e-6)}
+});
+test('the same radar answer is worth less over a dry gauge than over one that was just wet',()=>{
+  const v=s=>({state:s,start:20,peak:22}),c=(s,ground,mm)=>F.settle(v(s),{ground,mm}).chance;
+  for(const s of ['dry','soon','raining'])for(const mm of [0,.2,1])assert.ok(c(s,'past',mm)>=c(s,'dry',mm)-15,`${s} ${mm}`);
+  for(const g of ['dry','past','none'])for(const mm of [0,.2,1]){assert.ok(c('dry',g,mm)<=c('graze',g,mm)&&c('graze',g,mm)<=Math.max(c('soon',g,mm),c('raining',g,mm)),`${g} ${mm}`)}
+  assert.equal(F.settle(v('dry'),{ground:'dry',mm:0}).level,'dry');assert.notEqual(F.settle(v('raining'),{ground:'dry',mm:0}).level,'wet','上空有回波、地面一小時都沒雨，不能說一定下');
+  assert.equal(F.settle({state:'soon',start:20,peak:46},{ground:'dry',mm:0}).level,'wet','強回波不等雨量站');assert.equal(F.settle({state:'unknown'},{}),null);assert.equal(F.settle(null),null);
+  assert.equal(F.settle(v('soon'),{ground:'dry',mm:null}).chance,F.settle(v('soon'),{ground:'dry',mm:.2}).chance,'外推缺席時取中間');
+});
+test('every situation has a sentence in both languages, and only strong rain is stated as certain',()=>{
+  const seen=new Set();
+  for(const ground of ['now','past','dry','none'])for(const state of ['dry','graze','soon','raining','gauge'])for(const mm of [0,.2,1,null])for(const peak of [16,24,33,46])for(const start of [0,12,33,58]){
+    if(state==='gauge'&&ground!=='now'||ground==='now'&&state!=='raining'&&state!=='gauge')continue;
+    const r=F.settle({state,start,stop:state==='raining'?24:null,peak},{ground,mm});
+    for(const zh of [true,false]){const q=F.say(r,zh),t=plain(q.main)+'|'+q.sub;assert.ok(q.main&&!/undefined|NaN|null/.test(t),t);assert.ok(['dry','graze','soon','raining'].includes(q.st));seen.add(t);
+      if(!r.strong&&zh)assert.ok(!/分(後|內)會下/.test(t),t);if(!zh){assert.ok(/^[A-Z0-9]/.test(plain(q.main)),t);assert.ok(!/[\u4e00-\u9fff]/.test(t),t)}
+      assert.equal((q.main.match(/<span>/g)||[]).length,(q.main.match(/<\/span>/g)||[]).length)}
+  }
+  assert.ok(seen.size>40);assert.deepEqual([F.when(4),F.when(33),F.when(20)],[[0,20],[20,50],[5,35]]);
+  assert.equal(plain(F.say(F.settle({state:'soon',start:33,peak:22},{ground:'dry',mm:1})).main),'20～50 分後可能下雨');
+  assert.equal(plain(F.say(F.settle({state:'dry'},{ground:'dry',mm:0})).main),'1 小時內應該不會下雨');
+});
+/* 天氣頁自己抓三張圖磚、雷達頁從整張大圖切：同一批雷達必須得到一模一樣的答案 */
+test('the weather page and the radar page reach the same answer from the same radar',async()=>{
+  const vm=require('node:vm'),BIG=1536,T0=1798510200,times=[...Array(7).keys()].map(i=>T0-3600+i*600);
+  const big=t=>{const k=(t-T0)/60,d=new Uint8Array(BIG*BIG);for(const [cx,cy,r] of [[640,900,60],[760,820,46],[900,1010,70],[560,700,52],[1010,640,64],[430,1040,58]]){const X=cx+k*1.1,Y=cy+k*-.35;for(let y=Math.max(0,Y-r|0);y<Math.min(BIG,Y+r);y++)for(let x=Math.max(0,X-r|0);x<Math.min(BIG,X+r);x++){const q=((x-X)**2+(y-Y)**2)/(r*r);if(q<1)d[y*BIG+x]=F.enc(Math.round(15+22*(1-q)))}}return d};
+  const all=new Map(times.map(t=>[t,big(t)])),hex={},css=v=>v?hex[v]:null;
+  // 官方色表反查：dBZ → 顏色，做成假的圖磚
+  for(let z=15;z<=40;z++)for(const c of ['88ddee','6cd1eb','51c5e8','36bae5','1baee2','00a3e0','009ad5','0091ca','0088bf','007fb4','0077aa','0070a3','00699c','006295','005b8e','005588','005180','004e78','004a70','004768','ffee00','ffe000','ffd200','ffc500','ffb700','ffaa00']){const p=[...c.match(/../g).map(h=>parseInt(h,16)),255],o=new Uint8Array(1);F.decode(new Uint8ClampedArray(p),o,0,1,1,1);hex[o[0]]=p}
+  let drawn=null,asked=[];
+  class Img{set src(u){this.u=u;if(u){asked.push(u);setImmediate(()=>this.onload())}}}
+  const ctx={RadarField:F,console,Date,Promise,Math,Map,Set,Uint8Array,isFinite,setTimeout,clearTimeout,Image:Img,document:{createElement:()=>({getContext:()=>({clearRect(){},drawImage(i){drawn=i.u},getImageData(){const [,t,x,y]=/radar\/(\d+)\/512\/6\/(\d+)\/(\d+)\//.exec(drawn),d=all.get(+t),px=new Uint8ClampedArray(512*512*4);for(let j=0;j<512;j++)for(let i=0;i<512;i++){const v=d[(j+(y-26)*512)*BIG+i+(x-52)*512];if(v)px.set(css(v),(j*512+i)*4)}return{data:px}}})})},
+    fetch:async()=>({ok:true,json:async()=>({host:'https://x',radar:{past:times.map(t=>({time:t,path:'/v2/radar/'+t}))}})})};
+  ctx.window=ctx;vm.createContext(ctx);vm.runInContext(fs.readFileSync(path.join(__dirname,'../radar/nowcast.js'),'utf8'),ctx);const C=ctx.MyShiftNowcast,frames=times.map(t=>({time:t,minutes:(t-T0)/60,data:all.get(t)}));
+  assert.equal(C.read(...spot.yanshui,false),null,'還沒抓到之前不回答');const states=new Set();let last='';
+  for(const at of [spot.yanshui,spot.kaohsiung,spot.keelung,[23.9,120.6],[24.6,121.2],[23.0,121.1]]){
+    const b=F.block(...at),key=[b.x0,b.y0,b.w,b.h].join(),again=key===last;last=key;asked=[];assert.equal(await C.refresh(...at),!again);assert.equal(asked.length,again?0:3*b.w*b.h,'只抓三張、只抓碰得到的圖磚；同一塊不重抓');
+    const now=(T0+8*60)*1000,mine=C.read(...at,false,now),L=F.local(frames,BIG,52,26,b),theirs=F.answer(F.series(L.frames,L.motion,b.n,b.x,b.y,b.k,-60,70,2),8,null);
+    assert.deepEqual(JSON.parse(JSON.stringify(mine)),JSON.parse(JSON.stringify(theirs)),at.join());states.add(mine.state);
+    assert.equal(C.read(...at,false,(T0+50*60)*1000),null,'雷達超過 45 分鐘就不拿來回答');assert.equal(await C.refresh(...at),false,'四分鐘內不重抓')
+  }
+  assert.ok(states.size>=2,'測試的雨區要有掃到也要有沒掃到：'+[...states]);
+});
+test('both pages load the same version of the shared files, so they can never disagree after an update',()=>{
+  const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8'),page=read('radar2.html'),card=read('v4/weather.js'),v=(s,f)=>(new RegExp(f.replace(/[./]/g,'\\$&')+'\\?v=(\\w+)').exec(s)||[])[1];
+  assert.ok(v(page,'radar/field.js'));assert.equal(v(card,'radar/field.js'),v(page,'radar/field.js'));assert.ok(v(card,'radar/nowcast.js'));
+  assert.equal(v(read('index.html'),'wx-official.js'),v(page,'wx-official.js'));assert.ok(page.indexOf('wx-official.js')<page.indexOf('radar/page.js'));
+});

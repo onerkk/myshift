@@ -114,5 +114,72 @@ function answer(list,now,wet){
   let e=f.findIndex((p,k)=>k>s&&!on(p)&&(k+1>=f.length||!on(f[k+1])));const span=f.slice(s,e<0?undefined:e);
   return{state:'soon',start:f[s].t-now,length:e<0?null:f[e].t-f[s].t,peak:Math.max(RAIN,...span.map(p=>p.dbz)),chance:Math.max(...span.map(p=>p.chance)),until};
 }
-return{SCALE,OFF,RAIN,GRID,enc,dec,decode,motion,flow,locate,sample,series,nearest,verify,mmh,grade,answer};
+/* 使用者附近 reach 公里內的回波，一小時內可能飄過來 → 算出要抓哪幾塊圖磚（z6、512px），以及這個位置在裡面的第幾個像素 */
+function block(lat,lon,reach=110){
+  const n=64,x=(lon+180)/360*n,y=(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2*n,k=512/(5.625*111.32*Math.cos(lat*Math.PI/180)),m=reach*k/512,x0=Math.floor(x-m),y0=Math.floor(y-m),w=Math.floor(x+m)-x0+1,h=Math.floor(y+m)-y0+1;
+  return{x0,y0,w,h,n:512*Math.max(w,h),x:(x-x0)*512,y:(y-y0)*512,k};
+}
+/* 推估只需要最新、10 分前、30 分前三張 */
+const three=list=>{const L=list[list.length-1];return[...new Set([30,10,0].map(m=>list.reduce((a,f)=>Math.abs(L.minutes-f.minutes-m)<Math.abs(L.minutes-a.minutes-m)?f:a)))]};
+/* 雷達頁手上有整張大圖（N×N，左上角是第 tx、ty 塊圖磚），切出和天氣頁一樣的那一塊來算，兩頁的答案才會一模一樣 */
+function local(frames,N,tx,ty,b){
+  const n=b.n,ox=(b.x0-tx)*512,oy=(b.y0-ty)*512,W=b.w*512,H=b.h*512,cut=frames.map(f=>{const d=new Uint8Array(n*n);for(let y=0;y<H;y++){const Y=y+oy;if(Y<0||Y>=N)continue;const a=Math.max(0,-ox),z=Math.min(W,N-ox);if(z>a)d.set(f.data.subarray(Y*N+ox+a,Y*N+ox+z),y*n+a)}return{minutes:f.minutes,data:d}});
+  return{frames:cut,motion:cut.length>1?motion(three(cut),n):null};
+}
+/* 三樣東西各說各的時候聽誰的：雨區推估（answer()）、氣象署外推的 1 小時雨量、附近雨量站現在是乾是濕。
+   數字是「一小時內雨量站真的量到雨」的百分比，2026-12-29 上午用 1,335 個雨量站對照了 14,550 次（scripts/accuracy/rain.cjs）；
+   每一格依序是氣象署外推 <0.05、0.05～0.5、≥0.5 mm。雨量站最小刻度 0.5 mm，飄幾滴量不到。
+   none＝附近沒有雨量站（或在國外），用全部站的平均。 */
+const ODDS={
+  dry:{dry:[6,14,27],graze:[20,26,30],soon:[35,43,52],raining:[33,40,53]},
+  past:{dry:[24,58,63],graze:[36,58,63],soon:[39,58,63],raining:[39,62,69]},
+  now:{raining:[47,60,74],gauge:[49,59,59]},
+  none:{dry:[9,23,39],graze:[24,31,39],soon:[37,46,55],raining:[37,54,66],gauge:[49,59,59]}
+};
+const STRONG=40; // 40 dBZ ≈ 每小時 12 mm，這種雨不會在半空中蒸發掉；上面的樣本只有小雨，這一條依雷達降雨公式
+/* v：answer() 的結果；g：{ground:'now'|'past'|'dry'|'none', mm:氣象署外推（沒有資料給 null）} */
+function settle(v,g={}){
+  if(!v||v.state==='unknown'||!v.state)return null;
+  const ground=ODDS[g.ground]?g.ground:'none',row=ODDS[ground][v.state]||ODDS.none[v.state],mm=g.mm,at=mm===null||mm===undefined?1:mm>=.5?2:mm>=.05?1:0;
+  const strong=(v.peak||0)>=STRONG&&(v.state==='raining'||v.state==='soon'),chance=strong?Math.max(80,row[at]):row[at];
+  return Object.assign({},v,{ground,chance,strong,level:chance>=60?'wet':chance>=35?'maybe':chance>=20?'slight':'dry'});
+}
+/* 到達時間的誤差大約前後 15 分鐘（將近六成落在裡面），所以寫成一段時間，不寫死幾分 */
+function when(start){const r=m=>Math.round(m/5)*5,a=Math.max(0,r(start-15)),b=Math.max(10,r(start+15));return a<5?[0,b]:[a,b]}
+/* 一句話。兩個頁面都用這一份，才不會天氣頁說會下、雷達頁說不會。<em> 是數字，<span> 是不要從中間斷開的詞 */
+const GRADE=[['無雨','tak hujan'],['毛毛雨','gerimis'],['小雨','hujan ringan'],['中雨','hujan sedang'],['大雨','hujan lebat'],['豪雨','sangat lebat']];
+function say(r,zh=true){
+  if(!r)return null;const o=phrase(r,zh),up=s=>s.replace(/^((?:<[^>]+>)*)([a-z])/,(m,a,b)=>a+b.toUpperCase());return zh?o:Object.assign(o,{main:up(o.main),sub:up(o.sub)});
+}
+function phrase(r,zh){
+  const T=(a,b)=>zh?a:b,h=T('<span>1 小時內</span>',''),w=r.start!==undefined?when(r.start):null,name=GRADE[grade(Math.max(r.peak||RAIN,RAIN))][zh?0:1];
+  const span=w&&(w[0]?T(`<span><em>${w[0]}～${w[1]}</em> 分後</span>`,`<span><em>${w[0]}–${w[1]}</em> mnt lagi</span>`):T(`<span><em>${w[1]}</em> 分內</span>`,`<span>dalam <em>${w[1]}</em> mnt</span>`));
+  const by=T(`雨勢：${name}`,name[0].toUpperCase()+name.slice(1)),over=T('雨區還在你上空','awan hujan masih di atas'),dryGauge=T('附近雨量站沒量到雨','stasiun terdekat belum mengukur hujan');
+  if(r.ground==='now'){
+    const still=r.chance>=60?T('<span>現在有雨，</span><span>還會下一陣子</span>','Sedang hujan, masih berlanjut'):r.chance>=50?T('<span>現在有雨，</span><span>可能還會下一陣子</span>','Sedang hujan, mungkin masih berlanjut'):T('<span>現在有雨，</span><span>可能快停了</span>','Sedang hujan, mungkin segera reda');
+    if(r.state==='gauge')return{icon:1,st:'raining',main:still,sub:T('雨量站量到雨，雷達上回波很弱','Terukur di stasiun, radar lemah')};
+    const go=r.chance>=60&&r.stop!==null&&r.stop!==undefined&&r.stop<=45?when(r.stop)[1]:0;
+    return{icon:grade(r.peak),st:'raining',main:still,sub:by+(go?T(`・雨區約 ${go} 分內離開`,` · bergeser ±${go} mnt`):'')};
+  }
+  const again=r.ground==='past',pre=again?T('<span>雨剛停，</span>','Baru reda, '):'';
+  if(r.state==='raining'){
+    if(r.strong)return{icon:grade(r.peak),st:'raining',main:T(`現在應該正在下${grade(r.peak)>=4?'大雨':'雨'}`,'Kemungkinan sedang hujan lebat'),sub:again?over:T('上空回波很強，雨量站還沒更新','Pantulan kuat di atas Anda')};
+    if(r.ground==='none')return{icon:grade(r.peak),st:'raining',main:(r.peak||0)>=25?T('現在應該在下雨','Kemungkinan sedang hujan'):T('現在可能在飄雨','Mungkin sedang gerimis'),sub:by+T('・依雷達回波判斷',' · dari pantulan radar')};
+    if(again)return r.chance>=60?{icon:grade(r.peak),st:'raining',main:T('<span>現在可能還在飄，</span><span>會再下</span>','Mungkin masih gerimis, akan hujan lagi'),sub:T('雨量站剛量到雨，'+over,'Baru terukur hujan, '+over)}
+      :{icon:1,st:'graze',main:pre+T('<span>可能再飄一點</span>','mungkin gerimis lagi'),sub:over[0].toUpperCase()+over.slice(1)};
+    return r.chance>=35?{icon:grade(r.peak),st:'soon',main:T('<span>雨雲在你上空，</span><span>可能下下來</span>','Awan hujan di atas, mungkin turun'),sub:dryGauge}
+      :{icon:1,st:'graze',main:T('<span>上空有薄雨雲，</span><span>頂多飄幾滴</span>','Awan hujan tipis, paling gerimis'),sub:dryGauge};
+  }
+  if(r.state==='soon'){
+    if(r.strong)return{icon:grade(r.peak),st:'soon',main:T(span+'<span>會下大雨</span>','Hujan lebat '+span),sub:T('強雨區正往你這裡移動','Hujan lebat bergerak ke arah Anda')};
+    const word=again?T(r.level==='wet'?'很可能再下':'可能再下',''):r.level==='wet'?T('很可能下雨','Kemungkinan besar hujan'):r.level==='maybe'?T('可能下雨','Mungkin hujan'):T('也許飄雨','Mungkin gerimis');
+    return{icon:grade(r.peak),st:'soon',main:zh?pre+span+`<span>${word}</span>`:again?`Bisa hujan lagi dalam <span><em>${w[0]?w[0]+'–'+w[1]:w[1]}</em> mnt</span>`:word+' '+span,sub:by};
+  }
+  // 雨區不會直接經過；官方外推或剛下過的雨說還有可能
+  const near=r.state==='graze'?T('雨區會從附近擦過','Hujan lewat di dekat sini'):T('雷達上沒有雨區會到，但氣象署外推還有一點','Tidak ada hujan yang tiba di radar, CWA masih memperkirakan sedikit');
+  if(r.level==='wet'||r.level==='maybe')return{icon:'u',st:'graze',main:again?pre+T(r.level==='wet'?'<span>很可能再下</span>':'<span>可能再飄一點</span>','mungkin gerimis lagi'):h+T('<span>可能下雨</span>','Mungkin hujan dalam 1 jam'),sub:near};
+  if(r.level==='slight')return{icon:'u',st:'graze',main:again?pre+T('<span>應該不會再下</span>','sepertinya tidak lagi'):h+T('<span>頂多飄幾滴雨</span>','1 jam ke depan paling gerimis'),sub:again&&r.state==='dry'?'':near};
+  return{icon:0,st:'dry',main:again?pre+T('<span>應該不會再下</span>','sepertinya tidak lagi'):h+T('<span>應該不會下雨</span>','1 jam ke depan sepertinya kering'),sub:''};
+}
+return{SCALE,OFF,RAIN,GRID,ODDS,STRONG,enc,dec,decode,motion,flow,locate,sample,series,nearest,verify,mmh,grade,answer,block,three,local,settle,when,say};
 });

@@ -108,7 +108,7 @@ function townOf(index,place,pos){
   if(county||!pos)return null;
   return nearest(Object.keys(index.towns));
   function nearest(names){let best=null;for(const n of names)index.towns[n].list.forEach((x,k)=>{const d=distanceKm(pos.lat,pos.lon,x[2]/1000,x[3]/1000);if(!best||d<best.d)best={d,n,k}});return best&&best.d<=15?pack(best.n,best.k):null}
-  function pack(n,k){const c=index.towns[n],x=c.list[k];return {county:n,town:x[1],id:x[0],k,lat:x[2]/1000,lon:x[3]/1000,data:c}}
+  function pack(n,k){const c=index.towns[n],x=c.list[k];return {county:n,town:x[1],id:x[0],k,lat:x[2]/1000,lon:x[3]/1000,alt:num(x[6]),data:c}}
 }
 const dataset=(t,week)=>'Forecast/F-D0047-'+String(t.data.id+(week?2:0)).padStart(3,'0')+'.json';
 
@@ -145,7 +145,7 @@ async function forecast(place,pos,opt={}){
   };
   const [near,week]=await Promise.all([get(false,old&&old.near).catch(()=>old&&old.near),get(true,old&&old.week).catch(()=>old&&old.week)]);
   if(!(near&&near.point.length)&&!(week&&week.half.length))return null;
-  return {kind:'cwa-town',id:t.id,county:t.county,town:t.town,near:near||null,week:week||null,checkedAt:opt.now||Date.now()};
+  return {kind:'cwa-town',id:t.id,county:t.county,town:t.town,alt:t.alt,near:near||null,week:week||null,checkedAt:opt.now||Date.now()};
 }
 
 /* ── 測站 ── */
@@ -192,6 +192,13 @@ function parseGauge(d,meta){
   const e=d.RainfallElement||{},g=d.GeoInfo||{};
   return {stationName:String(d.StationName||''),stationId:d.StationId,countyName:clean(g.CountyName),townName:clean(g.TownName),distanceKm:Math.round(meta.km*10)/10,precipitation:rain(e.Past10Min),rain10Min:rain(e.Past10Min),rain1h:rain(e.Past1hr),rain3h:rain(e.Past3hr),rain6h:rain(e.Past6Hr||e.Past6hr),rain12h:rain(e.Past12hr),rain24h:rain(e.Past24hr),rainToday:rain(e.Now),obsTime:String((d.ObsTime||{}).DateTime||''),lat:meta.lat,lon:meta.lon,sourceDataset:'O-A0002-001'};
 }
+/* 沒寫時區的觀測時間一律是臺灣時間。 */
+const twTime=v=>{const t=String(v||'').trim();return Date.parse(/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2})?$/.test(t)?t.replace(' ','T')+'+08:00':t)};
+/* 附近的雨量站現在是乾是濕：now＝近 10 分鐘有雨、past＝近 1 小時有雨、dry＝都沒有、none＝沒有 10 公里內或 45 分鐘內的讀數。 */
+function ground(g,now=Date.now()){
+  const t=g?twTime(g.obsTime):NaN;if(!g||!(Number(g.distanceKm)<=10)||!(now-t<45*60000)||t-now>120000)return 'none';
+  const v=x=>x===null||x===undefined||x===''?null:Number(x),a=v(g.rain10Min),b=v(g.rain1h);return a===null&&b===null?'none':a>0?'now':b>0?'past':'dry';
+}
 async function gauge(pos,opt={}){
   pos=spot(pos);const table=opt.index.rain,pick=near(table,pos,2,20);if(!pick.length)return null;
   const c=client(opt),rows=await Promise.all(pick.map(r=>c.record('Observation/O-A0002-001.json','StationId',r.id,table.expect,table.len,1300).then(x=>x&&parseGauge(x.data,r)).catch(()=>null)));
@@ -215,6 +222,6 @@ async function cells(kind,pos,opt={}){
   return {kind,at,value:good[7],near:center.length?Math.max(...center):null,known:v.some(n=>n>=0)};
 }
 
-const api={BASE,num,skyCode,shortSky,distanceKm,client,loadIndex,prepare,townOf,dataset,parseHours,parseWeek,forecast,near,parseStation,combine,stations,parseGauge,gauge,cells};
+const api={BASE,num,skyCode,shortSky,distanceKm,client,loadIndex,prepare,townOf,dataset,parseHours,parseWeek,forecast,near,parseStation,combine,stations,parseGauge,ground,gauge,cells};
 root.WxOfficial=api;if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);
