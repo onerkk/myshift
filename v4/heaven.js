@@ -3,7 +3,7 @@
    方位：全景以「你 → 那個景點」的方向為正前方。只在這裡計算，不送出任何資料。星圖檔 images/scene/stars.json 由 scripts/scene/README.md 記載的步驟產生。 */
 (function(root){
 'use strict';
-const V='470',R=Math.PI/180,sin=x=>Math.sin(x*R),cos=x=>Math.cos(x*R),tan=x=>Math.tan(x*R),at2=(y,x)=>Math.atan2(y,x)/R,asin=x=>Math.asin(Math.max(-1,Math.min(1,x)))/R,rev=x=>(x%360+360)%360;
+const V='472',R=Math.PI/180,sin=x=>Math.sin(x*R),cos=x=>Math.cos(x*R),tan=x=>Math.tan(x*R),at2=(y,x)=>Math.atan2(y,x)/R,asin=x=>Math.asin(Math.max(-1,Math.min(1,x)))/R,rev=x=>(x%360+360)%360;
 const jd=ms=>ms/864e5+2440587.5,sidereal=(ms,lon)=>rev(280.46061837+360.98564736629*(jd(ms)-2451545)+lon);
 /* 赤道座標 → 地平座標：方位（北 0、東 90）與仰角 */
 function horizon(ra,dec,lat,lst){const H=lst-ra,el=asin(sin(lat)*sin(dec)+cos(lat)*cos(dec)*cos(H));return{az:rev(at2(-cos(dec)*sin(H),sin(dec)*cos(lat)-cos(dec)*cos(H)*sin(lat))),el,H}}
@@ -60,6 +60,14 @@ function transits(from,to,lat,lon){
 }
 /* 月亮此刻的樣子：{canvas,el,az,lit}；在地平線下回傳 null */
 function face(ms,lat,lon,N){const m=bodies(ms,lat,lon).moon;if(m.el<0)return null;const c=moonFace(m,N);return c?{canvas:c,...m}:{canvas:null,...m}}
+/* 月相的名字 */
+const PHASE=m=>m.lit<.03?['新月','Bulan baru']:m.lit>.97?['滿月','Purnama']:m.lit>=.45&&m.lit<=.55?(m.waxing?['上弦月','Paruh awal']:['下弦月','Paruh akhir']):m.lit<.45?(m.waxing?['眉月','Sabit awal']:['殘月','Sabit akhir']):m.waxing?['盈凸月','Cembung awal']:['虧凸月','Cembung akhir'];
+/* 天氣卡晴朗夜晚的大圖：NASA 月面照片，圓缺和傾斜照那一刻。<real-moon ms lat lon size> 放進頁面就自己畫好 */
+const icon=(ms,lat,lon,size)=>{const m=bodies(ms,lat,lon).moon,zh=typeof lang==='undefined'||lang==='zh';return`<real-moon ms="${Math.round(ms)}" lat="${(+lat).toFixed(2)}" lon="${(+lon).toFixed(2)}" size="${size}"><canvas aria-hidden="true"></canvas><small>${PHASE(m)[zh?0:1]} ${Math.round(m.lit*100)}%</small></real-moon>`};
+if(typeof customElements!=='undefined'&&typeof HTMLElement!=='undefined'&&!customElements.get('real-moon'))customElements.define('real-moon',class extends HTMLElement{
+  connectedCallback(){const at=k=>+this.getAttribute(k),n=Math.round(at('size')*Math.min(3,root.devicePixelRatio||1)),v=this.querySelector('canvas');if(!v||!n)return;const f=moonFace(bodies(at('ms'),at('lat'),at('lon')).moon,Math.min(384,n));
+    if(!f){document.addEventListener('myshift:moon',()=>{if(this.isConnected)this.connectedCallback()},{once:true});return}v.width=f.width;v.height=f.height;v.getContext('2d').drawImage(f,0,0)}
+});
 /* 星座連線（地平座標，度） */
 function figures(ms,lat,lon){if(!S)return[];const lst=sidereal(ms,lon);return S.con.map(([zh,id,lines])=>({zh,id,lines:lines.map(l=>{const o=[];for(let i=0;i<l.length;i+=2){const h=horizon(l[i],l[i+1],lat,lst);o.push([h.az,refract(h.el)])}return o})}))}
 /* ── 畫成一張貼圖，交給 sky-gl.js 合成：雲會遮住它、景物會擋住它 ── 寬 64 度、高 62 度，中央是景點的方向 */
@@ -71,7 +79,7 @@ function moonFace(m,N){
   if(!moonImg){moonImg=new Image();moonImg.onload=()=>{done='';if(typeof document!=='undefined'&&document.dispatchEvent)document.dispatchEvent(new Event('myshift:moon'))};moonImg.src='images/scene/moon.webp?v='+V;return null}if(!moonImg.complete||!moonImg.naturalWidth)return null;
   const key=[Math.round(m.elong*4),Math.round(m.limb),Math.round(m.up),N].join();if(key===moonKey)return moonCv;moonKey=key;moonCv=document.createElement('canvas');moonCv.width=moonCv.height=N;const g=moonCv.getContext('2d');
   g.translate(N/2,N/2);g.rotate(-m.up*R);g.drawImage(moonImg,-N/2,-N/2,N,N);const d=g.getImageData(0,0,N,N),q=d.data,sx=-sin(m.elong)*sin(m.limb),sy=sin(m.elong)*cos(m.limb),sz=-cos(m.elong);
-  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const j=(y*N+x)*4;if(!q[j+3])continue;const X=(x+.5)/N*2-1,Y=1-(y+.5)/N*2,Z=Math.sqrt(Math.max(0,1-X*X-Y*Y)),n=X*sx+Y*sy+Z*sz,l=.022+Math.pow(Math.max(0,Math.min(1,(n+.012)*3.2)),.8)*1.28;for(let c=0;c<3;c++)q[j+c]=Math.min(255,q[j+c]*l)}
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const j=(y*N+x)*4;if(!q[j+3])continue;const X=(x+.5)/N*2-1,Y=1-(y+.5)/N*2,Z=Math.sqrt(Math.max(0,1-X*X-Y*Y)),n=X*sx+Y*sy+Z*sz,l=.022+Math.pow(Math.max(0,Math.min(1,(n+.012)*3.2)),.8)*1.28;for(let c=0;c<3;c++)q[j+c]=Math.min(255,q[j+c]*l);q[j+3]*=Math.min(1,.07+l*2.4)} // 沒照到太陽的那一面融進天空，只留一點地球反照
   g.setTransform(1,0,0,1,0,0);g.putImageData(d,0,0);return moonCv;
 }
 /* o：{ms,lat,lon,head,level}。看得到幾等星取決於高度：越低，空氣越厚、光害越重 */
@@ -91,5 +99,5 @@ function chart(o){
   }
   return drawn={canvas:cv,key,w:BOX.w,h:BOX.h,el0:BOX.el0,head:o.head,moon:k.moon,sky:k,same};
 }
-root.MyShiftHeaven={ready,sky,chart,transits,face,tint,figures,bodies,horizon,sidereal,unpack,_load:s=>{S=s;last=null}};
+root.MyShiftHeaven={ready,sky,chart,transits,face,icon,phase:PHASE,tint,figures,bodies,horizon,sidereal,unpack,_load:s=>{S=s;last=null}};
 })(typeof window!=='undefined'?window:globalThis);

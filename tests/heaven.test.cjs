@@ -39,3 +39,8 @@ test('the 24-hour strip: each star is drawn when it crosses due south, at the he
   for(const s of L.filter((_,i)=>i%37===0)){assert.ok(s.ms>=from&&s.ms<=from+864e5);const k=H.sky(s.ms,LAT,LON);let best=9;for(let i=0;i<k.n;i++)best=Math.min(best,apart([k.data[i*4],k.data[i*4+1]],[180,s.el]));assert.ok(best<.35,'a star really stands due south then: '+best.toFixed(2))}
   const sirius=L.reduce((a,b)=>b.mag<a.mag?b:a);assert.ok(Math.abs(sirius.el-(90-LAT-16.75))<.2);const h=new Date(sirius.ms+8*36e5).getUTCHours();assert.ok(h===0||h===23,'Sirius is due south around midnight at the end of December: '+h);
 });
+test('the phase is named as people name it, in both languages',()=>{
+  const at=t=>H.bodies(Date.parse(t),LAT,LON).moon,name=t=>H.phase(at(t))[0];
+  assert.equal(name('2026-12-24T12:00:00Z'),'滿月');assert.equal(name('2026-12-30T19:00:00Z'),'下弦月');assert.equal(name('2027-01-04T12:00:00Z'),'殘月');assert.equal(name('2027-01-07T20:00:00Z'),'新月');assert.equal(name('2027-01-11T10:00:00Z'),'眉月');assert.equal(name('2027-01-18T12:00:00Z'),'盈凸月');assert.equal(name('2026-12-27T12:00:00Z'),'虧凸月');
+  assert.match(H.icon(Date.parse('2026-12-24T12:00:00Z'),LAT,LON,108),/^<real-moon ms="\d+" lat="23\.32" lon="120\.26" size="108"><canvas aria-hidden="true"><\/canvas><small>滿月 100%<\/small><\/real-moon>$/);
+});

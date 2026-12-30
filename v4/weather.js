@@ -114,7 +114,7 @@ window.wxHtml=function(){
   const sourceLink=d.provider==='met-no'?'https://www.met.no/en':'https://open-meteo.com/';
   const soon=nextHour(d,now,zh),popNow=d.hPrec&&idx>=0?_normalPop(d.hPrec[idx]):null,today=d.days.find(f=>f.date===todayKey)||d.days[0]||{},thumb=radarThumb(num(d.lat),num(d.lon));
   const gauges=[[zh?'濕度':'Lembap',hum,'%'],[zh?'風速':'Angin',wind,'km/h'],[zh?'陣風':'Hembusan',gust,'km/h'],[zh?'雲量':'Awan',cloud,'%']].map((m,k)=>m[1]===null?'':gauge(m,k)).join('');
-  return `<section class="v4-root x-card x-sky" data-sky aria-busy="${_wxLoading}"><button class="x-sky-main" onclick="showWxDetail()"><span class="x-sky-tx"><small data-k="when">${_wxStale()?(zh?'上次天氣資料':'Cuaca tersimpan'):(now.statusLabel||(zh?'目前模式預報':'Prakiraan saat ini'))}</small><strong><span data-k="temp">${now.temp??d.temp}</span><i>°C</i></strong><em data-k="desc">${esc(wxWord(now.code)||(zh?'天氣狀態待確認':'Condition unconfirmed'))}</em></span><span class="x-sky-ic" data-k="icon">${kind!=='unknown'&&typeof UI3D!=='undefined'?UI3D.icon(UI3D.weather(wc,isNight),124):''}</span></button>
+  return `<section class="v4-root x-card x-sky" data-sky aria-busy="${_wxLoading}"><button class="x-sky-main" onclick="showWxDetail()"><span class="x-sky-tx"><small data-k="when">${_wxStale()?(zh?'上次天氣資料':'Cuaca tersimpan'):(now.statusLabel||(zh?'目前模式預報':'Prakiraan saat ini'))}</small><strong><span data-k="temp">${now.temp??d.temp}</span><i>°C</i></strong><em data-k="desc">${esc(wxWord(now.code)||(zh?'天氣狀態待確認':'Condition unconfirmed'))}</em></span><span class="x-sky-ic" data-k="icon">${kind!=='unknown'&&typeof UI3D!=='undefined'?(UI3D.weather(wc,isNight)==='moon'&&window.MyShiftHeaven&&d.lat!=null?MyShiftHeaven.icon(Date.now(),d.lat,d.lon,108):UI3D.icon(UI3D.weather(wc,isNight),124)):''}</span></button>
     <dl class="x-facts"><div><dt>${zh?'今天':'Hari ini'}</dt><dd>${num(today.hi)!==null?Math.round(today.hi)+'°':'—'}<small>${num(today.lo)!==null?Math.round(today.lo)+'°':'—'}</small></dd></div>${now.feels===null||now.feels===undefined?'':`<div><dt>${zh?'體感':'Terasa'}</dt><dd data-k="feel">${now.feels}°</dd></div>`}<div><dt>${zh?'降雨':'Hujan'}</dt><dd data-k="pop">${popNow===null?'—':popNow+'%'}</dd></div><div><dt>${zh?'風速':'Angin'}</dt><dd data-k="wind">${wind===null?'—':Math.round(wind)+'<u>km/h</u>'}</dd></div><div><dt>${zh?'濕度':'Lembap'}</dt><dd data-k="hum">${hum===null?'—':Math.round(hum)+'%'}</dd></div></dl>
     <div class="x-ribbon" data-ribbon role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="24" aria-valuenow="0" aria-valuetext="${zh?'現在':'Sekarang'}" aria-label="${zh?'拖動看接下來 24 小時的天氣':'Geser untuk melihat cuaca 24 jam'}"></div>
     <p class="x-hint">${zh?'拖動看那一小時的天氣，背景會跟著變':'Geser: angka dan latar ikut berubah'}</p>${now.note?`<p class="v4-wxnow-note">${esc(now.note)}</p>`:''}</section>`
@@ -210,7 +210,7 @@ window.rCal=function(){
   }else if(UI_TAB==='weather'){
     content=`${opt(window.wxAlertHtml)}${wxHtml()}<button type="button" class="v4-root x-card x-row x-solo" data-a="prefs">${obj('bell',44,uiIcon('bell',22))}<span><strong>${zh?'天氣與警報設定':'Pengaturan cuaca'}</strong><small>${zh?'選擇要提醒的災防與天氣項目':'Pilih peringatan yang ingin diterima'}</small></span>${uiIcon('chevron',16)}</button>${opt(window.notifyCtaHtml)}`;
   }else if(UI_TAB==='more'){
-    content=`${fbBarHtml()}${uiMoreHtml(S.yr,S.mo)}<p class="app-version">${t('app')} · v471</p>`;
+    content=`${fbBarHtml()}${uiMoreHtml(S.yr,S.mo)}<p class="app-version">${t('app')} · v472</p>`;
   }else{
     content=uiTodayPageHtml();
   }
