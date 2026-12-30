@@ -2,7 +2,7 @@
    只負責把資料畫出來；讀寫都在 admin.js。操作一律用 data-do／data-on 委派，不寫行內事件。 */
 (function(root){
 'use strict';
-const R=root.AdminRoster,G=root.AdminStage||{ok:false},S=()=>root.AdminScenes,VERSION='v451';
+const R=root.AdminRoster,G=root.AdminStage||{ok:false},S=()=>root.AdminScenes,VERSION='v478';
 const obj=(n,s)=>root.UI3D?root.UI3D.icon(n,s):'',two=n=>String(n).padStart(2,'0'),WK='日一二三四五六';
 const LINE={back:'M15 5l-7 7 7 7',prev:'M15 5l-7 7 7 7',next:'M9 5l7 7-7 7',close:'M6 6l12 12M18 6L6 18',plus:'M12 5v14M5 12h14',minus:'M5 12h14',trash:'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5',refresh:'M20 11a8 8 0 1 0-2 6M20 5v6h-6',search:'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M16 16l4 4',undo:'M9 7L4 12l5 5M4 12h10a6 6 0 0 1 0 12',down:'M6 9l6 6 6-6',lock:'M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3',out:'M10 5H5v14h5M14 8l4 4-4 4M18 12H9'};
 const ico=(n,s=20)=>`<svg class="ln" width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><path d="${LINE[n]}"/></svg>`;

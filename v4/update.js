@@ -3,10 +3,11 @@
    檔案由 sw.js 下載並逐一核對，全部正確才會換上（app.js 的 controllerchange 重新載入，載入前先問這裡的 ready()）。 */
 (function(root){
 'use strict';
-const VERSION='477',KEY='myshift.ver',MIN=60*1000;
+const VERSION='478',KEY='myshift.ver',MIN=60*1000;
 const zh=()=>typeof lang==='undefined'||lang==='zh',tr=(a,b)=>zh()?a:b,esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 /* 換了什麼：[版本, 圖, 標題, 說明, 標題（印尼文）, 說明（印尼文）, 動作]。最新的放最前面，看過的版本不再提 */
 const NEWS=[
+ ['478','images/news/real.webp','60 個圖示全部換成真的','太陽是 NASA 12/30 拍的，月亮是探測船拍的月面，颱風是衛星實拍，雲從天空照片剪下來；其他是掃描或照實物做的物件。','60 ikon kini berupa benda nyata','Matahari dan bulan memakai foto NASA, topan difoto satelit, awan dipotong dari foto langit; sisanya benda hasil pemindaian atau tiruan benda nyata.','day'],
  ['477','images/news/tide.webp','半夜也看得到現在的潮位','過了午夜到今天第一次滿乾潮之間，以前只寫「沒有資料」，現在畫得出水位；推算的會標「約」。','Tinggi air lewat tengah malam','Sebelum pasang atau surut pertama hari ini, tinggi air sekarang tetap terlihat; angka perkiraan diberi tanda ±.','tide'],
  ['476','images/news/share.webp','班表海報和桌布換成實景','背景是你附近真的地方，白天、夕陽、夜晚自己選，也可以換地方；攝影者會寫在圖上。','Poster dan wallpaper dengan foto asli','Latar memakai tempat nyata di sekitar Anda: siang, senja, atau malam. Nama fotografer tercantum di gambar.','share'],
  ['476','images/news/place.webp','景點照片更像真的','草地、山和石頭不再被染成藍色，只有真的水才映出天空；被照片切斷的樹，樹冠長完整了。','Foto tempat lebih alami','Rumput, gunung, dan batu tidak lagi kebiruan; hanya air sungguhan yang memantulkan langit. Pohon yang terpotong kini utuh.','day'],

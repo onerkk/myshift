@@ -30,6 +30,12 @@ test('every object a rule can ask for exists in the packed atlas',()=>{
   assert.equal(c.UI3D.holiday('Malam Tahun Baru Imlek'),'packet');assert.equal(c.UI3D.holiday('Malam Natal'),'tree');
   assert.equal(c.UI3D.leave('funeral','喪假'),'leave','a funeral never gets a cheerful object');
 });
+test('every style sheet and the offline list ask for the same version of the pictures, and each large sky picture exists',()=>{
+  const c=page(),root=path.join(__dirname,'..'),V=c.UI3D.V;
+  for(const f of ['v4/calendar-studio.css','v4/pages-studio.css','v4/studio.css','admin/admin.css','radar/radar.css','admin/index.html'])for(const m of fs.readFileSync(path.join(root,f),'utf8').matchAll(/images\/ui3d\/[\w-]+\.webp(\?v=\w+)?/g))assert.equal(m[1],'?v='+V,f+' '+m[0]);
+  const sw=fs.readFileSync(path.join(root,'sw.js'),'utf8');for(const k of ['atlas','spin-sun','spin-moon','spin-mug','spin-sunset'])assert.ok(sw.includes('images/ui3d/'+k+'.webp?v='+V),k);
+  let n=0;for(const name of c.UI3D.names){const big=c.UI3D.icon(name,124).match(/images\/ui3d\/big\/[\w-]+\.webp/);if(big){n++;assert.ok(fs.existsSync(path.join(root,big[0])),big[0])}assert.doesNotMatch(c.UI3D.icon(name,64),/big/)}assert.equal(n,13);
+});
 test('a clear night shows the moon, never the sun',()=>{
   const c=page();
   assert.equal(c.UI3D.weather(0,true),'moon');assert.equal(c.UI3D.weather(0,false),'sun');assert.equal(c.UI3D.weather(2,true),'wpartn');

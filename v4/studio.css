@@ -229,7 +229,7 @@ html body.v4.studio .v4-ev-emoji:has(.i3){background:none;border:0;box-shadow:no
 html body.v4.studio .v4-day-tags .c-ico{display:grid;justify-items:center;gap:3px;filter:drop-shadow(0 3px 2px #0008)}
 html body.v4.studio .v4-day-tags .c-ico .i3{--is:23px!important}
 html body.v4.studio .v4-day-tags .c-ico b{padding:0 5px;border-radius:7px;background:#071329d9;color:#ffe3ad;font:700 .74rem/1.4 var(--v4-num)}
-html body.v4.studio .v4-adj-opts button .i3{width:var(--is)!important;height:var(--is)!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:url(../images/ui3d/atlas.webp) calc(var(--c)*-1*var(--is)) calc(var(--r)*-1*var(--is))/calc(var(--is)*10) auto no-repeat!important}
+html body.v4.studio .v4-adj-opts button .i3{width:var(--is)!important;height:var(--is)!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:url(../images/ui3d/atlas.webp?v=478) calc(var(--c)*-1*var(--is)) calc(var(--r)*-1*var(--is))/calc(var(--is)*10) auto no-repeat!important}
 html body.v4.studio .v4-adj-opts button .i3::before,html body.v4.studio .v4-adj-opts button .i3::after{content:none!important}
 html body.v4.studio .v4-adj-opts button{gap:3px;padding-block:8px}
 html body.v4.studio .v4-ev{gap:9px}

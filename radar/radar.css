@@ -7,7 +7,7 @@ body{font-family:system-ui,-apple-system,"Noto Sans TC","Noto Sans CJK TC",sans-
 button,a{font:inherit;color:inherit;touch-action:manipulation}
 button{cursor:pointer;border:0;background:none;padding:0}
 :focus-visible{outline:3px solid var(--mint);outline-offset:2px}
-.i3{display:inline-block;flex:none;width:var(--is);height:var(--is);background:url(../images/ui3d/atlas.webp) calc(var(--c)*-1*var(--is)) calc(var(--r)*-1*var(--is))/calc(var(--is)*10) auto no-repeat}
+.i3{display:inline-block;flex:none;width:var(--is);height:var(--is);background:url(../images/ui3d/atlas.webp?v=478) calc(var(--c)*-1*var(--is)) calc(var(--r)*-1*var(--is))/calc(var(--is)*10) auto no-repeat}
 /* 地圖 */
 .rx-map{position:fixed;inset:0;touch-action:none;user-select:none;-webkit-user-select:none;outline:0;cursor:grab;background:radial-gradient(120% 70% at 50% 45%,#12415c,#071320 75%)}
 .rx-map:active{cursor:grabbing}

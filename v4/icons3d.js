@@ -1,13 +1,20 @@
-/* My Shift 440 · 3D object set.
-   Every object is modelled and path-traced in Blender (one studio, one light rig) and packed into
-   images/ui3d/atlas.webp; the four shift emblems also have a 32-step yaw turntable so they can follow
-   a finger, the phone's tilt or an idle sway. Decorative only: the text next to an icon carries the meaning. */
+/* My Shift 478 · set of real objects.
+   The sun and the moon are NASA's photographs, clouds are cut out of photographed skies, the typhoon was
+   taken from space, and the things around them are scanned or measured objects under one studio light
+   (scripts/ui3d, sources in images/ui3d/ATTRIBUTION.md). They are packed into images/ui3d/atlas.webp; the four
+   shift emblems also have a 32-step turntable so they can follow a finger, the phone's tilt or an idle sway,
+   and the sky has large pictures of its own. Decorative only: the text next to an icon carries the meaning. */
 (function(root){
 'use strict';
 const NAMES=['sun','sunset','moon','mug','meeting','health','pay','trophy','annual','sick','personal','noot','leave','book','trip','typhoon','note','lantern','swap','people','tree','gift','firework','packet','tangyuan','zongzi','mooncake','pumpkin','flower','love','flag','plane','chart','search','lunar','cal','bell','gear','compass','wallet','grid','pin','umbrella','shield','user','wpartd','wpartn','wcloud','wdrizzle','wrain','wheavy','wstorm','wfog','wsnow','wcold','whail','wind','wheat','quake','wave','drop'];
+const V='478'; // the style sheets ask for the same version of the pictures
 const COLS=10,at=new Map(NAMES.map((n,i)=>[n,[i%COLS,Math.floor(i/COLS)]]));
+// Drawn larger than a cell of the sheet can carry, the sky comes from a picture of its own.
+const LARGE=new Set(['sun','moon','typhoon','wpartd','wpartn','wcloud','wdrizzle','wrain','wheavy','wstorm','wfog','wsnow','whail']);
+const here=typeof document!=='undefined'&&document.currentScript&&document.currentScript.src||'',ROOT=here.replace(/v4\/icons3d\.js.*$/,'');
 function icon(name,size=24,cls=''){
   const p=at.get(name)||at.get('note');
+  if(size>=84&&LARGE.has(name))return `<i class="i3 large${cls?' '+cls:''}" style="--is:${size}px;--big:url(${ROOT}images/ui3d/big/${name}.webp?v=${V})" aria-hidden="true"></i>`;
   return `<i class="i3${cls?' '+cls:''}" style="--is:${size}px;--c:${p[0]};--r:${p[1]}" aria-hidden="true"></i>`;
 }
 const SHIFT={'早':'sun','中':'sunset','晚':'moon','休':'mug'};
@@ -46,7 +53,7 @@ function nightAt(ms,data){
   const h=new Date(ms).getHours();return h<6||h>=18;
 }
 const spin=(name,cls='')=>`<span class="spin3${cls?' '+cls:''}" data-spin="${at.has(name)?name:'mug'}" aria-hidden="true"><i></i></span>`;
-root.UI3D={names:NAMES,icon,spin,shift:s=>SHIFT[s]||'cal',event:eventIcon,leave:leaveIcon,holiday:holidayIcon,weather:weatherIcon,nightAt};
+root.UI3D={V,names:NAMES,icon,spin,shift:s=>SHIFT[s]||'cal',event:eventIcon,leave:leaveIcon,holiday:holidayIcon,weather:weatherIcon,nightAt};
 
 // Existing callers of the two weather drawings receive the modelled objects instead.
 root.studioWeatherIcon=(code,size=34,night)=>icon(weatherIcon(code,night===true),Math.round(size*1.3));
