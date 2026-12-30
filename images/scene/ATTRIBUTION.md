@@ -6,6 +6,7 @@
 - **`home.webp`、`plate-*.webp`**：北門井仔腳瓦盤鹽田，攝影 RJ Hsiao，[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)，[原始頁面](https://commons.wikimedia.org/wiki/File:%E5%8C%97%E9%96%80%E4%BA%95%E4%BB%94%E8%85%B3%E7%93%A6%E7%9B%A4%E9%B9%BD%E7%94%B0_4_2018-04-21.jpg)。還不知道位置時的底圖；`plate-*` 是同一張照片接上 Poly Haven 天空、調整光線後的樣子，給不支援 WebGL 的瀏覽器用。衍生圖沿用 CC BY-SA 4.0。
 - **`stars.json`**：恆星取自 [HYG 星表](https://github.com/astronexus/HYG-Database)（David Nash，CC BY-SA 4.0；依巴谷、耶魯亮星、格利澤三份星表的整合），只留 4.75 等以上並壓縮，沿用同一授權。星座連線取自 [d3-celestial](https://github.com/ofrohn/d3-celestial)（Olaf Frohn，BSD-3-Clause）。
 - **`moon.webp`**：NASA 月球勘測軌道飛行器（LROC）的月面影像，投影成從地球看到的正面。
+- **`images/news/*.webp`**：「換了什麼」的小圖，是 App 自己的畫面。`birds.webp` 裡的鹽水大眾廟由 Outlookxp 拍攝（CC BY-SA 4.0，見下表），大白鷺取自 LiCheng Shih 的影片（CC BY 2.0），天空為 Poly Haven（CC0）；衍生圖沿用 CC BY-SA 4.0。`sky.webp` 的月面為 NASA 影像。
 - **景點名稱與座標**：Wikidata（CC0）。介紹文字開啟時才從維基百科讀取（CC BY-SA）。
 - 授權條款全文：CC BY 與 CC BY-SA 見 https://creativecommons.org/licenses/ ；CC0 見 https://creativecommons.org/publicdomain/zero/1.0/ 。
 

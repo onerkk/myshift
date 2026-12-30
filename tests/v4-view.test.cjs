@@ -10,7 +10,7 @@ const vm=require('node:vm');
 const path=require('node:path');
 const {env,source,fixed}=require('./helpers/ui-env.cjs');
 
-const V4=['icons3d','view','today','calendar','sheet','pay','more','setup','help','dialog','diorama','wxsheets','finder','salary','weather','ribbon','panels']; // orrery.js and board.js are WebGL only
+const V4=['icons3d','view','today','calendar','sheet','pay','more','setup','help','dialog','diorama','wxsheets','finder','salary','weather','ribbon','panels','update']; // orrery.js and board.js are WebGL only
 const v4Source=name=>fs.readFileSync(path.join(__dirname,'../v4',name+'.js'),'utf8');
 const dispatcher=source.slice(source.indexOf('function handle('),source.indexOf('let wxData=null',source.indexOf('function handle(')));
 const ACTIONS=new Set([...dispatcher.matchAll(/case\s*["']([A-Za-z]+)["']\s*:/g)].map(m=>m[1]));
@@ -201,7 +201,7 @@ test('more page: role restrictions hold and the destructive reset goes through a
   const c=v4env('zh',c=>{c.fbUser={uid:'me',displayName:'測試'}});let h=c.screen('more');
   assert.ok(!h.includes('data-a="leavesOv"'),'unit leave overview is admin only');
   for(const a of ['stats','share','help','prefs','reset','lunar','sfx','lzh','lid'])assert.ok(h.includes('data-a="'+a+'"'),a);
-  assert.match(h,/· v\d{3}<\/p>/);
+  assert.match(h,/data-update="check"><b>[^<]+ · v\d{3}<\/b>/,'the version can be read and touched to look for a new one');
   c.admin=true;assert.ok(c.screen('more').includes('data-a="leavesOv"'));
   // dialog.js intercepts alEdit and reset in the capture phase, before the dispatcher sees them
   const click=c.listeners.filter(l=>l.type==='click');assert.ok(click.length>=1);

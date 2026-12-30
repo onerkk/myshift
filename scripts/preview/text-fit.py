@@ -22,6 +22,7 @@ SCREENS=[('today',page('today'),'.app-shell'),('calendar',page('calendar'),'.app
  ('hourly',"showWxDetail()",'.wx-detail'),('fresh4',None,None),('tide',TIDE,'.wx-detail'),('fresh5',None,None),
  ('finder',page('today')+";setTimeout(()=>document.querySelector('[data-find]').click(),400)",'dialog[open]'),('fresh6',None,None),('place',"openWxLocation()",'#wx-location-dialog'),('fresh7',None,None),
  ('wild',WILD%'now','dialog.wl-view'),('wild-month',"document.querySelector('.wl-view [data-w=when]').click()",'dialog.wl-view'),('wild-bloom',"document.querySelector('[data-tab=bloom]').click()",'dialog.wl-view'),('wild-new',"document.querySelector('[data-tab=new]').click()",'dialog.wl-view'),('wild-live',"document.querySelector('[data-tab=live]').click()",'dialog.wl-view'),('fresh9',None,None),
+ ('news',"MyShiftUpdate.news(true)",'dialog.x-news'),('fresh10',None,None),
  ('share',"MyShiftShare.open(2026,12)",'.share-sheet'),('fresh8',None,None),('annual',"UI_TAB='pay';render();setTimeout(()=>document.querySelector('.v4-al').click(),400)",'dialog[open],.modal-bg,.v4-dlg')]
 async def main():
     async with async_playwright() as p:

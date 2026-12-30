@@ -5754,7 +5754,8 @@ if('serviceWorker' in navigator){
     // when an existing controller is replaced by a real update.
     if(!previous||previous===_swController||_swRefreshing)return;
     _swRefreshing=true;
-    location.reload();
+    // v4/update.js waits while a form or a full-screen view is open; without it, reload at once.
+    if(typeof MyShiftUpdate!=='undefined')MyShiftUpdate.ready(()=>location.reload());else location.reload();
   })
 }
 // Note: 舊版曾寫死 'myshift-v136' 導致每次開 app 都清快取。現在由 SW 自己依 CACHE_NAME 管理。

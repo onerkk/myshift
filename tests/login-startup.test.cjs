@@ -358,10 +358,22 @@ test('a complete upgrade reuses verified styles and activates only after all req
 test('a missing or mismatched release cannot activate or remove the previous working cache',async()=>{
   const e=worker();e.stores.set('myshift-v326-login-fast',new Map([[origin+'index.html',new Response('working')]]));
   const install=e.dispatch('install');const rejected=assert.rejects(install,/Incomplete My Shift release/);
-  for(let n=0;e.network.length<shellEntries().length&&n<100;n++)await new Promise(r=>setImmediate(r));
-  e.network.forEach(item=>item.d.resolve(new Response('<html>partial deployment</html>')));
+  for(let round=0;round<4;round++){for(let n=0;e.network.length<shellEntries().length&&n<100;n++)await new Promise(r=>setImmediate(r));
+    for(const item of e.network.splice(0))item.d.resolve(new Response('<html>partial deployment</html>'));for(let n=0;n<40;n++)await new Promise(r=>setImmediate(r));for(const t of e.timers.splice(0))t.fn()}
   await rejected;assert.deepEqual(e.lifecycle,[]);assert.deepEqual(e.deleted,[]);
   assert.equal(await e.stores.get('myshift-v326-login-fast').get(origin+'index.html').text(),'working');
+});
+
+test('one lost connection or one stale CDN copy does not throw the whole download away: only that file is asked for again, at a fresh address',async()=>{
+  const e=worker(),assets=shellEntries(),read=u=>new Response(fs.readFileSync(path.join(__dirname,'..',new URL(u).pathname.replace('/app/',''))));const install=e.dispatch('install'),told=[];
+  e.c.self.clients.matchAll=async()=>[{postMessage:m=>told.push(m)}];
+  for(let n=0;e.network.length<assets.length&&n<100;n++)await new Promise(r=>setImmediate(r));const first=e.network.splice(0);
+  first.forEach((item,i)=>i===3?item.d.reject(Error('offline')):i===5?item.d.resolve(new Response('yesterday')):item.d.resolve(read(item.request)));
+  for(let n=0;e.timers.length<2&&n<400;n++)await new Promise(r=>setImmediate(r));assert.equal(e.timers.length,2);assert.deepEqual(e.lifecycle,[]);e.timers.splice(0).forEach(t=>t.fn());
+  for(let n=0;e.network.length<2&&n<100;n++)await new Promise(r=>setImmediate(r));const again=e.network.splice(0);assert.equal(again.length,2);
+  for(const item of again){assert.match(item.request,/[?&]r=myshift-v\d+-1$/);item.d.resolve(read(item.request))}
+  await install;assert.deepEqual(e.lifecycle,['skipWaiting']);assert.ok([...e.store.keys()].every(k=>!/[?&]r=/.test(k)),'kept under the address the page uses');
+  assert.ok(told.length>10);assert.equal(told.at(-1).done,assets.length);assert.ok(told.every(m=>m.type==='SW_PROGRESS'&&/^myshift-v\d+$/.test(m.version)&&m.total===assets.length));
 });
 
 test('activation preserves notification state, unrelated caches and the two recent release caches',async()=>{
@@ -398,12 +410,12 @@ test('an existing worker replacement still activates the release with one reload
 
 test('all effect and dependency scripts download in parallel with their original execution order',()=>{
   const scripts=[...html.matchAll(/<script\s+([^>]*src="([^"]+)"[^>]*)>/g)];
-  assert.equal(scripts.length,44);scripts.forEach(s=>assert.match(s[1],/\bdefer\b/));
+  assert.equal(scripts.length,45);scripts.forEach(s=>assert.match(s[1],/\bdefer\b/));
   assert.deepEqual(scripts.map(s=>s[2].split('/').at(-1).split('?')[0]),[
     'firebase-app-compat.js','firebase-auth-compat.js','firebase-firestore-compat.js','wx-official.js','wx-blend.js','weather-data.js','payroll.js',
     'nature-context.js','sky-gl.js','nature-effects.js','nature-audio.js','config-sync.js','schedule-experience.js','share-calendar.js','navigation-ui.js','app.js','ui-effects.js',
     // v4 view layer: must load after app.js (it overrides the view functions) and weather.js last (it owns rCal).
-    'icons3d.js','orrery.js','view.js','today.js','calendar.js','board.js','sheet.js','pay.js','more.js','setup.js','help.js','tour.js','dialog.js','diorama.js','wxsheets.js','vista.js','heaven.js','wings.js','wild.js','placemap.js','finder.js','salary.js','leaves.js','weather.js','ribbon.js','glance.js','panels.js'
+    'icons3d.js','orrery.js','view.js','today.js','calendar.js','board.js','sheet.js','pay.js','more.js','setup.js','help.js','tour.js','dialog.js','diorama.js','wxsheets.js','vista.js','heaven.js','wings.js','wild.js','update.js','placemap.js','finder.js','salary.js','leaves.js','weather.js','ribbon.js','glance.js','panels.js'
   ]);
   scripts.forEach(s=>assert.ok(html.indexOf(s[0])<html.indexOf('</head>')));
   const styles=[...html.matchAll(/<link rel="stylesheet" href="\.\/([^"?]+)/g)].map(m=>m[1]);
