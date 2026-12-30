@@ -3,10 +3,12 @@
    檔案由 sw.js 下載並逐一核對，全部正確才會換上（app.js 的 controllerchange 重新載入，載入前先問這裡的 ready()）。 */
 (function(root){
 'use strict';
-const VERSION='473',KEY='myshift.ver',MIN=60*1000;
+const VERSION='474',KEY='myshift.ver',MIN=60*1000;
 const zh=()=>typeof lang==='undefined'||lang==='zh',tr=(a,b)=>zh()?a:b,esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 /* 換了什麼：[版本, 圖, 標題, 說明, 標題（印尼文）, 說明（印尼文）, 動作]。最新的放最前面，看過的版本不再提 */
 const NEWS=[
+ ['474','images/news/bolt.webp','真的雷','附近真的打雷，畫面才會閃：方向、遠近、雷聲都照氣象署的觀測，閃電是 NASA 拍的實景。10 公里內會提醒你先進室內。','Petir sungguhan','Layar berkilat hanya bila petir tercatat di sekitar Anda. Arah, jarak, dan guntur mengikuti data CWA; gambarnya foto NASA.','storm'],
+ ['474','icons/icon-192x192.png','放進手機行事曆','把接下來的班存成檔案，匯入手機的日曆，上班前會提醒你。之後只要再存改過的日子。','Masukkan ke kalender HP','Simpan jadwal sebagai berkas, impor ke Kalender, dan dapatkan pengingat sebelum masuk kerja.','ical'],
  ['473','icons/icon-192x192.png','新版自己會來','切回 App 就會檢查；下載時看得到進度，正在打字時不會打斷你。','Versi baru datang sendiri','Aplikasi memeriksa saat dibuka kembali, menampilkan kemajuan, dan tidak mengganggu saat Anda mengetik.',''],
  ['472','images/news/sky.webp','真的星星和月亮','晴朗的夜晚，天氣頁顯示今晚的月相；全景的星空依你的位置和時間計算，點星星看名字。','Bintang dan bulan sebenarnya','Malam cerah menampilkan fase bulan malam ini; bintang di panorama dihitung untuk lokasi dan waktu Anda.','night'],
  ['469','images/news/birds.webp','真的鳥飛過天空','全景裡會飛過大白鷺、紅隼、魚鷹，附近這個月真的有人拍到才會出現。','Burung asli melintas','Kuntul, alap-alap, dan elang tiram melintas hanya jika tercatat di sekitar Anda bulan ini.','day'],
@@ -69,7 +71,7 @@ function paint(){
 function news(all){
   const seen=all?0:S.from||0,list=NEWS.filter(n=>num(n[0])>seen);if(!list.length)return;const d=document.createElement('dialog');if(!d.showModal)return;d.className='x-news';d.setAttribute('aria-label',tr('換了什麼','Yang baru'));
   d.innerHTML=`<header><h2>${tr('換了什麼','Yang baru')}</h2><button type="button" data-update="close" aria-label="${tr('關閉','Tutup')}">×</button></header><div class="list">${list.map(n=>`<article><img src="${n[1]}" alt="" width="104" height="104" loading="lazy"><div><h3>${esc(tr(n[2],n[4]))}</h3><p>${esc(tr(n[3],n[5]))}</p>${n[6]?`<button type="button" data-update="go" data-go="${n[6]}">${tr('去看看','Lihat')}</button>`:''}</div></article>`).join('')}</div>`;
-  document.body.append(d);d.addEventListener('close',()=>d.remove(),{once:true});d.addEventListener('click',e=>{if(e.target===d)d.close()});d.showModal();
+  document.body.append(d);d.addEventListener('close',()=>d.remove(),{once:true});d.addEventListener('click',e=>{if(e.target===d)d.close()});d.tabIndex=-1;d.showModal();d.focus({preventScroll:true});
 }
 /* 換好以後，畫面上方一條：換到哪一版、看看換了什麼 */
 function welcome(){
@@ -83,7 +85,7 @@ function act(e){
   const b=e.target.closest&&e.target.closest('[data-update]');if(!b)return;const k=b.dataset.update;
   if(k==='check'){if(S.phase==='ready'&&S.now)S.now();else if(S.phase==='failed'&&S.fails>2)repair();else check(true)}else if(k==='now'){if(S.now)S.now()}
   else if(k==='news'){const u=b.closest('.x-upd');if(u)u.remove();news(!u)}else if(k==='drop')b.closest('.x-upd').remove();else if(k==='close')b.closest('dialog').close();
-  else if(k==='go'){const g=b.dataset.go;b.closest('dialog').close();setTimeout(()=>{if(g==='wild'){if(root.MyShiftWild)MyShiftWild.open()}else if(root.MyShiftVista)MyShiftVista.enter(g)},120)}
+  else if(k==='go'){const g=b.dataset.go;b.closest('dialog').close();setTimeout(()=>{if(g==='wild'){if(root.MyShiftWild)MyShiftWild.open()}else if(g==='ical'){if(root.MyShiftCal)MyShiftCal.open()}else if(root.MyShiftVista)MyShiftVista.enter(g)},120)}
 }
 root.MyShiftUpdate={VERSION,NEWS,ready,check,footer,news,busy,repair,get state(){return{...S}},_message:onMessage};
 if(typeof document==='undefined'||!document.addEventListener)return;

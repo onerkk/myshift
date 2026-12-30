@@ -47,8 +47,11 @@ window.uiShiftWeatherHtml=function(){
   // 雨具建議只看這一班的上班時段（和班表頁同一條規則）；出門與下班那兩個鐘頭各自標示
   const live=stale?[]:pts.filter(p=>p.on&&p.pop!==null&&p.ms+H>now),mx=live.length?live.reduce((a,b)=>b.pop>a.pop?b:a):null,wet=!!mx&&mx.pop>=40;
   const mm=w=>{if(!w||w.pop!==null||!wxData||!wxData.hRain)return null;const v=wxData.hRain[w.index];return v!==null&&v!==undefined&&v!==''&&isFinite(Number(v))?Number(v):null};
-  const end=(p,label)=>{const w=p.w,r=mm(w),past=p.ms<now;return`<span class="x-end${past?' past':''}${!stale&&!past&&p.pop!==null&&p.pop>=40?' wet':''}"><small>${label} · ${md(new Date(p.ms).getMonth()+1,new Date(p.ms).getDate(),zh)}</small><b>${two(new Date(p.ms).getHours())}:${two(new Date(p.ms).getMinutes())}</b><span><i>${w&&w.temp!==null?Math.round(w.temp)+'°':'—°'}</i><i>${p.pop!==null?(zh?'雨 ':'hujan ')+p.pop+'%':r!==null?(r>=10?Math.round(r):r.toFixed(1))+' mm':zh?'雨 —':'hujan —'}</i>${w&&w.wind!==null?`<i>${zh?'風':'angin'} ${Math.round(w.wind)}</i>`:''}</span>${past?`<em>${zh?'此時段已過':'Waktu sudah berlalu'}</em>`:''}</span>`};
-  const icon=p=>p.w&&typeof UI3D!=='undefined'?UI3D.weather(p.w.code,UI3D.nightAt(p.ms)):'wcloud',a=pts[0],z=pts[pts.length-1];
+  // 較遠的時段預報是幾小時一筆：出門那一刻剛好沒有，就用前後兩筆估，不留「—」
+  const fill=p=>{if(p.w&&p.w.temp!==null)return p.w;const find=s=>{for(let k=1;k<=6;k++){const q=experienceWeatherAt(new Date(p.ms+s*k*H));if(q&&q.temp!==null)return{q,k}}return null},a=find(-1),b=find(1);if(!a||!b)return[a,b].filter(Boolean).filter(x=>x.k<=2).map(x=>x.q)[0]||p.w;
+    const f=a.k/(a.k+b.k),mid=k=>a.q[k]===null||b.q[k]===null?a.q[k]??b.q[k]:a.q[k]+(b.q[k]-a.q[k])*f;return{...(a.k<=b.k?a.q:b.q),temp:mid('temp'),wind:mid('wind'),pop:null}};
+  const end=(p,label)=>{const w=fill(p),r=p.w?mm(p.w):null,past=p.ms<now;return`<span class="x-end${past?' past':''}${!stale&&!past&&p.pop!==null&&p.pop>=40?' wet':''}"><small>${label} · ${md(new Date(p.ms).getMonth()+1,new Date(p.ms).getDate(),zh)}</small><b>${two(new Date(p.ms).getHours())}:${two(new Date(p.ms).getMinutes())}</b><span><i>${w&&w.temp!==null?Math.round(w.temp)+'°':'—°'}</i><i>${p.pop!==null?(zh?'雨 ':'hujan ')+p.pop+'%':r!==null?(r>=10?Math.round(r):r.toFixed(1))+' mm':w&&w.temp!==null?'':zh?'雨 —':'hujan —'}</i>${w&&w.wind!==null?`<i>${zh?'風':'angin'} ${Math.round(w.wind)}</i>`:''}</span>${past?`<em>${zh?'此時段已過':'Waktu sudah berlalu'}</em>`:''}</span>`};
+  const icon=p=>{const w=fill(p);return w&&typeof UI3D!=='undefined'?UI3D.weather(w.code,UI3D.nightAt(p.ms)):'wcloud'},a=pts[0],z=pts[pts.length-1];
   const title=!mx?(!stale&&pts.some(p=>p.on&&p.pop!==null)?(zh?'這一班剩下的時間沒有預報':'Sisa shift belum ada prakiraan'):stale?(zh?'等候最新天氣':'Menunggu data cuaca'):(zh?'這一班還沒有預報':'Prakiraan belum tersedia')):wet?(zh?(tl.phase==='running'?'下班留意降雨':'出門帶雨具'):(tl.phase==='running'?'Waspadai hujan':'Bawa payung')):(zh?'不太需要帶傘':'Payung tidak perlu');
   const src=mx?_popSourceLabel(mx.w.source,zh):'';
   return `<button class="v4-root x-trip${wet?' wet':''}${mx&&mx.pop>=70?' high':''} v4-s-${sk(row.shift)}" data-a="tabWeather">
@@ -107,6 +110,6 @@ window.uiUpcomingEventsHtml=function(y,m){
 };
 window.uiTodayPageHtml=()=>{
   const opt=f=>typeof f==='function'?f():'';
-  return uiTodayHeroHtml()+opt(window.wxAlertHtml)+uiShiftWeatherHtml()+uiDayFocusHtml()+uiQuickToolsHtml()+uiWeekStripHtml()+(window.MyShiftWild?MyShiftWild.card():'')+`<section class="v4-root x-list">${uiPayPreviewHtml(TY,TM)}</section>`+uiUpcomingEventsHtml(TY,TM)+uiAtmosphereSceneHtml()+opt(window.notifyCtaHtml);
+  return uiTodayHeroHtml()+opt(window.wxAlertHtml)+(window.MyShiftBolt?MyShiftBolt.card():'')+uiShiftWeatherHtml()+uiDayFocusHtml()+uiQuickToolsHtml()+uiWeekStripHtml()+(window.MyShiftWild?MyShiftWild.card():'')+`<section class="v4-root x-list">${uiPayPreviewHtml(TY,TM)}</section>`+uiUpcomingEventsHtml(TY,TM)+uiAtmosphereSceneHtml()+opt(window.notifyCtaHtml);
 };
 })();

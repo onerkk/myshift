@@ -23,6 +23,8 @@ SCREENS=[('today',page('today'),'.app-shell'),('calendar',page('calendar'),'.app
  ('finder',page('today')+";setTimeout(()=>document.querySelector('[data-find]').click(),400)",'dialog[open]'),('fresh6',None,None),('place',"openWxLocation()",'#wx-location-dialog'),('fresh7',None,None),
  ('wild',WILD%'now','dialog.wl-view'),('wild-month',"document.querySelector('.wl-view [data-w=when]').click()",'dialog.wl-view'),('wild-bloom',"document.querySelector('[data-tab=bloom]').click()",'dialog.wl-view'),('wild-new',"document.querySelector('[data-tab=new]').click()",'dialog.wl-view'),('wild-live',"document.querySelector('[data-tab=live]').click()",'dialog.wl-view'),('fresh9',None,None),
  ('news',"MyShiftUpdate.news(true)",'dialog.x-news'),('fresh10',None,None),
+ ('ical',"localStorage.setItem('myshift.ical.sent','{\"20270102-shift\":\"x\"}');MyShiftCal.open()",'dialog.x-ical'),('fresh11',None,None),
+ ('bolt',page('today')+";(()=>{const p=MyShiftBolt,t=Date.now(),L=[];p.near({lat:23.32,lon:120.26});for(let i=0;i<14;i++)L.push({t:t-(26-i*1.8)*6e4,lat:23.62-i*.018,lon:120.28,ground:i%2===0});p._set({list:L,end:t-6e4});document.querySelector('[data-bolt-card]').scrollIntoView({block:'center'})})()",'[data-bolt-card]'),('fresh12',None,None),
  ('share',"MyShiftShare.open(2026,12)",'.share-sheet'),('fresh8',None,None),('annual',"UI_TAB='pay';render();setTimeout(()=>document.querySelector('.v4-al').click(),400)",'dialog[open],.modal-bg,.v4-dlg')]
 async def main():
     async with async_playwright() as p:

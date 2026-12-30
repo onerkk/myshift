@@ -30,6 +30,13 @@ test('A night shift matches tomorrow at 03:00, not this morning or the hour afte
   c.wxData.hPrec[2]=40;assert.equal(big(),'40');assert.match(c.uiShiftWeatherHtml(),/出門帶雨具/);
   c._wxStale=()=>true;assert.doesNotMatch(c.uiShiftWeatherHtml(),/出門帶雨具|不太需要帶傘/);
 });
+test('An hour that lies between two forecasts is estimated for leaving and coming home, never shown as a dash; rain odds are not invented',()=>{
+  const c=ui('21T12:00:00');c.wxData={hTime:['2026-12-21T17:00','2026-12-21T20:00','2026-12-22T03:00','2026-12-22T07:00','2026-12-22T10:00'],hPrec:[10,20,30,18,40],hTemp:[20,17,12,11,14],hWind:[8,11,9,6,12],hCode:[2,3,3,2,1]};
+  const ends=[...c.uiShiftWeatherHtml().matchAll(/<b>(\d\d:\d\d)<\/b><span>(.*?)<\/span>/g)].map(m=>[m[1],m[2].replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim()]);
+  assert.equal(ends.length,2);assert.equal(ends[0][0],'19:00');assert.match(ends[0][1],/^18°/,'17:00 20° and 20:00 17°: '+ends[0][1]);assert.match(ends[1][1],/^12°/,'07:00 11° and 10:00 14°: '+ends[1][1]);
+  for(const e of ends){assert.doesNotMatch(e[1],/—/);assert.doesNotMatch(e[1],/雨/)}
+  c.wxData={hTime:['2026-12-22T03:00'],hPrec:[30],hTemp:[12],hCode:[3]};assert.match(c.uiShiftWeatherHtml(),/—°/,'nothing on either side: say so');
+});
 test('At 02:00 a previous night shift is active, after the risky hour it is no longer warned',()=>{
   assert.match(ui('22T02:00:00').uiShiftWeatherHtml(),/下班留意降雨/);
   assert.doesNotMatch(ui('22T04:00:00').uiShiftWeatherHtml(),/下班留意降雨/);

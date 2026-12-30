@@ -309,6 +309,7 @@ const MyShiftShare=(()=>{
       </div>
       <div class="poster-note">
         <p class="share-content-note">${studioIcon('shield',16)}<span>${formatOf()==='wall'?(zh?'桌布只放班別與節日，不放請假、備註和人數；上方留給時鐘。':'Hanya shift dan hari libur; tanpa cuti, memo, atau jumlah rekan.'):(zh?'含個人假別與事項，同事只顯示匿名請假人數。':'Cuti dan agenda Anda terlihat. Rekan hanya dihitung tanpa nama.')}</span></p>
+        ${window.MyShiftCal?`<button type="button" class="share-ical" data-ical-open>${studioIcon('calendar',18)}<span>${zh?'放進手機行事曆，上班前會提醒':'Masukkan ke kalender HP dengan pengingat'}</span>${uiIcon('chevron',15)}</button>`:''}
         <p id="share-status" class="share-status" role="status" aria-live="polite"></p>
       </div>
       <div class="share-actions"><button data-a="shareSave" disabled>${uiIcon('download',19)}${zh?'儲存圖片':'Simpan gambar'}</button><button class="share-primary" data-a="shareSend" disabled>${uiIcon('share',19)}${zh?'分享圖片':'Bagikan gambar'}</button></div>

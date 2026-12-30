@@ -227,13 +227,27 @@ class View{
     for(const b of this.avoid||[])used.push(b);
     if(this.me){const p=this.project(this.me[0],0,this.me[1]);if(p)used.push([p[0]-30,p[1]-46,p[0]+30,p[1]+20])}
     if(this.pin){const p=this.project(this.pin[0],0,this.pin[1]);if(p)used.push([p[0]-20,p[1]-40,p[0]+20,p[1]+8])}
-    if(this.show.path&&this.path)this.drawPath(c);
+    if(this.show.path&&this.path)this.drawPath(c);if(this.show.rain&&this.bolts&&this.bolts.length)this.drawBolts(c,Z);
     const G=this.geo;if(G&&this.taiwan&&this.show.names){const K=G.k,zh=this.zh!==false,near=d<.62;
       const cs=G.counties.map((q,i)=>[q,i]).sort((a,b)=>b[0][4]-a[0][4]);
       if(near){for(const q of G.towns){if(this.meTown&&q===this.meTown)continue;if(q[5]*Math.pow(.62/d,2)<700&&d>.34)continue;put(q[3]/K,q[4]/K,zh?q[0]:q[1],d<.4?12:11,600,'rgba(238,246,250,.92)','rgba(6,14,24,.62)',.006)}}
       for(const[q]of cs)put(q[2]/K,q[3]/K,zh?q[0]:q[1],near?15:d>1.5?11:13,800,near?'rgba(255,255,255,.62)':'#fff','rgba(6,14,24,.72)',.008);}
     if(this.me&&d<1.5)for(const km of[25,50,100]){if(km/KM/d<.09)continue;const r=km/KM;put(this.me[0]+r*Math.sin(this.cam.az),this.me[1]+r*Math.cos(this.cam.az),km+' km',11,700,'rgba(140,255,204,.95)','rgba(4,18,16,.7)',0)}
     this.onoverlay&&this.onoverlay();
+  }
+  /* v474 真的雷：氣象署觀測到的每一次。十字＝打到地面，空心圓＝在雲裡；離時間軸那一刻越近越亮，半小時後消失 */
+  setBolts(l){this.bolts=(l||[]).map(s=>{const w=toW(s.lat,s.lon);return{x:w[0],z:w[1],t:s.t,g:s.ground}});this.touch()}
+  drawBolts(c,Z){
+    const ref=this.boltAt||Date.now(),L=[];for(const b of this.bolts){const age=(ref-b.t)/6e4;if(age<-.5||age>30)continue;const p=this.project(b.x,0,b.z);if(p&&p[0]>-20&&p[0]<this.w+20&&p[1]>-20&&p[1]<this.h+20)L.push([b,age,p])}
+    if(!L.length)return;L.sort((a,b)=>b[1]-a[1]);if(L.length>1200)L.splice(0,L.length-1200);const k=clamp(8.5/Math.pow(this.cam.d,.5),5,14)*(L.length>250?.8:1);c.save();c.lineCap='round';
+    for(const[b,age,p]of L){ // 舊的先畫，新的在上面
+      if(age>=15){c.globalAlpha=.62;c.fillStyle='#ff9a45';c.beginPath();c.arc(p[0],p[1],k*.17,0,7);c.fill();continue}
+      const hot=age<6,r=k*(hot?.62:.4);c.globalAlpha=hot?1:.88;
+      if(hot){const h=c.createRadialGradient(p[0],p[1],0,p[0],p[1],k*1.7);h.addColorStop(0,'rgba(255,246,190,.5)');h.addColorStop(1,'rgba(255,230,140,0)');c.fillStyle=h;c.beginPath();c.arc(p[0],p[1],k*1.7,0,7);c.fill();
+        if(b.g){const q=this.project(b.x,.075*Z,b.z);if(q){const g=c.createLinearGradient(p[0],p[1],q[0],q[1]);g.addColorStop(0,'rgba(255,250,210,.95)');g.addColorStop(1,'rgba(190,210,255,0)');c.strokeStyle=g;c.lineWidth=1.8;c.beginPath();c.moveTo(p[0],p[1]);c.lineTo(q[0],q[1]);c.stroke()}}}
+      const mark=()=>{c.beginPath();if(b.g){c.moveTo(p[0]-r,p[1]);c.lineTo(p[0]+r,p[1]);c.moveTo(p[0],p[1]-r);c.lineTo(p[0],p[1]+r)}else c.arc(p[0],p[1],r*.62,0,7);c.stroke()};
+      if(hot){c.strokeStyle='rgba(30,20,6,.6)';c.lineWidth=3.8;mark()}c.strokeStyle=hot?'#fffbd6':'#ffd34f';c.lineWidth=hot?2:1.6;mark()}
+    c.restore();
   }
   drawPath(c){const P=this.path,Z=this.zs(),q=P.map(p=>this.project(p.x,.03*Z,p.z)).filter(Boolean);if(q.length<2)return;const g=(this.clock*22)%18;
     c.lineCap='round';c.lineWidth=7;c.strokeStyle='rgba(6,16,30,.5)';c.beginPath();q.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.stroke();c.lineWidth=3.6;c.strokeStyle='#bfe2ff';c.setLineDash([9,9]);c.lineDashOffset=-g;c.stroke();c.setLineDash([]);

@@ -92,13 +92,14 @@
       try{localStorage.setItem('sb_sfx',muted?'off':'on')}catch(e){}
       refresh();if(typeof root.render==='function')root.render();
     }
-    function oneShot(key,amount,pan=0){
+    function oneShot(key,amount,pan=0,cut=0){
       const requested=performance.now();
       if(muted||!permitted()||!context||context.state!=='running'||document.hidden)return;
       const ticket=revision;
-      load(key).then(buffer=>{if(ticket!==revision||muted||!permitted()||document.hidden||key==='click'&&performance.now()-requested>200)return;const node=context.createBufferSource(),gain=context.createGain();node.buffer=buffer;gain.gain.value=amount;node.connect(gain);const panner=context.createStereoPanner?context.createStereoPanner():null;if(panner){panner.pan.value=Math.max(-.8,Math.min(.8,pan));gain.connect(panner);panner.connect(key==='click'?buttonBus:master)}else gain.connect(key==='click'?buttonBus:master);if(key==='click')node.playbackRate.value=1+(Math.random()-.5)*.035;oneshots.add(node);node.onended=()=>{oneshots.delete(node);node.disconnect();gain.disconnect();if(panner)panner.disconnect()};node.start()}).catch(()=>announce('error'));
+      load(key).then(buffer=>{if(ticket!==revision||muted||!permitted()||document.hidden||key==='click'&&performance.now()-requested>200)return;const node=context.createBufferSource(),gain=context.createGain();node.buffer=buffer;gain.gain.value=amount;if(cut){const f=context.createBiquadFilter();f.type='lowpass';f.frequency.value=cut;f.Q.value=.3;node.connect(f);f.connect(gain)}else node.connect(gain);const panner=context.createStereoPanner?context.createStereoPanner():null;if(panner){panner.pan.value=Math.max(-.8,Math.min(.8,pan));gain.connect(panner);panner.connect(key==='click'?buttonBus:master)}else gain.connect(key==='click'?buttonBus:master);if(key==='click')node.playbackRate.value=1+(Math.random()-.5)*.035;oneshots.add(node);node.onended=()=>{oneshots.delete(node);node.disconnect();gain.disconnect();if(panner)panner.disconnect()};node.start()}).catch(()=>announce('error'));
     }
-    function triggerThunder(){const now=performance.now();if(now-lastThunder<8000||!['storm','typhoon'].includes(mode))return;lastThunder=now;oneShot('thunder',.45)}
+    // v474 o：{km,pan}。遠的雷小聲而且悶：空氣把高音吃掉，只剩低沉的隆隆聲
+    function triggerThunder(o){const now=performance.now();if(now-lastThunder<2200)return;lastThunder=now;const D=Math.max(.7,o&&o.km||2);oneShot('thunder',Math.max(.07,Math.min(.8,1.25/D)),o&&o.pan||0,Math.max(420,7200/(1+D*.75)))}
     function triggerIceImpact(pan=0){if(mode==='hail'&&decoded.has('iceImpact'))oneShot('iceImpact',.7,pan)}
     function setMode(value){if(value==='hail'&&context)load('iceImpact').catch(()=>{});if(value!==mode){revision++;lastThunder=-Infinity;for(const node of oneshots){try{node.stop()}catch(e){}}oneshots.clear()}mode=value;refresh()}
     function setVolume(v){volume=Math.max(0,Math.min(1,Number(v)||0));try{localStorage.setItem('nature_volume',String(volume))}catch(e){}refresh()}

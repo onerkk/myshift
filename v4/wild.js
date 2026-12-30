@@ -183,6 +183,19 @@ function paint(){
 }
 /* 更多頁：開關旁邊就是現在真的有的（照片），不是圖示 */
 function tileInner(k){const D=want(k)&&data[k],r=D?D.list.slice(0,3):[];return r.length?`<span class="wl-faces">${r.map(q=>`<img src="${esc(face(q))}" alt="" width="36" height="36" loading="lazy">`).join('')}</span><small>${r.slice(0,2).map(q=>esc(q.name)).join(tr('、',', '))}</small>`:''}
+/* 四季各一位代表：比較四個季節附近的真實紀錄，挑那一季特別多的那種。一個月問一次就夠 */
+const QUARTER=[4,7,10,1];let year=null,yearKey='',yearJob=null;
+function representative(lists){
+  const all=new Map(),used=new Set();lists.forEach(l=>l.forEach(x=>all.set(x.taxon.id,(all.get(x.taxon.id)||0)+x.count)));
+  return lists.map((l,i)=>{let best=null;for(const x of l){const t=x.taxon,f=extra(t.id).film,d=t.default_photo;if(used.has(t.id)||!f&&!(d&&NAME[d.license_code]))continue;const s=x.count*Math.pow(x.count/all.get(t.id),1.6)*(f?1.25:1);if(!best||s>best.s)best={s,t,f,d,n:x.count}}
+    if(!best)return null;used.add(best.t.id);return{m:QUARTER[i],id:best.t.id,name:label(best.t),n:best.n,by:best.f?best.f.by:(/^\(c\) (.+?),/.exec(best.d.attribution||'')||[])[1]||'',lic:best.f?best.f.lic:NAME[best.d.license_code],url:new URL(best.f?BASE+'f/'+best.f.k+'.webp?v='+V:big(best.d.url,'medium'),root.location.href).href}});
+}
+function seasons(){
+  const p=P||here();if(!p||!want('a'))return null;const key=[p.lat,p.lon,zh()].join('|');if(yearKey===key)return year;if(yearJob)return null;P=P||p;
+  yearJob=(async()=>{await loadFilms();const L=[];for(const m of QUARTER)L.push((await ask('observations/species_counts',{...base(),radius:20,month:around(m).join(),iconic_taxa:KINDS,quality_grade:'research',per_page:40,fields:`(count:!t,taxon:${TF})`},30*DAY,'season|'+key+'|'+m)).results||[]);year=representative(L);yearKey=key})().catch(()=>{}).finally(()=>{yearJob=null;document.querySelectorAll('[data-season]').forEach(seasonPaint);document.querySelectorAll('[data-season-by]').forEach(e=>{e.textContent=seasonBy()})});return null;
+}
+const seasonBy=()=>year?tr('照片：','Foto: ')+[...new Set(year.filter(Boolean).map(r=>[r.by,r.lic].filter(Boolean).join(' ')))].join(tr('、',', '))+' · iNaturalist':'';
+function seasonPaint(e){const r=yearKey&&year&&year.find(q=>q&&q.m===+e.dataset.season);if(!r)return;e.classList.add('x-wt');e.style.setProperty('--pic',`url("${r.url}")`);const s=e.querySelector('small');if(s&&s.textContent!==r.name)s.textContent=r.name}
 /* 更多頁的橫幅：第一名的影片畫面＋前三名的名字（樣式變數裡的網址要寫完整，不然會從 v4/ 找起） */
 function hero(){const D=data.a||data.b,r=D&&D.list[0];return r?{url:new URL(r.film?BASE+'f/'+r.film.k+'.webp?v='+V:r.pics[0]?big(r.pics[0].p.url,'medium'):face(r),root.location.href).href,names:D.list.slice(0,3).map(q=>q.name).join(tr('、',', '))}:null}
 function heroPaint(e){const h=hero();if(!h)return;if(e.dataset.u!==h.url){e.dataset.u=h.url;e.style.setProperty('--bg',`url("${h.url}")`)}const t=e.querySelector('[data-wild-names]');if(t&&t.textContent!==h.names)t.textContent=h.names}
@@ -287,5 +300,5 @@ if(typeof document!=='undefined'&&document.addEventListener&&typeof fetch==='fun
   document.addEventListener('visibilitychange',()=>{if(document.hidden){hush();if(card)card.s.run(false);if(view)view.run(false)}else{if(any()&&P)loadAll();if(card)card.s.run(seen&&!ui);if(view)view.run(true);cycle()}});
   root.addEventListener&&root.addEventListener('load',()=>{setTimeout(()=>{if(any())loadAll()},2600);setTimeout(tidy,20000);setInterval(()=>{if(any()&&!document.hidden&&P&&!ui)loadAll()},10*6e4)},{once:true});
 }
-root.MyShiftWild={card:cardHtml,chip,paint,open,load,recent,tile:tileInner,hero,kinds,voices,hush,focus,hoursOf,segOf,around,dayText,worth,km,bearing,mix,grab,get data(){return data},get isOpen(){return!!ui},_set(p,a,b){P=p;data.a=a;data.b=b||null;paint()}};
+root.MyShiftWild={card:cardHtml,chip,paint,open,load,recent,tile:tileInner,hero,seasons,seasonBy,representative,kinds,voices,hush,focus,hoursOf,segOf,around,dayText,worth,km,bearing,mix,grab,get data(){return data},get isOpen(){return!!ui},_set(p,a,b){P=p;data.a=a;data.b=b||null;paint()}};
 })(typeof window!=='undefined'?window:globalThis);

@@ -1,31 +1,17 @@
 /* 背景繪圖（v452）。後層：使用者所在地的真實景點照片＋景深＋真實天空，依時間與天氣重新打光。
-   前層：玻璃上的雨滴、雨絲、霧、閃電（v343 起），會折射後層的畫面，並避開文字。
+   前層：玻璃上的雨滴、雨絲、霧（v343 起），會折射後層的畫面，並避開文字。閃電是真的落雷照片，畫在天空與景物之間（v474，v4/bolt.js）。
    照片、景深圖、天空由 v4/vista.js 解碼後交進來；這裡不發任何請求。
    任何 WebGL 問題都會讓 SkyGL.ok=false，nature-effects 改用靜態底圖。 */
 (function(root){
   'use strict';
   const VERT='attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
-  // noise + rain + bolt helpers shared by the front (glass) shader
+  // noise + rain helpers of the front (glass) shader
   const NOISE=`
 float hash(vec2 p){p=fract(p*.3183099+vec2(.71,.113));p*=17.;return fract(p.x*p.y*(p.x+p.y));}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p,float oct){float v=0.,a=.5;mat2 m=mat2(1.6,1.2,-1.2,1.6);
  for(int i=0;i<5;i++){if(float(i)>=oct)break;v+=a*noise(p);p=m*p+vec2(17.3,9.1);a*=.5;}return v;}
-`;
-  const FRONT_HELPERS=`
-// Procedural bolt in screen space; fades inside thick cloud. Returns core, glow in x,y.
-vec2 bolt(vec2 uv,float asp){
- if(uFlash<=0.)return vec2(0.);
- float y=uv.y,bottom=.42+.1*hash(vec2(uSeed,2.));
- float path=uBoltX+(fbm(vec2(y*7.+uSeed*3.,uSeed),4.)-.5)*.14*(1.-y)+(noise(vec2(y*31.+uSeed,uSeed*5.))-.5)*.03;
- float d=abs(uv.x-path)*asp;float span=smoothstep(bottom,bottom+.06,y)*(1.-smoothstep(.96,1.,y));
- float core=exp(-d*260.)*span,glow=exp(-d*14.)*span*.35;
- // one branch
- float by=.62+.15*hash(vec2(uSeed,9.));float bp=path+(y-by)*(.5+.4*hash(vec2(uSeed,4.)))*sign(hash(vec2(uSeed,6.))-.5)+(noise(vec2(y*23.,uSeed))-.5)*.03;
- float bd=abs(uv.x-bp)*asp;float bspan=smoothstep(by-.2,by-.14,y)*(1.-smoothstep(by-.01,by+.01,y));
- core+=exp(-bd*300.)*bspan*.7;glow+=exp(-bd*18.)*bspan*.2;
- return vec2(core,glow)*uFlash;}
 `;
   /* v452 — back plane: the real place the user is in.
      A photograph of a nearby landmark, its depth map and its sky matte (made offline, images/scene/m).
@@ -48,7 +34,7 @@ uniform vec2 uGain;             // exposure correction of each photograph
 uniform vec2 uShift;            // camera offset
 uniform float uZoom,uSwap,uSkySwap,uSteps,uTop,uTopB,uFlip;
 uniform vec3 uKey,uAmb,uSide;   // light on the scene: key colour, sky fill, direction of the key (x,y) and strength
-uniform float uSat,uNight,uDusk,uCover,uWet,uRain,uFog,uHaze,uSnow,uWind,uFlash,uBoltX,uSeed,uDust;
+uniform float uSat,uNight,uDusk,uCover,uWet,uRain,uFog,uHaze,uSnow,uWind,uFlash,uDust;uniform vec2 uBolt;
 uniform vec2 uCloudOffset;uniform float uHumidity;
 uniform vec4 uMoon;             // azimuth, elevation (degrees), lit fraction, visibility
 uniform sampler2D uStars;uniform vec4 uStarBox;uniform float uStarOn;uniform vec2 uLamp; // the sky of this moment; its box in the same degrees as uGaze
@@ -90,7 +76,7 @@ vec3 skyAt(vec2 g){ // g: azimuth, elevation
   c=mix(c,deep,uNight);
  }
  vec2 bp=vec2((g.x-uGaze.x)/uGaze.z,(g.y-uGaze.y)/uGaze.w);
- c+=vec3(.62,.72,1.)*uFlash*(.10+.9*exp(-length((bp-vec2(uBoltX,.80))*vec2(.8,1.5))*3.2))*(.35+dot(day,vec3(.4)));
+ c+=vec3(.62,.72,1.)*uFlash*(.10+.9*exp(-length((bp-uBolt)*vec2(.8,1.5))*3.2))*(.35+dot(day,vec3(.4)));
  return c;
 }
 // the colour of the air near the horizon: one lookup instead of a whole sky
@@ -228,8 +214,8 @@ precision highp float;
 precision mediump float;
 #endif
 uniform vec2 uRes;uniform float uPx;uniform float uTime;uniform sampler2D uSky;uniform sampler2D uMask;uniform float uRain;uniform float uSlant;uniform float uLayers;uniform float uFlash;
-uniform float uBoltX;uniform float uSeed;uniform float uDay;uniform float uFog;uniform float uHeat;uniform float uCold;
-`+NOISE+FRONT_HELPERS+`
+uniform float uDay;uniform float uFog;uniform float uHeat;uniform float uCold;
+`+NOISE+`
 float sat(float x){return clamp(x,0.,1.);}
 vec3 N13(float p){vec3 p3=fract(vec3(p)*vec3(.1031,.11369,.13787));p3+=dot(p3,p3.yzx+19.19);return fract(vec3((p3.x+p3.y)*p3.z,(p3.x+p3.z)*p3.y,(p3.y+p3.z)*p3.x));}
 // one sheet of falling streaks: cell size, speed (px/s), length and half width in CSS px
@@ -320,9 +306,6 @@ void main(){
   float m=smoothstep(.50,1.06,rim+(n-.5)*.62)*uCold,g=N13(floor(P/1.6).x*17.3+floor(P/1.6).y*3.7).x;
   over(col,alpha,mix(vec3(.10,.125,.16),vec3(.86,.90,.94),uDay)*(.90+.16*g),m*(.50+.12*g)*(1.-.86*panel));
  }
- // 5. lightning bolt in front of everything
- vec2 bl=bolt(uv,asp);
- col+=vec3(.92,.95,1.)*bl.x*1.4+vec3(.6,.7,1.)*bl.y;alpha=sat(alpha+bl.x+bl.y*.6);
  if(alpha<.003){gl_FragColor=vec4(0.);return;}
  alpha*=(1.-hide);
  // Every source above is already premultiplied. Apply the text mask once.
@@ -377,9 +360,35 @@ void main(){
  vec3 l=pow(c.rgb/c.a,vec3(2.2))*uLit;l=enc(mix(l,uAirC,uFar));
  vec2 q=uView.xy+vS*uView.zw,f=vec2(uLook2.y,uLook2.x+.12);q=f+(q-f)*uLook2.z;
  float k=c.a*uShow*(uBehind>0.?smoothstep(.35,.8,matte(uMap,q)):1.);gl_FragColor=vec4(l*k,k);}`;
+  /* v474 真的雷：NASA 拍到的落雷照片（v4/bolt.js 給方位、大小、亮度），加在天空上；建築、樹和山會擋住它，上端溶進雲裡。 */
+  const BOLT_F=`
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+uniform sampler2D uBird,uMap;uniform vec4 uCell,uView;uniform vec3 uLook2;uniform float uFace,uShow;varying vec2 vT,vS;
+float matte(sampler2D m,vec2 p){return texture2D(m,vec2(clamp(p.x,.001,.999),.3346+clamp(p.y,.001,.999)*.6640)).r;}
+void main(){
+ vec2 t=vT;if(uFace<0.)t.x=1.-t.x;float v=texture2D(uBird,uCell.xy+t*uCell.zw).r;if(v<.012)discard;
+ v*=1.-smoothstep(.74,.985,vT.y);float core=smoothstep(.42,.92,v);
+ vec2 q=uView.xy+vS*uView.zw,f=vec2(uLook2.y,uLook2.x+.12);q=f+(q-f)*uLook2.z;
+ gl_FragColor=vec4(mix(vec3(.50,.58,1.),vec3(1.),core)*pow(v,1.5)*uShow*smoothstep(.35,.8,matte(uMap,q)),0.);}`;
+  let boltP=null,BU=null,boltTex=null;
   let wingP=null,WU=null,mainBuf=null,wingBuf=null;const wingTex=new Map();
+  function quad(p){const loc=gl.getAttribLocation(prog,'p');gl.useProgram(p);gl.bindBuffer(gl.ARRAY_BUFFER,wingBuf);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);gl.enable(gl.BLEND);
+    return()=>{gl.disable(gl.BLEND);gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,starTex);gl.activeTexture(gl.TEXTURE0);gl.useProgram(prog);gl.bindBuffer(gl.ARRAY_BUFFER,mainBuf);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0)}}
+  function drawBolt(b,C){
+    if(!b||!wingBuf||!b.image)return;
+    if(boltP===null){boltP=false;try{const p=gl.createProgram();gl.attachShader(p,compile(gl,gl.VERTEX_SHADER,WING_V));gl.attachShader(p,compile(gl,gl.FRAGMENT_SHADER,BOLT_F));gl.bindAttribLocation(p,0,'p');gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
+      BU={};for(const n of['uBox','uRot','uAsp','uBird','uMap','uCell','uView','uLook2','uFace','uShow'])BU[n]=gl.getUniformLocation(p,n);boltTex=texture(gl,7);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,gl.LUMINANCE,gl.UNSIGNED_BYTE,b.image);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.generateMipmap(gl.TEXTURE_2D);gl.bindTexture(gl.TEXTURE_2D,starTex);gl.activeTexture(gl.TEXTURE0);boltP=p}catch(e){try{console.log('bolt off',e&&e.message)}catch(_){}}}
+    if(!boltP)return;const done=quad(boltP),asp=canvas.width/canvas.height,hY=b.top/C.gaze[3],wX=b.top*b.cell[4]/C.gaze[2],foot=b.flip<0?1-b.cell[5]:b.cell[5],y0=(0-C.gaze[1])/C.gaze[3],x=(b.az-C.gaze[0])/C.gaze[2]+(.5-foot)*wX;
+    gl.blendFunc(gl.ONE,gl.ONE);gl.uniform1i(BU.uMap,UNIT.map[bindings.map]);gl.uniform1i(BU.uBird,7);gl.uniform4f(BU.uView,C.view[0],C.view[1],C.view[2],C.view[3]);gl.uniform3f(BU.uLook2,now.look[0],now.look[1],C.zoom);gl.uniform1f(BU.uAsp,asp);gl.uniform2f(BU.uRot,1,0);
+    gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,boltTex);gl.uniform4f(BU.uBox,x,y0+hY/2,wX,hY/asp);gl.uniform4f(BU.uCell,b.cell[0],b.cell[1],b.cell[2],b.cell[3]);gl.uniform1f(BU.uFace,b.flip);gl.uniform1f(BU.uShow,clamp(b.on,0,1.4));gl.drawArrays(gl.TRIANGLE_STRIP,0,4);done();
+  }
   function setupWings(){
-    wingP=null;wingTex.clear();mainBuf=gl.getParameter(gl.ARRAY_BUFFER_BINDING);
+    wingP=null;boltP=null;boltTex=null;wingTex.clear();mainBuf=gl.getParameter(gl.ARRAY_BUFFER_BINDING);
     try{const p=gl.createProgram();gl.attachShader(p,compile(gl,gl.VERTEX_SHADER,WING_V));gl.attachShader(p,compile(gl,gl.FRAGMENT_SHADER,WING_F));gl.bindAttribLocation(p,0,'p');gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
       WU={};for(const n of['uBox','uRot','uAsp','uBird','uMap','uCell','uView','uLook2','uLit','uAirC','uFace','uFar','uShow','uBehind'])WU[n]=gl.getUniformLocation(p,n);
       wingBuf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,wingBuf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([0,0,1,0,0,1,1,1]),gl.STATIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,mainBuf);wingP=p}catch(e){try{console.log('wings off',e&&e.message)}catch(_){}}
@@ -408,7 +417,7 @@ void main(){
     const opts={alpha:false,antialias:false,depth:false,stencil:false,premultipliedAlpha:false,powerPreference:'low-power',preserveDrawingBuffer:true};
     gl=canvas.getContext('webgl',{...opts,failIfMajorPerformanceCaveat:true})||canvas.getContext('webgl',opts);
     if(!gl)throw Error('no webgl');
-    const r=program(gl,FRAG,['uRes','uTime','uPhoto','uPhotoB','uMap','uMapB','uSky','uSkyB','uAir','uView','uViewB','uGaze','uLook','uLookB','uOwn','uOwnB','uGain','uShift','uZoom','uSwap','uSkySwap','uSteps','uTop','uTopB','uFlip','uKey','uAmb','uSide','uSat','uNight','uDusk','uCover','uWet','uRain','uFog','uHaze','uSnow','uWind','uFlash','uBoltX','uSeed','uDust','uCloudOffset','uHumidity','uMoon','uStars','uStarBox','uStarOn','uLamp']);prog=r.p;U=r.u;
+    const r=program(gl,FRAG,['uRes','uTime','uPhoto','uPhotoB','uMap','uMapB','uSky','uSkyB','uAir','uView','uViewB','uGaze','uLook','uLookB','uOwn','uOwnB','uGain','uShift','uZoom','uSwap','uSkySwap','uSteps','uTop','uTopB','uFlip','uKey','uAmb','uSide','uSat','uNight','uDusk','uCover','uWet','uRain','uFog','uHaze','uSnow','uWind','uFlash','uBolt','uDust','uCloudOffset','uHumidity','uMoon','uStars','uStarBox','uStarOn','uLamp']);prog=r.p;U=r.u;
     createLattice(gl);const blank=new Uint8Array([0,0,0,255]);
     for(const kind in slots)for(let i=0;i<2;i++){slots[kind][i]=texture(gl,UNIT[kind][i]);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,blank);gl.uniform1i(U[NAMES[kind][i]],UNIT[kind][i])}
     starTex=texture(gl,7);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,blank);gl.uniform1i(U.uStars,7);starKey='';setupWings();gl.useProgram(prog);
@@ -432,7 +441,7 @@ void main(){
       const fx=document.getElementById('wxfx');if(fx)document.body.insertBefore(gcanvas,fx);else document.body.appendChild(gcanvas);
       ggl=gcanvas.getContext('webgl',{alpha:true,antialias:false,depth:false,stencil:false,premultipliedAlpha:true,powerPreference:'low-power'});
       if(!ggl)throw Error('no webgl (glass)');
-      const r=program(ggl,GLASS,['uRes','uPx','uTime','uSky','uMask','uRain','uSlant','uLayers','uFlash','uBoltX','uSeed','uDay','uFog','uHeat','uCold']);gprog=r.p;GU=r.u;
+      const r=program(ggl,GLASS,['uRes','uPx','uTime','uSky','uMask','uRain','uSlant','uLayers','uFlash','uDay','uFog','uHeat','uCold']);gprog=r.p;GU=r.u;
       gtexSky=texture(ggl,0);gtexMask=texture(ggl,1);ggl.uniform1i(GU.uSky,0);ggl.uniform1i(GU.uMask,1);
       ggl.enable(ggl.BLEND);ggl.blendFunc(ggl.ONE,ggl.ONE_MINUS_SRC_ALPHA);ggl.pixelStorei(ggl.UNPACK_FLIP_Y_WEBGL,true);
       gcanvas.addEventListener('webglcontextlost',e=>{e.preventDefault();glassOn=false;gfailed=true;gcanvas.style.display='none'},false);
@@ -510,17 +519,17 @@ void main(){
     const rain=clamp(s.rain||0,0,1),slant=clamp(s.slant||0,-1.6,1.6);
     gl.uniform1f(U.uWet,L.wet);gl.uniform1f(U.uRain,rain);gl.uniform1f(U.uFog,L.fog);gl.uniform1f(U.uHaze,L.haze);gl.uniform1f(U.uSnow,L.snow);gl.uniform1f(U.uDust,L.dust);
     gl.uniform1f(U.uWind,clamp((s.wind||0)/20,0,6));gl.uniform2f(U.uCloudOffset,s.cloudX||0,s.cloudZ||0);gl.uniform1f(U.uHumidity,clamp((s.humidity||0)/100,0,1));
-    gl.uniform1f(U.uFlash,clamp(s.flash||0,0,1));gl.uniform1f(U.uBoltX,s.boltX==null?.5:s.boltX);gl.uniform1f(U.uSeed,(s.boltSeed||0)+1);
+    gl.uniform1f(U.uFlash,clamp(s.flash||0,0,1));gl.uniform2f(U.uBolt,s.boltX==null?.5:s.boltX,s.boltY==null?.8:s.boltY);
     if(H&&H.key!==starKey&&L.night>.01&&H.canvas){starKey=H.key;gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,starTex);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,H.canvas);gl.activeTexture(gl.TEXTURE0)}
     gl.uniform1f(U.uStarOn,H&&starKey?1:0);if(H)f4('uStarBox',[C.center-H.w/2,H.el0,H.w,H.h]);f4('uMoon',mo?[C.center+((mo.az-H.head+540)%360-180),mo.el,mo.lit,L.night*ramp(.5,6,mo.el)]:[0,-90,0,0]);
-    gl.drawArrays(gl.TRIANGLES,0,3);drawWings(s.wings,L,C,s);drawn=true;
+    gl.drawArrays(gl.TRIANGLES,0,3);drawBolt(s.bolt,C);drawWings(s.wings,L,C,s);drawn=true;
     renderGlass(s,rain,slant);
     return true;
   }
   // Drops on the front glass, refracting the sky frame just rendered. Off (and hidden) when dry.
   function renderGlass(s,rain,slant,held){
     const flash=Math.max(0,Math.min(1,s.flash||0)),fog=s.mode==='fog'?.75:Math.max(0,Math.min(.35,s.fog||0)),heat=s.heat?1:0,cold=s.mode==='cold'?1:0;
-    const want=(rain>0||flash>0||fog>0||heat>0||cold>0)&&!!ggl&&!gfailed&&s.glass!==false;
+    const want=(rain>0||fog>0||heat>0||cold>0)&&!!ggl&&!gfailed&&s.glass!==false;
     if(want!==glassOn){glassOn=want;if(gcanvas)gcanvas.style.display=want?'':'none'}
     if(!want)return;
     ggl.activeTexture(ggl.TEXTURE0);ggl.bindTexture(ggl.TEXTURE_2D,gtexSky);if(!held)ggl.texImage2D(ggl.TEXTURE_2D,0,ggl.RGB,ggl.RGB,ggl.UNSIGNED_BYTE,canvas);
@@ -528,7 +537,7 @@ void main(){
     if(maskDirty){maskDirty=false;if(maskSrc)ggl.texImage2D(ggl.TEXTURE_2D,0,ggl.RGBA,ggl.RGBA,ggl.UNSIGNED_BYTE,maskSrc);else ggl.texImage2D(ggl.TEXTURE_2D,0,ggl.RGBA,1,1,0,ggl.RGBA,ggl.UNSIGNED_BYTE,new Uint8Array([0,0,0,0]))}
     ggl.uniform2f(GU.uRes,gcanvas.width,gcanvas.height);ggl.uniform1f(GU.uPx,gcanvas.width/w);ggl.uniform1f(GU.uTime,s.time||0);ggl.uniform1f(GU.uRain,rain);ggl.uniform1f(GU.uSlant,slant);
     ggl.uniform1f(GU.uLayers,s.level==='subtle'?1:s.level==='balanced'?2:3);ggl.uniform1f(GU.uFlash,flash);
-    ggl.uniform1f(GU.uBoltX,s.boltX==null?.5:s.boltX);ggl.uniform1f(GU.uSeed,(s.boltSeed||0)+1);ggl.uniform1f(GU.uDay,Math.max(0,Math.min(1,(s.elevation+8)/20)));ggl.uniform1f(GU.uFog,fog);ggl.uniform1f(GU.uHeat,heat);ggl.uniform1f(GU.uCold,cold);
+    ggl.uniform1f(GU.uDay,Math.max(0,Math.min(1,(s.elevation+8)/20)));ggl.uniform1f(GU.uFog,fog);ggl.uniform1f(GU.uHeat,heat);ggl.uniform1f(GU.uCold,cold);
     ggl.clearColor(0,0,0,0);ggl.clear(ggl.COLOR_BUFFER_BIT);ggl.drawArrays(ggl.TRIANGLES,0,3);
   }
   const api={ok:false,init,resize,render,show,setMask,setScene,setSky,skyFor,light,theatre(on){if(theatre===!!on)return;theatre=!!on;resize(w,h,quality)},busy:()=>!!before||clock-have.swapAt<2.6,scene:()=>now,glassActive:()=>glassOn,canvas:()=>canvas,glassCanvas:()=>gcanvas,_debug:()=>({ok:api.ok,lost,failed,scale,size:canvas?[canvas.width,canvas.height]:null,glass:{on:glassOn,failed:gfailed,size:gcanvas?[gcanvas.width,gcanvas.height]:null}})};

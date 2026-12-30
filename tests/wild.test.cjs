@@ -56,3 +56,11 @@ test('on mobile data the rotating card fetches two films by itself, then only wh
   const run=async type=>{let n=0;const c=page('zh',{fetch:async()=>{n++;return{ok:true,clone(){return this},blob:async()=>({})}}});c.navigator={connection:{type}};for(let i=0;i<6;i++)await c.MyShiftWild.grab('wild/f/x'+i+'.mp4').catch(()=>{});return n};
   assert.equal(await run('cellular'),2);assert.equal(await run('wifi'),6);assert.equal(await run(undefined),6);
 });
+test('each season is stood for by the species most of its own, once, and only with a photo that may be shown',()=>{
+  const {MyShiftWild:W}=page(),photo=(by,lic='cc-by-nc')=>({url:'https://inaturalist-open-data.s3.amazonaws.com/photos/1/square.jpg',license_code:lic,attribution:`(c) ${by}, some rights reserved`}),x=(id,name,count,p=photo('甲'))=>({count,taxon:{id,name,preferred_common_name:name,default_photo:p}});
+  const all=[[x(1,'留鳥',50),x(2,'春客',20),x(9,'不能用',90,photo('乙',null))],[x(1,'留鳥',50),x(3,'夏蛙',18)],[x(1,'留鳥',50),x(4,'秋蜓',16)],[x(1,'留鳥',50),x(5,'冬鷗',30)]],r=W.representative(all);
+  assert.deepEqual([...r].map(q=>q.name),['春客','夏蛙','秋蜓','冬鷗']);assert.deepEqual([...r].map(q=>q.m),[4,7,10,1]);assert.ok([...r].every(q=>q.by==='甲'&&/CC BY-NC/.test(q.lic)));assert.equal(W.representative([[],[],[],[]]).filter(Boolean).length,0);
+});
+test('every weather preview is a small picture of the real scene',()=>{
+  const names=[...read('v4/more.js').matchAll(/pic\('?([a-z]+)'?\)/g)],dir=fs.readdirSync(at('images/scene/t'));assert.equal(dir.length,16);for(const f of dir)assert.ok(fs.statSync(at('images/scene/t/'+f)).size<12000,f);assert.match(read('images/scene/ATTRIBUTION.md'),/`t\/\*\.webp`/);
+});

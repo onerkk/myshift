@@ -6,7 +6,7 @@ const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypt
 const root=path.resolve(__dirname,'..');
 const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const scene=/V='(\w+)'/.exec(fs.readFileSync(path.join(root,'v4/vista.js'),'utf8'))[1];
-const version=f=>/V='(\w+)'/.exec(fs.readFileSync(path.join(root,f),'utf8'))[1],heaven=version('v4/heaven.js'),wild=version('v4/wild.js');
+const version=f=>/V='(\w+)'/.exec(fs.readFileSync(path.join(root,f),'utf8'))[1],heaven=version('v4/heaven.js'),wild=version('v4/wild.js'),bolt=version('v4/bolt.js');
 const paths=['index.html',
   ...[...html.matchAll(/<link rel="stylesheet" href="\.\/([^"]+)"/g)].map(m=>m[1]),
   ...[...html.matchAll(/<script defer src="\.\/([^"]+)"/g)].map(m=>m[1]),
@@ -16,7 +16,7 @@ const paths=['index.html',
   'images/scene/index.json?v='+scene,'images/scene/home.webp','images/scene/m/Q10904046.webp',
   ...['clear','fair','cloud','gray','storm','gold','glow','dusk'].map(key=>'images/scene/sky/'+key+'.webp?v='+scene),
   // Real stars, the moon and the list of films and calls.
-  'images/scene/stars.json?v='+heaven,'images/scene/moon.webp?v='+heaven,'wild/index.json?v='+wild,
+  'images/scene/stars.json?v='+heaven,'images/scene/moon.webp?v='+heaven,'wild/index.json?v='+wild,'images/scene/bolts.webp?v='+bolt,
   'manifest.json','icons/icon-192x192.png','icons/icon-512x512.png','icons/icon-apple.png'];
 const entries=paths.map(asset=>({path:asset,sha256:crypto.createHash('sha256').update(fs.readFileSync(path.join(root,asset.split('?')[0]))).digest('hex')}));
 const sw=path.join(root,'sw.js'),source=fs.readFileSync(sw,'utf8');

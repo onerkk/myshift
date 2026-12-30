@@ -93,8 +93,8 @@
     const stale=()=>!stageView&&!!details.context&&(!details.context.expiresAt||Date.now()>details.context.expiresAt+1000);
     let code=null,temp=0,wind=0,mode='none',preview=null,previewUntil=0,quiet=[],glMask=null,glMaskCtx=null,ledges=[],layoutDirty=true,scrollDirty=true,maskTick=-1,maskScale=.25;
     let signatureMode='',signatureStart=0,theatre=true,sceneCaption=null,returnFocus=null,hud=null,previewStarted=0,hudTimer=0,sceneLighting='auto';
-    let previewTimer=0,previewToken=0,holdPreview=false,seasonPreview=null,thunderTimer=0,lastIceStrike=-1;
-    let cloudX=0,cloudZ=0,gust=0,cloudBlend=.3,lightning=0,boltX=.5,boltSeed=0,nextLightning=25,interactionWind=0,lastLightUpdate=-1,failures=0;
+    let previewTimer=0,previewToken=0,holdPreview=false,seasonPreview=null,lastIceStrike=-1;
+    let cloudX=0,cloudZ=0,gust=0,cloudBlend=.3,lightning=0,strike=null,interactionWind=0,lastLightUpdate=-1,failures=0;
     const tilt={x:0,y:0,tx:0,ty:0};let elNow=null,rainNow=0,lastView=null,skipped=false;let pill=null,chromeTick=-10,realFrame={ema:33,slow:0};
     let plateKey='',plateFrom='',plateFade=1,gradeKey='',gradeCanvas=null,budget={ema:12,low:0,high:0},sessionLevel='';
     const previewModes=['clear','cloud','drizzle','rain','heavy','storm','typhoon','hail','snow','wind','fog','heat','cold','earthquake'];
@@ -151,7 +151,7 @@
       document.addEventListener('transitionend',dirty,{passive:true});document.addEventListener('animationend',dirty,{passive:true});
       if(document.fonts)document.fonts.addEventListener('loadingdone',dirty);
       document.addEventListener('myshift:panorama-end',()=>{layoutDirty=true;maskTick=-1;resume()});document.addEventListener('myshift:panorama-start',()=>{layoutDirty=true;maskTick=-1;resume()});
-      document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(thunderTimer);lightning=0}resume()});reduced.addEventListener('change',resume);
+      document.addEventListener('visibilitychange',()=>{if(document.hidden)lightning=0;resume()});reduced.addEventListener('change',resume);
       document.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'){tilt.tx=clamp(e.clientX/w*2-1,-1,1);tilt.ty=clamp(e.clientY/h*2-1,-1,1);if(e.target.closest&&e.target.closest('.atmosphere-view'))interactionWind=3}},{passive:true});
       addEventListener('deviceorientation',e=>{if(e.gamma==null)return;tilt.tx=clamp(e.gamma/30,-1,1);tilt.ty=clamp((e.beta-45)/30,-1,1)},{passive:true});
       // Touch light: mark the pressed control and place the bloom under the finger.
@@ -381,10 +381,14 @@
         ctx.fillStyle='rgba(255,255,255,.8)';ctx.beginPath();ctx.arc(-r*.3,-r*.35,r*.3,0,TAU);ctx.fill();
       }ctx.setTransform(f,0,0,f,0,0);
     }
+    function flashStep(m,cam){
+      const Z=root.MyShiftBolt,sim=!!preview||!!(stageView&&(!stageView.at||stageView.at>Date.now()+6e5));
+      strike=Z?Z.step({time,now:Date.now(),on:allowed('weather')&&!reduced.matches&&!(sim&&!['storm','typhoon'].includes(m)),sim,rain:rainNow,day:clamp((elNow+6)/18,0,1),head:cam?cam.head:180,center:cam?cam.center:0,gaze:cam?cam.gaze:[-30,0,60,60]}):null;lightning=strike?strike.glow:0;
+    }
     function drawLightning(m,phase){
-      if(lightning<=0)return;const pulse=lightning*(.7+.3*Math.sin(lightning*19)**2);
+      if(lightning<=0)return;const pulse=lightning;
       bg.globalCompositeOperation='screen';bg.fillStyle=`rgba(190,210,240,${pulse*.28})`;bg.fillRect(0,0,w,h);bg.globalCompositeOperation='source-over';
-      glow(bg,w*boltX,h*.1,w*.8,'205,222,255',pulse*.3);
+      glow(bg,w*(strike?strike.x:.5),h*.1,w*.8,'205,222,255',pulse*.3);
     }
     // Glass / optical signatures: heat shimmer, typhoon surge, fog. In a cold spell the window mists over (sky-gl.js); glass never freezes or cracks here.
     // gl：天空由 WebGL 畫時，熱浪的晃動和霧都在著色器裡，這裡不再疊一次（備用的天空畫布這時是舊畫面）。
@@ -481,8 +485,6 @@
       flow=windTransport(preview?null:details.context?.windDirection,gust,dt);
       cloudX+=flow.x*flow.step;cloudZ+=flow.z*flow.step;
       cloudBlend+=(cover-cloudBlend)*(1-Math.exp(-dt*.67));
-      lightning=['storm','typhoon'].includes(m)?Math.max(0,lightning-dt*1.6):0;
-      if(!reduced.matches&&allowed('weather')&&['storm','typhoon'].includes(m)&&time>nextLightning){lightning=1;boltSeed=(boltSeed+1)%4;boltX=rand(.2,.8);nextLightning=time+rand(7,16);clearTimeout(thunderTimer);thunderTimer=setTimeout(()=>{if(['storm','typhoon'].includes(activeMode())&&!document.hidden&&allowed('weather')&&root.WxSfx)root.WxSfx.triggerThunder()},600+Math.random()*900)}
       tilt.x+=(tilt.tx-tilt.x)*Math.min(1,dt*3);tilt.y+=(tilt.ty-tilt.y)*Math.min(1,dt*3);
       if(time-chromeTick>.5||chromeTick<0){chromeTick=time;syncDock();syncChrome(phase,m)}
       const attr=document.body.dataset,light=phase==='dusk'?'golden':phase;
@@ -504,11 +506,13 @@
       elNow=elNow===null?want:elNow+(want-elNow)*ease;rainNow+=(wet-rainNow)*ease;if(!wet&&rainNow<.004)rainNow=0; // 停雨後要真的歸零，玻璃層才會收起來
       let glSky=false;const V=root.MyShiftVista,GL=root.SkyGL;
       if(GL&&GL.ok&&V){
-        const az=solar?solar.azimuth:fallbackAzimuth(hour),st={time,still:reduced.matches,humidity:weather?hum:null,cloudX,cloudZ,elevation:elNow,azimuth:az,cover:weather?cloudBlend:.15,wind:weather?gust*3.6:8,mode:weather?m:'clear',season:name,level:effLevel(),rain:rainNow,slant:rainSlope(m),flash:weather?lightning:0,boltX,boltSeed,glass:!reduced.matches&&allowed('weather'),heat:weather&&m==='heat'?1:0,fog:weather&&m!=='fog'&&known(hum)&&hum>=92&&!rainModes.includes(m)?.25:0};
+        const az=solar?solar.azimuth:fallbackAzimuth(hour),st={time,still:reduced.matches,humidity:weather?hum:null,cloudX,cloudZ,elevation:elNow,azimuth:az,cover:weather?cloudBlend:.15,wind:weather?gust*3.6:8,mode:weather?m:'clear',season:name,level:effLevel(),rain:rainNow,slant:rainSlope(m),flash:0,glass:!reduced.matches&&allowed('weather'),heat:weather&&m==='heat'?1:0,fog:weather&&m!=='fog'&&known(hum)&&hum>=92&&!rainModes.includes(m)?.25:0};
         V.sky(GL.skyFor({...st,elevation:want,cover:weather?cover:.15}),inVista()&&effLevel()!=='subtle');
         const camera=V.camera({w,h,dt,time,tilt,azimuth:az,still:reduced.matches});
         // 沒有雨、沒有人在動它的時候，景只是極慢地漂移：隔一格畫一次就好，省一半電。
         if(camera){
+          // 閃電：平常只重播氣象署剛觀測到、真的打在附近的雷；自己選雷雨預覽或看未來的預報時才用模擬位置
+          flashStep(m,camera);if(strike){if(strike.real&&inVista()&&V.bolt)V.bolt(strike.real);st.flash=lightning;st.boltX=strike.x;st.boltY=strike.y;if(strike.bolt){const im=root.MyShiftBolt.image();if(im)st.bolt={...strike.bolt,image:im}}}
           // 夜空照此刻、此地、看向景點的方位計算；鳥只在全景或今天頁的窗看得到時才飛（其他時候都被面板蓋住）
           const X=root.MyShiftHeaven,W=root.MyShiftWings,B=root.MyShiftWild,seen=inVista()||V.framed,lat=details.lat!=null?+details.lat:23.7,lon=details.lon!=null?+details.lon:121;
           if(X&&elNow<-1.5){let ms=stageView&&stageView.at||Date.now();if(stageView&&!stageView.at&&solar&&want<-1.5){const d=new Date();if(d.getHours()>=5&&d.getHours()<18)d.setHours(21,0,0,0);ms=d.getTime()}st.heaven=X.chart({ms,lat,lon,head:camera.head,level:inVista()?effLevel():effLevel()==='rich'?'balanced':effLevel(),keep:inVista()?2e4:45e3})}if(inVista()&&V.stars)V.stars(st.heaven||null,camera,weather?cover:.15);
@@ -518,7 +522,7 @@
         sky.classList.toggle('off',glSky);
         if(!glSky){const g=bg.createLinearGradient(0,0,0,h),c=phase==='night'?['#0a1628','#1c2c42']:phase==='day'?(cover>.7?['#8a97a3','#b9c3ca']:['#4f8fc6','#c3ddec']):['#6d6f98','#e2a884'];g.addColorStop(0,c[0]);g.addColorStop(1,c[1]);bg.fillStyle=g;bg.fillRect(0,0,w,h)}
       }
-      if(!(GL&&GL.ok&&V)){sky.classList.remove('off');drawPlates(weather?m:'none',phase,name,dt);drawGrade(weather?m:'none',phase,name);if(weather){drawFogBanks(m,phase,hum);drawLightning(m,phase)}}
+      if(!(GL&&GL.ok&&V)){flashStep(m,null);sky.classList.remove('off');drawPlates(weather?m:'none',phase,name,dt);drawGrade(weather?m:'none',phase,name);if(weather){drawFogBanks(m,phase,hum);drawLightning(m,phase)}}
       // v343: every effect is painted on the front plane (above the app) so it is actually seen;
       // the text-protection mask cuts it away wherever there is copy, panels or controls.
       ctx.setTransform(dprFx,0,0,dprFx,0,0);ctx.clearRect(0,0,w,h);
@@ -573,7 +577,7 @@
     function syncSound(){if(root.WxSfx){root.WxSfx.setMode(activeMode());if(root.WxSfx.setScene)root.WxSfx.setScene({season:seasonName(),wind,night:sceneIsNight(new Date().getHours()<5||new Date().getHours()>=19),preview:!!preview})}}
     function update(c,t,p,v,extra={}){code=c;details=extra||{};weatherState=visualState(c,details);temp=Number(t)||0;wind=Number(v)||0;mode=extra.context?extra.context.mode:extra.typhoon&&['rain','heavy','storm'].includes(classify(c,temp,wind))?'typhoon':classify(c,temp,wind);gradeKey='';init();syncSound();resume()}
     function setQuality(value){if(!['subtle','balanced','rich'].includes(value))return;level=value;sessionLevel='';budget={ema:12,low:0,high:0};try{localStorage.setItem('nature_quality',level)}catch(e){}resize();resume()}
-    function previewMode(value,o){returnFocus=document.activeElement;if(!previewModes.includes(value)||!allowed('weather'))return;init();preview=value;seasonPreview=null;if(value==='typhoon')gust=Math.max(gust,30);nextLightning=time+1.7;beginPreview(o);if(hud&&!holdPreview)hud.querySelector('button').focus({preventScroll:true})}
+    function previewMode(value,o){returnFocus=document.activeElement;if(!previewModes.includes(value)||!allowed('weather'))return;init();preview=value;seasonPreview=null;if(value==='typhoon')gust=Math.max(gust,30);beginPreview(o);if(hud&&!holdPreview)hud.querySelector('button').focus({preventScroll:true})}
     // hold: the panorama's weather theatre plays the same scenes without a countdown or the floating controls, and ends them itself.
     function beginPreview(o){holdPreview=!!(o&&o.hold);signatureMode='';gradeKey='';previewStarted=performance.now();previewUntil=holdPreview?Infinity:performance.now()+20000;previewToken++;if(holdPreview){clearTimeout(previewTimer);clearInterval(hudTimer);returnFocus=null;updateHud()}else schedulePreviewEnd(previewToken);syncSound();resume()}
     function previewSeason(value,o){

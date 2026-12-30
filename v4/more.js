@@ -12,9 +12,11 @@ window.fbBarHtml=function(){
   return `<section class="v4-root x-badge v4-s-${key}" aria-busy="${busy}"><span class="x-clip" aria-hidden="true"></span><div class="x-id" data-tilt><span class="x-face3">${obj('user',76,uiIcon('user',40))}${fbUser.photoURL?`<img class="ph" src="${esc(fbUser.photoURL)}" alt="" referrerpolicy="no-referrer" onload="this.classList.add('on')" onerror="this.remove()">`:''}</span><span class="x-who"><small class="unit">${unit}</small><strong>${esc(name)}</strong>${fbUser.displayName&&fbUser.email?`<em class="account-email">${esc(fbUser.email)}</em>`:''}<b><i></i>${zh?'已登入':'Masuk'}</b></span><span class="x-today">${obj(typeof UI3D!=='undefined'?UI3D.shift(s):'',44)}<small>${s==='休'?(zh?'今天休假':'Libur'):(zh?'今天':'')+esc(studioShiftLabel(s))}</small></span></div>
     <div class="x-acct"><button type="button" class="account-switch" onclick="fbSwitchAccount()" ${busy?'disabled':''}>${fbLoginPending?(zh?'正在切換…':'Mengganti…'):(zh?'切換帳號':'Ganti akun')}</button><button type="button" class="account-logout" onclick="fbLogout()" ${busy?'disabled':''}>${fbLogoutPending?(zh?'登出中…':'Keluar…'):(zh?'登出':'Keluar')}</button></div></section>`;
 };
+/* 「今晚星空」用今天真的月相（NASA 月面）；還不知道地點就用台灣中部 */
+const moonTile=()=>{const p=typeof wxData!=='undefined'&&wxData||{},H=window.MyShiftHeaven;return H&&H.icon?H.icon(Date.now(),p.lat||23.7,p.lon||120.5,46).replace('<real-moon','<real-moon class="x-kitmoon"'):obj('moon',46)};
 /* 全部工具一次看完，每個只出現一次 */
 window.uiFeatureDirectoryHtml=function(){
-  const zh=lang==='zh',tile=(attr,icon,label,cls='',tag='button')=>`<${tag} class="${cls}" ${attr}>${obj(icon,46)}<b>${label}</b></${tag}>`;
+  const zh=lang==='zh',tile=(attr,icon,label,cls='',tag='button')=>`<${tag} class="${cls}" ${attr}>${obj(icon,46)}<b>${label}</b></${tag}>`,face=(attr,pic,label)=>`<button type="button" ${attr}><img class="x-kitpic" src="./${pic}" alt="" width="46" height="46" loading="lazy"><b>${label}</b></button>`;
   return `<div class="v4-root x-kit" role="group" aria-label="${zh?'全部工具':'Semua alat'}">`
    +tile('data-a="salOpen"','pay',zh?'薪資設定':'Atur gaji')
    +tile('data-a="alEdit"','annual',zh?'特休額度':'Cuti tahunan')
@@ -25,6 +27,10 @@ window.uiFeatureDirectoryHtml=function(){
    +tile('data-a="prefs"','bell',zh?'天氣警報':'Peringatan')
    +tile('href="radar2.html"','umbrella',zh?'立體雷達':'Radar 3D','','a')
    +tile('href="index.html?w=1"','sunset',zh?'今日顯示':'Layar hari ini','','a')
+   +tile('data-ical-open aria-haspopup="dialog"','cal',zh?'手機行事曆':'Kalender HP')
+   +(isAdmin()?'':face('data-wild-open data-tab="now"','wild/f/himantopus-s.webp',zh?'附近動物':'Satwa sekitar'))
+   +face('data-wild-open data-tab="live"','wild/f/platalea-s.webp',zh?'野外直播':'Kamera alam')
+   +(typeof isFxMasterEnabled==='function'&&!isFxMasterEnabled()?'':`<button type="button" data-vista-open="night">${moonTile()}<b>${zh?'今晚星空':'Langit malam'}</b></button>`)
    +tile('data-a="featureGuide"','compass',zh?'功能導覽':'Panduan')
    +tile('data-a="help"','book',zh?'使用說明':'Bantuan')
    +(isAdmin()?tile('data-a="leavesOv"','people',zh?'單位請假':'Cuti unit'):'')
@@ -116,15 +122,17 @@ window.uiLeaveSummaryHtml=function(){
 const rowSwitch=(attr,icon,title,sub,on)=>`<button class="x-row x-switch" ${attr} role="switch" aria-checked="${on}">${obj(icon,44)}<span><strong>${title}</strong><small>${sub}</small></span><i class="x-knob${on?' on':''}" aria-hidden="true"></i></button>`;
 window.natureControlsHtml=function(){
   const zh=lang==='zh',admin=isFxAdminEnabled(),on=admin&&isFxMasterEnabled(),q=WxFx.getQuality(),V=window.MyShiftVista,wx=on&&isFxEnabled('weather'),here=V&&V.thumb?V.thumb():null,all=V&&V.scenes||[];
-  const tiles=(g,able)=>all.filter(s=>s.g===g||g==='w'&&s.k==='day').map(s=>`<button type="button" data-vista-open="${s.k}"${able?'':' disabled'}>${obj(s.icon,44)}<b>${zh?s.zh:s.en}</b></button>`).join('');
-  const kinds=[['weather','wrain','天氣','Cuaca',''],['animals','','生態','Satwa','a'],['seasonal','','花草','Bunga','b']],wild=window.MyShiftWild,near=wild&&wild.hero?wild.hero():null,months=[['4','flower','春天','Semi'],['7','annual','夏天','Kemarau'],['10','mooncake','秋天','Gugur'],['1','tangyuan','冬天','Dingin']];
+  // 每種天氣的小圖是全景裡的真實畫面（北門井仔腳瓦盤鹽田）
+  const pic=k=>{const u='images/scene/t/'+k+'.webp';try{return new URL(u,location.href).href}catch(e){return u}};
+  const tiles=(g,able)=>all.filter(s=>s.g===g||g==='w'&&s.g==='t'&&s.k!=='now').map(s=>`<button type="button" class="x-wt" style="--pic:url('${pic(s.k)}')" data-vista-open="${s.k}"${able?'':' disabled'}>${obj(s.icon,30)}<b>${zh?s.zh:s.en}</b></button>`).join('');
+  const kinds=[['weather','wrain','天氣','Cuaca',''],['animals','','生態','Satwa','a'],['seasonal','','花草','Bunga','b']],wild=window.MyShiftWild,near=wild&&wild.hero?wild.hero():null,year=wild&&wild.seasons?wild.seasons():null,months=[['4','flower','春天','Semi'],['7','annual','夏天','Kemarau'],['10','mooncake','秋天','Gugur'],['1','tangyuan','冬天','Dingin']];
   const master=rowSwitch(`onclick="setUserPref('visualFx',!isFxMasterEnabled())"${admin?'':' disabled'}`,'sunset',zh?'沉浸光景':'Suasana imersif',!admin?(zh?'管理員已停用':'Dinonaktifkan admin'):on?(zh?'光影跟著天氣與季節流動':'Cahaya mengikuti cuaca dan musim'):(zh?'已關閉，輕觸恢復':'Dimatikan; ketuk untuk aktif'),on);
   return `<section class="v4-root x-card x-th" id="ds-more-scene" tabindex="-1"><div class="x-head"><h2>${zh?'光景與劇場':'Suasana & teater'}</h2></div>${master}${!on?'':`
    ${all.length?`<button type="button" class="x-th-hero" data-vista-open="play" data-vista-thumb=""${here?` style="--bg:url('${esc(here.url)}')"`:''}><i class="wet" aria-hidden="true"></i><span class="obj" aria-hidden="true">${obj('typhoon',62)}${obj('wstorm',54)}${obj('wsnow',48)}</span><span class="t"><small>${zh?'氣象劇場':'Teater cuaca'}</small><strong><u data-vista-name>${esc(here?here.name:zh?'你附近的風景':'Tempat sekitar')}</u>${zh?'遇上颱風、大雪和雷雨':' saat topan, salju, dan badai'}</strong></span><span class="go"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>${zh?'全螢幕輪播':'Putar layar penuh'}</span></button>
    <h3>${zh?'挑一種天氣':'Pilih cuaca'}</h3><div class="x-th-reel" role="group" aria-label="${zh?'挑一種天氣':'Pilih cuaca'}">${tiles('w',wx)}</div>
 `:''}
    ${wild&&(isFxEnabled('animals')||isFxEnabled('seasonal'))?`<button type="button" class="x-th-hero x-th-wild" data-wild-open data-wild-hero${near?` style="--bg:url('${esc(near.url)}')"`:''}><span class="t"><small>${zh?'身邊的生命':'Satwa di sekitar'}</small><strong data-wild-names>${esc(near?near.names:zh?'你附近真的被拍到的動物':'Satwa yang difoto di sekitar')}</strong><em>${uiIcon('chevron',16)}${zh?'看牠們':'Lihat'}</em></span></button>
-   <h3>${zh?'其他季節，你附近有誰':'Satwa sekitar di musim lain'}</h3><div class="x-th-four" role="group" aria-label="${zh?'其他季節，你附近有誰':'Satwa sekitar di musim lain'}">${months.map(([m,i,z,id])=>`<button type="button" data-wild-open data-tab="now" data-month="${m}">${obj(i,44)}<b>${zh?z:id}</b></button>`).join('')}</div>`:''}
+   <h3>${zh?'其他季節，你附近有誰':'Satwa sekitar di musim lain'}</h3><div class="x-th-four" role="group" aria-label="${zh?'其他季節，你附近有誰':'Satwa sekitar di musim lain'}">${months.map(([m,i,z,id])=>{const r=year&&year.find(q=>q&&q.m===+m);return`<button type="button" data-wild-open data-tab="now" data-month="${m}" data-season="${m}"${r?` class="x-wt" style="--pic:url('${esc(r.url)}')"`:''}>${obj(i,30)}<b>${zh?z:id}</b><small>${esc(r?r.name:'')}</small></button>`}).join('')}</div><p class="x-th-by" data-season-by>${esc(wild.seasonBy?wild.seasonBy():'')}</p>`:''}
    <h3>${zh?'平常要顯示':'Yang ditampilkan'}</h3><div class="x-th-kinds" role="group" aria-label="${zh?'平常要顯示':'Yang ditampilkan'}">${kinds.map(([k,i,z,id,set])=>{const own=isFxEnabled(k);return `<button type="button" onclick="setUserPref('fxDetail.${k}',!isFxEnabled('${k}'))" role="switch" aria-checked="${own}">${set?`<span class="wl-tile" data-wild-tile="${set}">${own&&wild?wild.tile(set):''}</span>`:obj(i,40)}<b>${zh?z:id}</b><i class="x-knob${own?' on':''}" aria-hidden="true"></i></button>`}).join('')}</div>
    <h3>${zh?'動畫多寡':'Banyaknya animasi'}</h3><div class="x-th-level" role="group" aria-label="${zh?'動畫多寡':'Banyaknya animasi'}">${[['subtle',3,'輕柔','Lembut'],['balanced',7,'自然','Alami'],['rich',13,'沉浸','Imersif']].map(([v,n,z,id])=>`<button type="button" onclick="WxFx.setQuality('${v}');render()" aria-pressed="${q===v}"><span aria-hidden="true">${Array.from({length:n},(_,j)=>`<i style="--x:${(j*61+17)%96}%;--y:${(j*37+9)%84}%"></i>`).join('')}</span><b>${zh?z:id}</b></button>`).join('')}</div>
    <p class="x-th-now" data-nature-evidence role="status"></p>`}

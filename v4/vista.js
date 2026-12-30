@@ -181,6 +181,11 @@ function birds(list,kinds,C){
   const b=list.find(b=>BIRD[b.key]&&!told.has(b.key)&&b.az>C.gaze[0]+C.gaze[2]*.06&&b.az<C.gaze[0]+C.gaze[2]*.94&&b.el>0&&b.el<C.gaze[1]+C.gaze[3]*.95);if(!b)return;told.add(b.key);const n=kinds&&kinds[b.key]||0;
   say(zh()?`${BIRD[b.key][0]}：附近這個月前後有 ${n} 筆紀錄`:`${BIRD[b.key][1]}: ${n} catatan di sekitar pada musim ini`);
 }
+/* 真的雷：在全景裡說一聲是多遠、哪個方向、幾點打的；20 秒最多說一次 */
+let lastBolt=null,boltSaid=-2e4;function bolt(f){
+  if(!ui||!f||f===lastBolt)return;lastBolt=f;const t=performance.now();if(t-boltSaid<2e4||ui.querySelector('.say').classList.contains('on'))return;boltSaid=t;
+  const d=new Date(f.t),at=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'),k=f.km<10?f.km.toFixed(1):Math.round(f.km);say(zh()?`${toward(f.dir)}方 ${k} 公里，${at} 真的打了這一次`:`Petir nyata ${at}, ${k} km arah ${toward(f.dir)}`);
+}
 function starInfo(v){const[n,az,el]=v.split('|');figuresOn=!figuresOn;namesAt=0;say(zh()?`${n}：${toward(+az)}方，仰角 ${el}°${figuresOn?'　已畫出星座':''}`:`${n}: ${toward(+az)}, tinggi ${el}°`)}
 /* 今天頁的「在地之窗」在畫面裡時，讓景點正好落在窗框內 */
 let framed=false,winEl=null;function windowFrame(W,H){
@@ -285,5 +290,5 @@ if(typeof document!=='undefined'&&document.addEventListener){
   let sw=null;document.addEventListener('pointerdown',e=>{const w=e.target.closest&&e.target.closest('[data-vista-window]');sw=w&&!e.target.closest('button,a')?{x:e.clientX,y:e.clientY}:null},{passive:true});
   document.addEventListener('pointerup',e=>{if(!sw)return;const dx=e.clientX-sw.x,dy=e.clientY-sw.y;sw=null;if(Math.abs(dx)>44&&Math.abs(dx)>Math.abs(dy)*1.6)step(dx<0?1:-1);else if(Math.abs(dx)<8&&Math.abs(dy)<8)enter()},{passive:true});
 }
-root.MyShiftVista={skyUrl:k=>BASE+'sky/'+k+'.webp?v='+V,locate,camera,sky,stars,birds,choose,anywhere,start,row,first,photoUrl,enter,step,go:i=>go(i),chip,thumb,scenes:SCENES,get scene(){return scene},get playing(){return!!show},windowHtml,paint,fit:(q,W,H,f)=>fit(q,W,H,f),LIC,licenseUrl:LICURL,home:HOME,get isOpen(){return!!ui},get shown(){return shown},get sites(){return sites},get index(){return at},get framed(){return framed},get ready(){return!!(shown&&skyHave)},_cam:cam};
+root.MyShiftVista={skyUrl:k=>BASE+'sky/'+k+'.webp?v='+V,locate,camera,sky,stars,birds,bolt,choose,anywhere,start,row,first,photoUrl,enter,step,go:i=>go(i),chip,thumb,scenes:SCENES,get scene(){return scene},get playing(){return!!show},windowHtml,paint,fit:(q,W,H,f)=>fit(q,W,H,f),LIC,licenseUrl:LICURL,home:HOME,get isOpen(){return!!ui},get shown(){return shown},get sites(){return sites},get index(){return at},get framed(){return framed},get ready(){return!!(shown&&skyHave)},_cam:cam};
 })(typeof window!=='undefined'?window:globalThis);
