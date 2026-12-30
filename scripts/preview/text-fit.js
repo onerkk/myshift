@@ -15,7 +15,9 @@ window.__fit=(selector='.app-shell')=>{
     for(const[t,e,s]of all){
       if(!t.isConnected)continue;
       let q=lines(t);if(!q.length)continue;
-      if(q[0].top<70||q[q.length-1].bottom>innerHeight-90||q[0].left<0||q[0].right>innerWidth){e.scrollIntoView({block:'center',inline:'nearest'});q=lines(t)}
+      // what lies outside its own scrolling panel is not on screen yet: bring it in before judging
+      let box=null;for(let k=e.parentElement;k&&k!==document.body&&!box;k=k.parentElement)if(/auto|scroll/.test(getComputedStyle(k).overflowY)&&k.scrollHeight>k.clientHeight+2)box=k.getBoundingClientRect();
+      if(q[0].top<Math.max(70,box?box.top:0)||q[q.length-1].bottom>Math.min(innerHeight-90,box?box.bottom:innerHeight)||q[0].left<0||q[0].right>innerWidth){e.scrollIntoView({block:'center',inline:'nearest'});q=lines(t)}
       // cut by a clipping ancestor (a sideways scroller is meant to run on; an ellipsis is a decision, reported separately)
       let a=e,dots=false,done=false,strip=null;
       for(;a&&a!==document.body&&!done;a=a.parentElement){
@@ -29,8 +31,10 @@ window.__fit=(selector='.app-shell')=>{
       if(done)continue;
       const card=(()=>{for(let k=e;k&&k!==document.body;k=k.parentElement){const c=getComputedStyle(k);if(px(c.borderRadius)>=9&&painted(k))return k}return null})();
       if(card&&!(strip&&card.contains(strip))){const r=card.getBoundingClientRect(),q0=q.filter(l=>(l.top+l.bottom)/2>r.top&&(l.top+l.bottom)/2<r.bottom),gap=Math.min(...q0.map(l=>Math.min(r.right-l.right,l.left-r.left)));if(q0.length&&gap<1&&r.width>q[0].width*.7)add('edge',e,s,`${name(card)} ${gap.toFixed(1)}`)}
+      // lines past a "two lines, then an ellipsis" limit are left out on purpose
+      const clamp=(()=>{for(let k=e;k&&k!==document.body;k=k.parentElement)if(getComputedStyle(k).webkitLineClamp!=='none')return k.getBoundingClientRect().bottom;return 1e9})();
       for(const l of q){
-        const y=(l.top+l.bottom)/2;let hit=null;
+        const y=(l.top+l.bottom)/2;let hit=null;if(y>clamp)break;
         for(const f of[.04,.27,.5,.73,.96]){
           const x=l.left+l.width*f;if(x<1||x>innerWidth-1||y<1||y>innerHeight-1)continue;const top=document.elementFromPoint(x,y);
           if(!top||top===e||e.contains(top)||top.contains(e))continue;

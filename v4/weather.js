@@ -200,7 +200,7 @@ function localSkyHtml(){
   const info=[cloud===null?'':(zh?'雲量 ':'Awan ')+Math.round(cloud)+'%',wind===null?'':(compass(bearing,zh)?compass(bearing,zh)+' ':'')+Math.round(wind)+' km/h'].filter(Boolean);
   const detail=info.length?info.join(' · '):fresh?(view.statusLabel||''):d?(zh?'上次資料已過期':'Data kedaluwarsa'):(zh?'等候所在地天氣資料':'Menunggu cuaca setempat');
   const pin='<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M12 21s-6.5-6.1-6.5-11.2a6.5 6.5 0 0 1 13 0C18.5 14.9 12 21 12 21z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="9.8" r="2.3" fill="currentColor"/></svg>';
-  return `<section class="local-sky" aria-label="${zh?'目前天氣與地點':'Cuaca dan lokasi'}"><div class="sky-caption"><button type="button" class="ls-place" onclick="openWxLocation()" aria-label="${esc((town||'')+' '+(zh?'選擇地點':'Pilih lokasi'))}">${pin}<strong>${esc(town||(zh?'選擇地點':'Pilih lokasi'))}</strong>${uiIcon('chevron',13)}</button>${temp!==null?`<button class="ls-now" type="button" data-a="tabWeather" aria-label="${esc((zh?'查看天氣':'Cuaca')+' '+Math.round(temp)+'° '+desc)}"><b>${Math.round(temp)}°</b><em>${esc(desc)}</em></button>`:''}<small>${esc(detail)}</small></div><div class="scene-site" data-vista-chip>${V?V.chip():''}</div></section>`;
+  return `<section class="local-sky" aria-label="${zh?'目前天氣與地點':'Cuaca dan lokasi'}"><div class="sky-caption"><button type="button" class="ls-place" onclick="openWxLocation()" aria-label="${esc((town||'')+' '+(zh?'選擇地點':'Pilih lokasi'))}">${pin}<strong>${esc(town||(zh?'選擇地點':'Pilih lokasi'))}</strong>${uiIcon('chevron',13)}</button>${temp!==null?`<button class="ls-now" type="button" data-a="tabWeather" aria-label="${esc((zh?'查看天氣':'Cuaca')+' '+Math.round(temp)+'° '+desc)}"><b>${Math.round(temp)}°</b><em>${esc(desc)}</em></button>`:''}<small>${esc(detail)}</small></div><div class="scene-site"><span data-wild-chip>${window.MyShiftWild?MyShiftWild.chip():''}</span><span data-vista-chip>${V?V.chip():''}</span></div></section>`;
 }
 window.rCal=function(){
   const zh=lang==='zh',opt=f=>typeof f==='function'?f():'';let content='';
@@ -210,7 +210,7 @@ window.rCal=function(){
   }else if(UI_TAB==='weather'){
     content=`${opt(window.wxAlertHtml)}${wxHtml()}<button type="button" class="v4-root x-card x-row x-solo" data-a="prefs">${obj('bell',44,uiIcon('bell',22))}<span><strong>${zh?'天氣與警報設定':'Pengaturan cuaca'}</strong><small>${zh?'選擇要提醒的災防與天氣項目':'Pilih peringatan yang ingin diterima'}</small></span>${uiIcon('chevron',16)}</button>${opt(window.notifyCtaHtml)}`;
   }else if(UI_TAB==='more'){
-    content=`${fbBarHtml()}${uiMoreHtml(S.yr,S.mo)}<p class="app-version">${t('app')} · v468</p>`;
+    content=`${fbBarHtml()}${uiMoreHtml(S.yr,S.mo)}<p class="app-version">${t('app')} · v469</p>`;
   }else{
     content=uiTodayPageHtml();
   }

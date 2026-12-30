@@ -169,7 +169,9 @@ function drawLine(){
 }
 
 /* ── 點地圖看別的地方 ── */
-view.ontap=(x,z)=>{if(Math.max(Math.abs(x),Math.abs(z))>1.35)return;const w=[x,z];if(view.me&&!probe&&Math.hypot(x-view.me[0],z-view.me[1])<view.cam.d*.03)return openSheet();probe={w,town:townAt(w),ll:R.toLL(x,z)};since=Date.now();setTimeout(refreshAnswer,3600);view.setPin(w);loadGround(probe.ll);const p=$('pinAt');p.classList.remove('drop');void p.offsetWidth;p.classList.add('drop');hint();head();showMotion();refreshAnswer();
+/* 從班表點進來時手快點了兩下，第二下會落在剛打開的地圖上，變成「海上這一點」。畫面出現後 1.1 秒內的點擊不算 */
+let shownAt=performance.now();addEventListener('pageshow',()=>{shownAt=performance.now()});
+view.ontap=(x,z)=>{if(performance.now()-shownAt<1100||Math.max(Math.abs(x),Math.abs(z))>1.35)return;const w=[x,z];if(view.me&&!probe&&Math.hypot(x-view.me[0],z-view.me[1])<view.cam.d*.03)return openSheet();probe={w,town:townAt(w),ll:R.toLL(x,z)};since=Date.now();setTimeout(refreshAnswer,3600);view.setPin(w);loadGround(probe.ll);const p=$('pinAt');p.classList.remove('drop');void p.offsetWidth;p.classList.add('drop');hint();head();showMotion();refreshAnswer();
   // 選到的點若被面板遮住，移到看得見的範圍中央
   const s=view.project(x,0,z);if(s&&(s[1]<view.pads.t+40||s[1]>innerHeight-view.pads.b-20))view.fly({x,z},500)};
 $('probeClose').onclick=()=>{probe=null;view.setPin(null);head();showMotion();refreshAnswer();if(view.me)goMe(900)};

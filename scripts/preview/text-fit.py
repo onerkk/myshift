@@ -11,6 +11,7 @@ page=lambda t:f"UI_TAB='{t}';render()"
 # 六種官方警特報同時出現、每一句都用最長的寫法
 WARN='''const t=Date.now(),w=(kind,at,rank,color,title,o={})=>({kind,at,rank,color,title,names:[],criteria:'24小時累積雨量達350毫米以上或3小時累積雨量達200毫米以上',body:'受東北季風及華南雲雨區影響，臺南市、高雄市山區有局部大雨或豪雨發生的機率。',advice:'山區請慎防坍方、落石及溪水暴漲，低窪地區請慎防積水。',from:t-36e5,to:t+30*36e5,sent:t,id:kind,origin:kind,county:'臺南市',town:'鹽水區',...o});
  wxData.positionAt=t;localWarnings={lat:wxData.lat,lon:wxData.lon,county:'臺南市',town:'鹽水區',checkedAt:t,known:[],list:[w('storm','here',2,'橙','雷雨即時訊息',{criteria:''}),w('heavyRain','here',4,'紅','超大豪雨特報'),w('strongWind','here',2,'橙','陸上強風特報',{criteria:'平均風9級以上或陣風11級以上'}),w('cold','county',1,'黃','低溫特報',{names:['山區']}),w('fog','here',1,'黃','濃霧特報',{criteria:''}),w('heat','other',2,'橙','高溫資訊',{names:['玉井區','楠西區','南化區','左鎮區','大內區','山上區','官田區','六甲區']})]};'''
+WILD=page('today')+";MyShiftWild.open({tab:'%s'})"
 SCREENS=[('today',page('today'),'.app-shell'),('calendar',page('calendar'),'.app-shell'),('people',"UI_CAL_VIEW='people';"+page('calendar'),'.app-shell'),('agenda',"UI_CAL_VIEW='agenda';"+page('calendar'),'.app-shell'),('month',"UI_CAL_VIEW='month';"+page('calendar'),None),
  ('pay',page('pay')+";setTimeout(()=>document.querySelectorAll('.v4-pay details').forEach(d=>d.open=true),500)",'.app-shell'),('weather',page('weather'),'.app-shell'),('alerts',WARN+page('weather')+";setTimeout(()=>document.querySelectorAll('.v4-alert-more').forEach(d=>d.open=true),300)",'.v4-alerts'),('alerts-off',"localWarnings=null;render()",None),('more',page('more'),'.app-shell'),
  ('day',"S.yr=2026;S.mo=12;S.modal={y:2026,m:12,d:24};"+page('calendar'),'#mr'),('day-off',"S.modal={y:2026,m:12,d:26};render()",'#mr'),('close-day',"S.modal=null;render()",None),
@@ -20,6 +21,7 @@ SCREENS=[('today',page('today'),'.app-shell'),('calendar',page('calendar'),'.app
  ('help',page('more')+";S.showH=true;render();setTimeout(()=>document.querySelectorAll('.x-help details').forEach(d=>d.open=true),500)",'#mr,.modal-bg'),('fresh3',None,None),
  ('hourly',"showWxDetail()",'.wx-detail'),('fresh4',None,None),('tide',TIDE,'.wx-detail'),('fresh5',None,None),
  ('finder',page('today')+";setTimeout(()=>document.querySelector('[data-find]').click(),400)",'dialog[open]'),('fresh6',None,None),('place',"openWxLocation()",'#wx-location-dialog'),('fresh7',None,None),
+ ('wild',WILD%'now','dialog.wl-view'),('wild-month',"document.querySelector('.wl-view [data-w=when]').click()",'dialog.wl-view'),('wild-bloom',"document.querySelector('[data-tab=bloom]').click()",'dialog.wl-view'),('wild-new',"document.querySelector('[data-tab=new]').click()",'dialog.wl-view'),('wild-live',"document.querySelector('[data-tab=live]').click()",'dialog.wl-view'),('fresh9',None,None),
  ('share',"MyShiftShare.open(2026,12)",'.share-sheet'),('fresh8',None,None),('annual',"UI_TAB='pay';render();setTimeout(()=>document.querySelector('.v4-al').click(),400)",'dialog[open],.modal-bg,.v4-dlg')]
 async def main():
     async with async_playwright() as p:
@@ -31,7 +33,7 @@ async def main():
                 u=r.request.url
                 if '/vendor/firebase/' in u: return await r.fulfill(body=stub if "app-compat" in u else "",content_type="application/javascript")
                 return await (r.continue_() if u.startswith(('http://localhost:8765','data:','blob:')) else r.abort())
-            await pg.route("**/*",rt);await pg.add_init_script(path=ROOT+"/seed.js");await pg.clock.set_fixed_time("2026-12-24T10:30:00+08:00")
+            await pg.route("**/*",rt);await pg.add_init_script(path=ROOT+"/seed.js");await pg.add_init_script(path=ROOT+"/wild-fixture.js");await pg.clock.set_fixed_time("2026-12-24T10:30:00+08:00")
             async def load(L):
                 await pg.goto("http://localhost:8765/index.html");await pg.wait_for_timeout(2200);await pg.evaluate(open(ROOT+"/fixture.js").read());await pg.evaluate(open(ROOT+"/text-fit.js").read()+";0");await pg.evaluate(f"lang='{L}';{PAY}render()")
             for L in LANGS:
@@ -41,7 +43,7 @@ async def main():
                     if js is None:
                         if not ONLY: await load(L)
                         continue
-                    if ONLY and sel and name not in('today','calendar','people','agenda','pay','weather','alerts','more'): await load(L)
+                    if ONLY and sel and name not in('today','calendar','people','agenda','pay','weather','alerts','more') and name[:5]!='wild-': await load(L)
                     try: await pg.evaluate("()=>{"+js+"}")
                     except Exception as e: print(W,L,name,'could not open:',str(e)[:160]);continue
                     if not sel: continue

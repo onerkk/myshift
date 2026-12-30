@@ -44,7 +44,7 @@ def main(src):
         if i: rows.append(rowof(s,i))
         if n%20==19: json.dump(B,open(BAKE,'w'));print(n+1,len(rows),flush=True)
     json.dump(B,open(BAKE,"w"))
-    keep={r[0]+'.webp' for r in rows}|{'lagoon.webp'}
+    keep={r[0]+'.webp' for r in rows}
     for f in os.listdir(OUT+'m'):
         if f not in keep: os.remove(OUT+'m/'+f)
     stamp=int(hashlib.md5(b''.join(open(OUT+'m/'+f,'rb').read() for f in sorted(os.listdir(OUT+'m')))).hexdigest()[:7],16)
@@ -64,6 +64,4 @@ if __name__=='__main__' and len(sys.argv)>2:
 elif __name__=='__main__':
     import glob
     for f in glob.glob('/home/claude/pano/bake[0-9].json'): B.update(json.load(open(f)))
-    if not os.path.exists(OUT+'m/lagoon.webp'):
-        import bake;b=cv2.imread('/home/claude/myshift/images/atmosphere/lagoon-day.webp');o,i,m=bake.bake(b);print('lagoon',i,b.shape);cv2.imwrite(OUT+'m/lagoon.webp',o,[cv2.IMWRITE_WEBP_QUALITY,60])
     main(sys.argv[1])

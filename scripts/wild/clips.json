@@ -1,0 +1,342 @@
+{
+ "platalea": {
+  "sci": "Platalea minor",
+  "src": "/home/claude/eco/fl/51846253729.mp4",
+  "t": 2.0,
+  "d": 9,
+  "box": [
+   0.315,
+   0.53,
+   0.27
+  ]
+ },
+ "egretta": {
+  "sci": "Egretta garzetta",
+  "src": "/home/claude/eco/alex/54908840205.mp4",
+  "t": 14,
+  "d": 9
+ },
+ "alba": {
+  "sci": "Ardea alba",
+  "src": "/home/claude/eco/alex/55088492550.mp4",
+  "t": 12,
+  "d": 9
+ },
+ "cinerea": {
+  "sci": "Ardea cinerea",
+  "src": "/home/claude/eco/alex/52858454299.mp4",
+  "t": 8,
+  "d": 9
+ },
+ "nycticorax": {
+  "sci": "Nycticorax nycticorax",
+  "src": "/home/claude/eco/ob/722217.mp4",
+  "t": 10,
+  "d": 9,
+  "fill": 0.62
+ },
+ "gorsachius": {
+  "sci": "Gorsachius melanolophus",
+  "src": "/home/claude/eco/fl/17353325204.mp4",
+  "t": 46,
+  "d": 8
+ },
+ "himantopus": {
+  "sci": "Himantopus himantopus",
+  "src": "/home/claude/eco/ob/724623.mp4",
+  "t": 4,
+  "d": 9,
+  "fill": 0.62
+ },
+ "recurvirostra": {
+  "sci": "Recurvirostra avosetta",
+  "src": "/home/claude/eco/ob/722825.mp4",
+  "t": 285,
+  "d": 8,
+  "fill": 0.62
+ },
+ "hydrophasianus": {
+  "sci": "Hydrophasianus chirurgus",
+  "src": "/home/claude/eco/fl/49613111403.mp4",
+  "t": 20,
+  "d": 9
+ },
+ "gallinula": {
+  "sci": "Gallinula chloropus",
+  "src": "/home/claude/eco/fl/51981202456.mp4",
+  "t": 8,
+  "d": 9,
+  "min": 0.34
+ },
+ "fulica": {
+  "sci": "Fulica atra",
+  "src": "/home/claude/eco/fl/51846639965.mp4",
+  "t": 14,
+  "d": 8,
+  "min": 0.3
+ },
+ "tachybaptus": {
+  "sci": "Tachybaptus ruficollis",
+  "src": "/home/claude/eco/alex/52602575342.mp4",
+  "t": 3,
+  "d": 9
+ },
+ "phalacrocorax": {
+  "sci": "Phalacrocorax carbo",
+  "src": "/home/claude/eco/alex/54798757549.mp4",
+  "t": 4,
+  "d": 9,
+  "box": [
+   0.66,
+   0.5,
+   0.4
+  ]
+ },
+ "spatula": {
+  "sci": "Spatula clypeata",
+  "src": "/home/claude/eco/alex/54408708223.mp4",
+  "t": 13,
+  "d": 8,
+  "min": 0.3
+ },
+ "crecca": {
+  "sci": "Anas crecca",
+  "src": "/home/claude/eco/alex/54306765893.mp4",
+  "t": 6,
+  "d": 8,
+  "min": 0.4
+ },
+ "acuta": {
+  "sci": "Anas acuta",
+  "src": "/home/claude/eco/alex/53253751108.mp4",
+  "t": 2,
+  "d": 9,
+  "min": 0.36
+ },
+ "penelope": {
+  "sci": "Mareca penelope",
+  "src": "/home/claude/eco/alex/52659055297.mp4",
+  "t": 4,
+  "d": 9,
+  "min": 0.3
+ },
+ "totanus": {
+  "sci": "Tringa totanus",
+  "src": "/home/claude/eco/alex/55564266842.mp4",
+  "t": 3,
+  "d": 9
+ },
+ "nebularia": {
+  "sci": "Tringa nebularia",
+  "src": "/home/claude/eco/alex/54305645457.mp4",
+  "t": 4,
+  "d": 9
+ },
+ "alpina": {
+  "sci": "Calidris alpina",
+  "src": "/home/claude/eco/alex/53526846660.mp4",
+  "t": 12,
+  "d": 9
+ },
+ "limosa": {
+  "sci": "Limosa limosa",
+  "src": "/home/claude/eco/alex/55224456312.mp4",
+  "t": 8,
+  "d": 9
+ },
+ "interpres": {
+  "sci": "Arenaria interpres",
+  "src": "/home/claude/eco/alex/54168587594.mp4",
+  "t": 12,
+  "d": 9
+ },
+ "hypoleucos": {
+  "sci": "Actitis hypoleucos",
+  "src": "/home/claude/eco/alex/54733981383.mp4",
+  "t": 4,
+  "d": 9
+ },
+ "gallinago": {
+  "sci": "Gallinago gallinago",
+  "src": "/home/claude/eco/alex/52560115613.mp4",
+  "t": 3,
+  "d": 9
+ },
+ "squatarola": {
+  "sci": "Pluvialis squatarola",
+  "src": "/home/claude/eco/alex/54887873598.mp4",
+  "t": 16,
+  "d": 9
+ },
+ "sanderling": {
+  "sci": "Calidris alba",
+  "src": "/home/claude/eco/alex/54813349885.mp4",
+  "t": 4,
+  "d": 9
+ },
+ "arquata": {
+  "sci": "Numenius arquata",
+  "src": "/home/claude/eco/alex/55565420768.mp4",
+  "t": 4,
+  "d": 9
+ },
+ "phaeopus": {
+  "sci": "Numenius phaeopus",
+  "src": "/home/claude/eco/alex/52288529959.mp4",
+  "t": 24,
+  "d": 9
+ },
+ "passer": {
+  "sci": "Passer montanus",
+  "src": "/home/claude/eco/ob/725627.mp4",
+  "t": 8,
+  "d": 8,
+  "fill": 0.6
+ },
+ "motacilla": {
+  "sci": "Motacilla alba",
+  "src": "/home/claude/eco/alex/55225457381.mp4",
+  "t": 6,
+  "d": 8
+ },
+ "motcinerea": {
+  "sci": "Motacilla cinerea",
+  "src": "/home/claude/eco/alex/52265185879.mp4",
+  "t": 2,
+  "d": 8
+ },
+ "peregrinus": {
+  "sci": "Falco peregrinus",
+  "src": "/home/claude/eco/alex/54836659644.mp4",
+  "t": 4,
+  "d": 9
+ },
+ "pandion": {
+  "sci": "Pandion haliaetus",
+  "src": "/home/claude/eco/alex/53656990288.mp4",
+  "t": 2,
+  "d": 9,
+  "step": 0.35,
+  "smooth": 0.6,
+  "min": 0.2
+ },
+ "tinnunculus": {
+  "sci": "Falco tinnunculus",
+  "src": "/home/claude/eco/ob/724346.mp4",
+  "t": 0.3,
+  "d": 9,
+  "fill": 0.8
+ },
+ "atthis": {
+  "sci": "Alcedo atthis",
+  "src": "/home/claude/eco/alex/55089196879.mp4",
+  "t": 10,
+  "d": 9,
+  "fill": 0.4,
+  "hold": 1
+ },
+ "otus": {
+  "sci": "Otus lettia",
+  "src": "/home/claude/eco/fl/52625178033.mp4",
+  "t": 4,
+  "d": 9,
+  "box": [
+   0.42,
+   0.56,
+   0.44
+  ]
+ },
+ "hipposideros": {
+  "sci": "Hipposideros armiger",
+  "src": "/home/claude/eco/fl/49962818403.mp4",
+  "t": 2,
+  "d": 9,
+  "box": [
+   0.42,
+   0.5,
+   0.45
+  ]
+ },
+ "xeruca": {
+  "sci": "Xeruca formosensis",
+  "src": "/home/claude/eco/fl/52757765880.mp4",
+  "t": 20,
+  "d": 9,
+  "fill": 0.5
+ },
+ "psilopogon": {
+  "sci": "Psilopogon nuchalis",
+  "src": "/home/claude/eco/fl/49613850597.mp4",
+  "t": 1,
+  "d": 9
+ },
+ "hypothymis": {
+  "sci": "Hypothymis azurea",
+  "src": "/home/claude/eco/fl/51160210992.mp4",
+  "t": 10,
+  "d": 8,
+  "box": [
+   0.66,
+   0.5,
+   0.369
+  ]
+ },
+ "butorides": {
+  "sci": "Butorides striata",
+  "src": "/home/claude/eco/fl/53245684078.mp4",
+  "t": 4,
+  "d": 9,
+  "box": [
+   0.685,
+   0.53,
+   0.27
+  ]
+ },
+ "thaiwanus": {
+  "sci": "Papilio thaiwanus",
+  "src": "/home/claude/eco/fl/54574985881.mp4",
+  "t": 2,
+  "d": 8
+ },
+ "mecopoda": {
+  "sci": "Mecopoda elongata",
+  "src": "/home/claude/eco/fl/53131868871.mp4",
+  "t": 1,
+  "d": 8
+ },
+ "pieris": {
+  "sci": "Pieris rapae",
+  "src": "/home/claude/eco/alex/54726533696.mp4",
+  "t": 2,
+  "d": 8
+ },
+ "dubius": {
+  "sci": "Thinornis dubius",
+  "src": "/home/claude/eco/fl/52511175886.mp4",
+  "t": 0.2,
+  "d": 5.6,
+  "box": [
+   0.455,
+   0.585,
+   0.25
+  ]
+ },
+ "vanellus": {
+  "sci": "Vanellus vanellus",
+  "src": "/home/claude/eco/alex/54193929866.mp4",
+  "t": 2,
+  "d": 9,
+  "box": [
+   0.585,
+   0.6,
+   0.36
+  ]
+ },
+ "ridibundus": {
+  "sci": "Chroicocephalus ridibundus",
+  "src": "/home/claude/eco/alex/51534425737.mp4",
+  "t": 4,
+  "d": 9,
+  "min": 0.3
+ }
+}

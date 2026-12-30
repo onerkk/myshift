@@ -11,3 +11,9 @@
 7. `qa.py`：把每張換上新天空，依可疑程度排序，再人工看過一次。
 
 加景點：把照片與座標加進清單後重跑 5～7，再執行 `node --test tests/vista.test.cjs`（檢查遮罩、作者、授權、檔案位址）與 `node scripts/update-shell.cjs`。
+
+## 天空（v469）
+
+`sky-match.py` 找出每張舊天空對應的 Poly Haven 原圖與方位；`hdrcrop.c`（`gcc -O2 -o hdrcrop hdrcrop.c`）從 16K HDR 只解出需要的列；`sky-hd.py` 對齊、沿用原本的色調，輸出 2048 與 3072（`-hd`）兩種。`sky-hd.py` 會 `import crop`，執行前把 `sky-crop.py` 複製成 `crop.py`。
+
+`stars.json`：HYG 星表取 4.75 等以上，每顆 6 位元組（赤經、赤緯各 16 位元，星等、色指數各 8 位元），星座連線取自 d3-celestial，中文星名人工對照。位置正確性由 `tests/heaven.test.cjs` 拿 astropy 的結果核對。

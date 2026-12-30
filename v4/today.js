@@ -107,6 +107,6 @@ window.uiUpcomingEventsHtml=function(y,m){
 };
 window.uiTodayPageHtml=()=>{
   const opt=f=>typeof f==='function'?f():'';
-  return uiTodayHeroHtml()+opt(window.wxAlertHtml)+uiShiftWeatherHtml()+uiDayFocusHtml()+uiQuickToolsHtml()+uiWeekStripHtml()+`<section class="v4-root x-list">${uiPayPreviewHtml(TY,TM)}</section>`+uiUpcomingEventsHtml(TY,TM)+uiAtmosphereSceneHtml()+opt(window.notifyCtaHtml);
+  return uiTodayHeroHtml()+opt(window.wxAlertHtml)+uiShiftWeatherHtml()+uiDayFocusHtml()+uiQuickToolsHtml()+uiWeekStripHtml()+(window.MyShiftWild?MyShiftWild.card():'')+`<section class="v4-root x-list">${uiPayPreviewHtml(TY,TM)}</section>`+uiUpcomingEventsHtml(TY,TM)+uiAtmosphereSceneHtml()+opt(window.notifyCtaHtml);
 };
 })();

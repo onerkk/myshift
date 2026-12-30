@@ -213,13 +213,13 @@ html body.v4 .v4-setup #unitSel:disabled {opacity:1;background:#263957!important
 html body.v4 .v4-setup>.v4-setup-card.ds-annual {padding-block:4px}
 /* Theme and weather choices reuse the same local skies as the live stage. */
 html body.v4 #ds-more-appearance .v4-seg button {
-  --ds-sky:url('../images/atmosphere/lagoon-overcast.webp');
+  --ds-sky:url('../images/scene/plate-overcast.webp');
   position:relative;overflow:hidden;isolation:isolate;color:white!important;
   min-height:78px;border-color:#c8f1ff44;text-shadow:0 1px 3px #000b;
   background:#122945!important;
 }
-html body.v4 #ds-more-appearance .v4-seg button:nth-child(2) {--ds-sky:url('../images/atmosphere/lagoon-day.webp')}
-html body.v4 #ds-more-appearance .v4-seg button:nth-child(3) {--ds-sky:url('../images/atmosphere/lagoon-night.webp')}
+html body.v4 #ds-more-appearance .v4-seg button:nth-child(2) {--ds-sky:url('../images/scene/plate-day.webp')}
+html body.v4 #ds-more-appearance .v4-seg button:nth-child(3) {--ds-sky:url('../images/scene/plate-night.webp')}
 html body.v4 #ds-more-appearance .v4-seg button::before {
   content:'';position:absolute;inset:0;z-index:-1;
   background:linear-gradient(#10203d55,#0a122ccd),var(--ds-sky) center 42%/cover;

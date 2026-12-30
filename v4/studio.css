@@ -57,7 +57,7 @@ html body.studio .sky-caption .ls-now{align-items:center;gap:9px;margin:0}
 html body.studio .sky-caption .ls-now b{font:500 clamp(2.7rem,11.8vw,3.55rem)/1 var(--v4-num);letter-spacing:-.065em}
 html body.studio .sky-caption .ls-now em{font-size:.94rem;line-height:1.24}
 html body.studio .app-shell .sky-caption small{font-size:.785rem;letter-spacing:.015em;color:#eaf5ff;line-height:1.35;opacity:1}
-html body.v4.studio .app-shell[data-screen] .local-sky .scene-site{bottom:25px;right:var(--margin)}
+html body.v4.studio .app-shell[data-screen] .local-sky .scene-site{bottom:21px;right:var(--margin)}
 /* Finder shelf and two-state density control */
 html body.v4.studio .shift-tools{
  gap:6px;margin:5px var(--margin) 12px;padding:3px 5px 3px 6px;border-radius:19px;

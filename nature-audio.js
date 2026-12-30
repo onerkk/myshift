@@ -2,7 +2,7 @@
    Asset provenance and edits: audio/nature/ATTRIBUTION.md. */
 (function(root){
   'use strict';
-  const files={rain:'rain.mp3',wind:'wind.mp3',leaves:'leaves.mp3',birds:'birds.mp3',crickets:'crickets.mp3',thunder:'thunder.mp3',click:'click.mp3',hail:'hail.mp3',iceImpact:'hail-impact.mp3',quake:'quake.mp3',rumble:'rumble.mp3'};
+  const files={rain:'rain.mp3',wind:'wind.mp3',thunder:'thunder.mp3',click:'click.mp3',hail:'hail.mp3',iceImpact:'hail-impact.mp3',quake:'quake.mp3',rumble:'rumble.mp3'};
   root.NatureAudio={create:function(){
     let context=null,master=null,buttonBus=null,scene={season:null,wind:0},buttonVolume=.45,mode='none',muted=true,unlocked=false,revision=0,lastThunder=-Infinity,lastClick=-Infinity,status='muted',volume=.3;
     const cache=new Map(),decoded=new Set(),loops=new Map(),oneshots=new Set(),tails=new Set();
@@ -49,20 +49,34 @@
     }
     function desired(){
       if(mode==='none')return {};
-      const weather=allowed('weather'),animal=allowed('animals')&&scene.animalsEligible!==false,seasonal=allowed('seasonal'),night=typeof scene.night==='boolean'?scene.night:new Date().getHours()<5||new Date().getHours()>=19;
+      const weather=allowed('weather');
       if(weather&&mode==='earthquake')return {quake:.22,rumble:.4};
       if(weather&&mode==='hail')return {hail:.57,wind:.12};
       if(weather&&mode==='typhoon')return {rain:.6,wind:.6};
       if(weather&&mode==='drizzle')return {rain:.19};
       if(weather&&['rain','heavy','storm'].includes(mode))return Object.assign({rain:mode==='rain'?.45:.68},mode==='storm'?{wind:.25}:mode==='heavy'?{wind:.16}:{});
       if(weather&&['wind','cold','fog','snow'].includes(mode))return {wind:mode==='wind'?.48:mode==='fog'?.06:mode==='snow'?.12:.19};
-      const month=new Date().getMonth()+1,season=scene.season||(month>=3&&month<=5?'spring':month>=6&&month<=8?'summer':month>=9&&month<=11?'autumn':'winter');
-      const out={};if(animal&&(!night||season!=='winter'))out[night?'crickets':'birds']=night?.16:.2;
-      if(seasonal&&season==='autumn')out.leaves=.19;
+      const out={};
       if(weather&&scene.wind>=18)out.wind=.12;
       return out;
     }
+    /* v469 動物的聲音：只放「現在附近名單上真的有」的物種，每一段都是實地錄音（MyShiftWild.voices）。
+       遠的小聲、高音少；左右位置每次不同；下雨、颱風時牠們也不叫。 */
+    let callTimer=0,lastCall=0;const calls=new Map();
+    const callable=()=>!muted&&permitted()&&allowed('animals')&&!!context&&context.state==='running'&&!document.hidden&&!['rain','heavy','storm','typhoon','hail','snow','earthquake'].includes(mode);
+    const nextCall=wait=>{clearTimeout(callTimer);callTimer=setTimeout(playCall,wait)};
+    function playCall(){
+      callTimer=0;if(!callable())return;const W=root.MyShiftWild,list=W&&W.voices&&!W.isOpen?W.voices().filter(v=>v.id!==lastCall):[];nextCall(8000+Math.random()*15000);if(!list.length)return;
+      let r=Math.random()*list.reduce((n,v)=>n+Math.sqrt(v.n||1),0),pick=list[0];for(const v of list){r-=Math.sqrt(v.n||1);if(r<=0){pick=v;break}}
+      lastCall=pick.id;const ticket=revision;
+      if(!calls.has(pick.url)){const job=fetch('./'+pick.url).then(x=>{if(!x.ok)throw Error('call '+x.status);return x.arrayBuffer()}).then(b=>context.decodeAudioData(b));calls.set(pick.url,job);job.catch(()=>calls.delete(pick.url));if(calls.size>8)calls.delete(calls.keys().next().value)}
+      calls.get(pick.url).then(buffer=>{if(ticket!==revision||!callable())return;
+        const node=context.createBufferSource(),gain=context.createGain(),far=context.createBiquadFilter(),near=Math.random(),pan=context.createStereoPanner?context.createStereoPanner():null;
+        node.buffer=buffer;far.type='lowpass';far.frequency.value=2600+near*8200;gain.gain.value=.10+.30*near*near;node.connect(far);far.connect(gain);if(pan){pan.pan.value=(Math.random()*2-1)*.85;gain.connect(pan);pan.connect(master)}else gain.connect(master);
+        oneshots.add(node);node.onended=()=>{oneshots.delete(node);for(const x of[node,far,gain,pan])if(x)x.disconnect()};node.start()}).catch(()=>{});
+    }
     function refresh(){
+      if(callable()){if(!callTimer)nextCall(1600)}else{clearTimeout(callTimer);callTimer=0}
       if(!context||!unlocked){announce(muted?'muted':'waiting');return}
       if(muted||!permitted()||document.hidden){stopAll();master.gain.value=0;announce(muted||!permitted()?'muted':'paused');return}
       if(context.state!=='running'){announce('waiting');return}
@@ -70,7 +84,7 @@
       for(const [key,voice] of loops)if(!(key in wanted)||voice.amount!==wanted[key]){dispose(voice,true);loops.delete(key)}
       master.gain.cancelScheduledValues(context.currentTime);master.gain.setTargetAtTime(volume,context.currentTime,.3);
       for(const [key,amount] of Object.entries(wanted))if(!loops.has(key))loop(key,amount);
-      if(!Object.keys(wanted).length)announce('quiet');else if([...loops.values()].some(v=>v.nodes.size))announce('ready');
+      if(!Object.keys(wanted).length)announce(allowed('animals')&&root.MyShiftWild&&root.MyShiftWild.voices&&root.MyShiftWild.voices().length?'ready':'quiet');else if([...loops.values()].some(v=>v.nodes.size))announce('ready');
     }
     function toggle(){
       if(!permitted()){muted=true;stopAll();announce('muted');return}

@@ -1,7 +1,7 @@
 /* v343 (stage 3: Taiwan ecology via nature-taiwan.js, all effects on the front plane) / v342 sky-gl / v341 atmosphere engine.
    Observed/modelled weather, solar geometry and season drive one scene:
    background plate (behind the app) + foreground particles (in front, text masked).
-   Everything is local, offline-safe, sprite based; no per-frame gradient or filter
+   Rain, snow, hail and glass are simulated here; places, sky, stars and animals are real (sky-gl.js, v4/vista.js, v4/heaven.js, v4/wings.js)
    allocation; adaptive frame budget so a weak phone degrades instead of hanging.
    No weather API, account data, or pay state is written by this module. */
 (function(root){
@@ -80,51 +80,11 @@
     const step=clamp(known(dt)?Number(dt):0,0,.1)*speed*.003;
     return {x:Math.abs(x)<1e-8?0:x,z:Math.abs(z)<1e-8?0:z,step};
   }
-  function actorPose(kind,index,t,W,H,wind=0){
-    if(kind==='bird'){
-      const progress=((t+index*13)%(31+index*7))/(31+index*7);
-      return {x:progress*(W+100)-50,y:H*(.17+index*.13)+Math.sin(t*.35+index)*16,
-        fold:.38+.62*Math.abs(Math.sin(t*5.2+index)),bank:.10*Math.sin(t*.55+index),size:32+index*6};
-    }
-    const period=36+index*9,progress=((t+index*17)%period)/period;
-    const heading=index%2?-1:1,phase=t*(.72+index*.09)+index*2.3;
-    const depth=.5+.5*Math.sin(t*.24+index*2.1);
-    const drift=Math.sin(phase)*Math.min(30,W*.06)+Math.sin(phase*.43)*clamp(wind*.32,0,12);
-    const x=(heading>0?progress:1-progress)*(W+128)-64+drift;
-    const y=H*(.30+index*.19)+Math.sin(phase*.68)*H*.052+Math.sin(phase*2.1)*5;
-    const climb=Math.cos(phase*.68)*H*.052*.68+Math.cos(phase*2.1)*10.5;
-    const bank=heading*clamp(climb*.012,-.46,.46);
-    const beat=t*(3.6+index*.41)+.65*Math.sin(phase*1.15);
-    const glide=Math.max(0,Math.sin(phase*.53))**5;
-    const fold=(.5-.5*Math.cos(beat*TAU))*(1-.8*glide);
-    return {x,y,bank,fold,heading,size:24+15*depth,alpha:.70+.24*depth};
 
-  }
+  // 沒有 WebGL 時的底圖：台南北門井仔腳瓦盤鹽田的實景照片（來源見 images/scene/ATTRIBUTION.md），天空是實拍
+  const PLATES=Object.fromEntries(['day','night','overcast','storm'].map(k=>[k,`images/scene/plate-${k}.webp`]));
 
-  // ---- sprite store: every bitmap is decoded once and shrunk to a small canvas ----
-  const SPRITES={
-    'cloud-0':['images/fx/cloud/cloud-01.png',512],'cloud-1':['images/fx/cloud/cloud-02.png',512],'cloud-2':['images/fx/cloud/cloud-03.png',512],
-    'sun-0':['images/fx/sun/sun-01.png',256],'sun-1':['images/fx/sun/sun-02.png',256],'sun-2':['images/fx/sun/sun-03.png',256],
-    'bolt-0':['images/fx/lightning/bolt-01.png',512],'bolt-1':['images/fx/lightning/bolt-02.png',512],'bolt-2':['images/fx/lightning/bolt-03.png',512],'bolt-3':['images/fx/lightning/bolt-04.png',512],
-    'snow-0':['images/fx/frost/snow-01.png',48],'snow-1':['images/fx/frost/snow-02.png',48],'snow-2':['images/fx/frost/snow-03.png',48],'snow-3':['images/fx/frost/snow-04.png',48],
-    'blossom-0':['images/fx/blossom/blossom-01.png',64],'blossom-1':['images/fx/blossom/blossom-02.png',64],'blossom-2':['images/fx/blossom/blossom-03.png',64],'blossom-3':['images/fx/blossom/blossom-04.png',64],'blossom-4':['images/fx/blossom/blossom-05.png',64],'blossom-5':['images/fx/blossom/blossom-06.png',64],
-    'maple-0':['images/fx/maple/maple-01.png',96],'maple-1':['images/fx/maple/maple-02.png',96],'maple-2':['images/fx/maple/maple-03.png',96],'maple-3':['images/fx/maple/maple-04.png',96],
-    'debris-0':['images/fx/debris/leaf-01.png',80],'debris-1':['images/fx/debris/leaf-02.png',80],'debris-2':['images/fx/debris/leaf-03.png',96],
-    'pleaf-0':['images/fx/pleaf/leaf-01.png',200],'pleaf-1':['images/fx/pleaf/leaf-02.png',200],'pleaf-2':['images/fx/pleaf/leaf-03.png',200],
-    'flower-0':['images/fx/flower/flower-01.png',120],'flower-1':['images/fx/flower/flower-02.png',120],'flower-2':['images/fx/flower/flower-03.png',120],'flower-3':['images/fx/flower/flower-04.png',120],
-    'monarch-0':['images/fx/butterfly/monarch-01.png',112],'monarch-1':['images/fx/butterfly/monarch-02.png',112],'monarch-2':['images/fx/butterfly/monarch-03.png',112],'monarch-3':['images/fx/butterfly/monarch-04.png',112],
-    'purple-0':['images/fx/butterfly/purple-01.png',112],'purple-1':['images/fx/butterfly/purple-02.png',112],'purple-2':['images/fx/butterfly/purple-03.png',112],'purple-3':['images/fx/butterfly/purple-04.png',112],
-    'swallowtail-0':['images/fx/butterfly/swallowtail-01.png',112],'swallowtail-1':['images/fx/butterfly/swallowtail-02.png',112],'swallowtail-2':['images/fx/butterfly/swallowtail-03.png',112],'swallowtail-3':['images/fx/butterfly/swallowtail-04.png',112],
-    'dfly-0':['images/fx/dragonfly/dfly-01.png',128],'dfly-1':['images/fx/dragonfly/dfly-02.png',128],'dfly-2':['images/fx/dragonfly/dfly-03.png',128],
-    'firefly-0':['images/fx/firefly/firefly-01.png',40],'firefly-1':['images/fx/firefly/firefly-02.png',40],'firefly-2':['images/fx/firefly/firefly-03.png',40],'firefly-3':['images/fx/firefly/firefly-04.png',40],
-    'frog-0':['images/fx/frog/frog-01.png',160],'frog-1':['images/fx/frog/frog-02.png',160],'lilypad':['images/fx/lilypad/pad-01.png',240],
-    'drop':['images/fx/rain/drop.png',64],
-    'martin':['images/nature-photo/martin.png',160],'morpho':['images/nature-photo/butterfly.png',120],'pear':['images/nature-photo/pear-leaf.png',240],'acer':['images/nature-photo/maple-leaf.png',200],
-    'frost':['images/atmosphere/frost-glass.webp',768],'impact':['images/atmosphere/glass-impact.webp',512]
-  };
-  const PLATES={day:'images/atmosphere/lagoon-day.webp',night:'images/atmosphere/lagoon-night.webp',overcast:'images/atmosphere/lagoon-overcast.webp',storm:'images/atmosphere/lagoon-storm.webp',winter:'images/atmosphere/lagoon-winter.webp'};
-
-  root.NatureEffects={classify,solarPosition,moonPhase,visualState,windTransport,actorPose,create:function(){
+  root.NatureEffects={classify,solarPosition,moonPhase,visualState,windTransport,create:function(){
     let canvas,sky,ctx,bg,w=0,h=0,raf=0,last=0,time=0,frameCount=0,accum=0,dprFx=1,dprSky=1;
     let details={},weatherState=visualState(null),solar=null;
     let flow=windTransport(null,0,0),lastScene='',lastHud='',lastEvidence='',lastEvidenceNode=null;
@@ -134,15 +94,15 @@
     let code=null,temp=0,wind=0,mode='none',preview=null,previewUntil=0,quiet=[],glMask=null,glMaskCtx=null,ledges=[],layoutDirty=true,scrollDirty=true,maskTick=-1,maskScale=.25;
     let signatureMode='',signatureStart=0,theatre=true,sceneCaption=null,returnFocus=null,hud=null,previewStarted=0,hudTimer=0,sceneLighting='auto';
     let previewTimer=0,previewToken=0,holdPreview=false,seasonPreview=null,thunderTimer=0,lastIceStrike=-1;
-    let cloudX=0,cloudZ=0,gust=0,cloudBlend=.3,lightning=0,boltIndex=0,boltX=.5,nextLightning=25,interactionWind=0,lastLightUpdate=-1,failures=0;
+    let cloudX=0,cloudZ=0,gust=0,cloudBlend=.3,lightning=0,boltX=.5,boltSeed=0,nextLightning=25,interactionWind=0,lastLightUpdate=-1,failures=0;
     const tilt={x:0,y:0,tx:0,ty:0};let elNow=null,rainNow=0,lastView=null,skipped=false;let pill=null,chromeTick=-10,realFrame={ema:33,slow:0};
     let plateKey='',plateFrom='',plateFade=1,gradeKey='',gradeCanvas=null,budget={ema:12,low:0,high:0},sessionLevel='';
     const previewModes=['clear','cloud','drizzle','rain','heavy','storm','typhoon','hail','snow','wind','fog','heat','cold','earthquake'];
     const labels={clear:['晴空','Cerah'],cloud:['雲層','Awan'],drizzle:['細雨','Gerimis'],rain:['降雨','Hujan'],heavy:['豪雨','Hujan lebat'],storm:['雷雨','Badai petir'],typhoon:['颱風','Topan'],hail:['冰雹','Hujan es'],snow:['飄雪','Salju'],wind:['強風','Angin kencang'],fog:['濃霧','Kabut'],heat:['熱浪','Panas'],cold:['寒流','Dingin'],earthquake:['地震情境','Simulasi gempa']};
     const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-    const sprites=new Map(),plates=new Map(),tints=new Map(),glows=new Map(),streaks=new Map();
-    let mask,maskCtx,pageRects=[],stickyEls=[],starsA=null,starsB=null,moonCanvas=null,moonKey='',raysCanvas=null;
-    const rain=[],snow=[],hail=[],petals=[],beads=[],flies=[];
+    const plates=new Map(),glows=new Map(),streaks=new Map();
+    let mask,maskCtx,pageRects=[],stickyEls=[];
+    const rain=[],snow=[],hail=[],beads=[];
     let level='rich';try{level=localStorage.getItem('nature_quality')||level}catch(e){}
     // Low-memory phones start one step lighter for this session; the budget loop can still move either way.
     try{const mem=navigator.deviceMemory;if(mem&&mem<=2)sessionLevel=level==='rich'?'balanced':level==='balanced'?'subtle':'';}catch(e){}
@@ -152,24 +112,11 @@
     const activeMode=()=>preview&&performance.now()<previewUntil?preview:stageView?stageView.mode:stale()?'none':mode;
     const rainMode=()=>rainModes.includes(activeMode());
 
-    const tw=key=>root.TaiwanFlora?root.TaiwanFlora.sprite(key):null; // v343 Taiwan ecology sprites (procedural)
     // ---- asset loading ----
-    function sprite(key){
-      if(!SPRITES[key])return null;let e=sprites.get(key);if(e)return e.ready?e.cv:null;
-      e={ready:false,cv:null};sprites.set(key,e);
-      const [src,max]=SPRITES[key],im=new Image();im.decoding='async';
-      im.onload=()=>{try{const s=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight)),cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(im.naturalWidth*s));cv.height=Math.max(1,Math.round(im.naturalHeight*s));cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);e.cv=cv;e.ready=true}catch(_){sprites.delete(key)}};
-      im.onerror=()=>{sprites.delete(key)};im.src='./'+src;return null;
-    }
     function plate(key){
       if(!PLATES[key])return null;let e=plates.get(key);if(e)return e.ready?e.im:null;
       e={ready:false,im:null};plates.set(key,e);const im=new Image();im.decoding='async';
       im.onload=()=>{e.im=im;e.ready=true;if(reduced.matches)resume()};im.onerror=()=>plates.delete(key);im.src='./'+PLATES[key];return null;
-    }
-    // Pre-tinted copies of a sprite (night / storm / dusk) instead of per-frame compositing.
-    function tinted(key,tint,alpha){
-      if(!tint)return sprite(key);const id=key+'|'+tint;let cv=tints.get(id);if(cv)return cv;const src=sprite(key);if(!src)return null;
-      cv=document.createElement('canvas');cv.width=src.width;cv.height=src.height;const c=cv.getContext('2d');c.drawImage(src,0,0);c.globalCompositeOperation='source-atop';c.globalAlpha=alpha;c.fillStyle=tint;c.fillRect(0,0,cv.width,cv.height);tints.set(id,cv);return cv;
     }
     // Radial glow sprite drawn scaled; one gradient per colour for the whole session.
     function glow(c,x,y,r,rgb,alpha){
@@ -185,22 +132,6 @@
       if(dark)line(2,bright?1.1:.8,'226,238,250',bright?.95:.7);else{line(1.5,bright?1.1:.9,'36,52,74',.95);line(2.6,bright?.9:.7,'244,250,255',.8)}
       streaks.set(id,cv);return cv;
     }
-    function starField(seed){const cv=document.createElement('canvas');cv.width=512;cv.height=512;const c=cv.getContext('2d');let s=seed;const r=()=>{s=(s*16807)%2147483647;return s/2147483647};
-      for(let i=0;i<70;i++){const x=r()*512,y=r()*512,rad=.5+r()*1.2;c.fillStyle=`rgba(${225+r()*30|0},${235+r()*20|0},255,${.5+r()*.5})`;c.beginPath();c.arc(x,y,rad,0,TAU);c.fill()}return cv}
-    function moon(stamp){
-      const p=moonPhase(stamp),key=Math.round(p*60);if(moonCanvas&&moonKey===key)return moonCanvas;moonKey=key;
-      const cv=moonCanvas||document.createElement('canvas');cv.width=cv.height=96;const c=cv.getContext('2d'),R=30,cx=48,cy=48;
-      c.clearRect(0,0,96,96);c.save();c.beginPath();c.arc(cx,cy,R,0,TAU);c.clip();
-      const disc=c.createRadialGradient(cx-8,cy-8,4,cx,cy,R);disc.addColorStop(0,'#fbfaf1');disc.addColorStop(.7,'#e9e6d3');disc.addColorStop(1,'#bdbba7');c.fillStyle=disc;c.fillRect(0,0,96,96);
-      c.fillStyle='rgba(165,165,150,.35)';for(const [mx,my,mr] of [[-9,-6,7],[6,4,9],[-3,10,4],[10,-10,4]]){c.beginPath();c.arc(cx+mx,cy+my,mr,0,TAU);c.fill()}
-      // Terminator: fraction lit = (1-cos(2πp))/2; waxing lights the right limb.
-      const lit=(1-Math.cos(TAU*p))/2,waxing=p<.5,k=1-2*lit;
-      c.fillStyle='rgba(8,14,28,.93)';c.beginPath();
-      if(waxing){c.arc(cx,cy,R,Math.PI/2,-Math.PI/2);c.ellipse(cx,cy,Math.abs(k)*R,R,0,-Math.PI/2,Math.PI/2,k<0)}
-      else{c.arc(cx,cy,R,-Math.PI/2,Math.PI/2);c.ellipse(cx,cy,Math.abs(k)*R,R,0,Math.PI/2,-Math.PI/2,k<0)}
-      c.fill();c.restore();moonCanvas=cv;return cv;
-    }
-
     // ---- lifecycle ----
     function init(){
       if(canvas)return;
@@ -208,13 +139,10 @@
       if(root.SkyGL)try{root.SkyGL.init()}catch(e){}
       canvas=document.createElement('canvas');canvas.id='wxfx';canvas.setAttribute('aria-hidden','true');document.body.appendChild(canvas);ctx=canvas.getContext('2d');
       mask=document.createElement('canvas');maskCtx=mask.getContext('2d');
-      starsA=starField(7);starsB=starField(91);
       for(let i=0;i<360;i++)rain.push({x:Math.random(),y:Math.random(),z:rand(.15,1),jitter:rand(-1,1)});
       for(let i=0;i<110;i++)snow.push({x:Math.random(),y:Math.random(),z:rand(.2,1),phase:rand(0,TAU),kind:i%4,spin:rand(-.6,.6)});
       for(let i=0;i<80;i++)hail.push({x:Math.random(),y:Math.random(),z:rand(.2,1),bounce:0});
-      for(let i=0;i<34;i++)petals.push({x:Math.random(),y:Math.random(),z:rand(.3,1),phase:rand(0,TAU),rot:rand(0,TAU),spin:rand(-1.2,1.2),kind:i%6,swing:rand(.6,1.4)});
       for(let i=0;i<10;i++)beads.push({x:rand(.03,.97),y:rand(-.2,1),r:rand(2.4,5.5),v:rand(.004,.02),wob:rand(0,TAU),trail:0});
-      for(let i=0;i<16;i++)flies.push({x:Math.random(),y:rand(.35,.9),phase:rand(0,TAU),kind:i%4,speed:rand(.4,1)});
       document.addEventListener('keydown',e=>{if(e.key==='Escape'&&preview)stopPreview()});
       const dirty=()=>{layoutDirty=true};
       const observer=new MutationObserver(dirty);
@@ -236,7 +164,7 @@
       canvas.width=Math.round(w*dprFx);canvas.height=Math.round(h*dprFx);canvas.style.width=w+'px';canvas.style.height=h+'px';ctx.setTransform(dprFx,0,0,dprFx,0,0);
       sky.width=Math.round(w*dprSky);sky.height=Math.round(h*dprSky);sky.style.width=w+'px';sky.style.height=h+'px';bg.setTransform(dprSky,0,0,dprSky,0,0);
       if(root.SkyGL&&root.SkyGL.ok)root.SkyGL.resize(w,h,effLevel());
-      mask.width=Math.ceil(w*maskScale);mask.height=Math.ceil(h*maskScale);gradeKey='';raysCanvas=null;layoutDirty=true;if(!raf)draw(0);
+      mask.width=Math.ceil(w*maskScale);mask.height=Math.ceil(h*maskScale);gradeKey='';layoutDirty=true;if(!raf)draw(0);
     }
 
     // ---- text protection mask (quarter resolution, rebuilt only when layout changes) ----
@@ -274,8 +202,7 @@
       scrollDirty=false;maskTick=time;
       if(root.SkyGL&&root.SkyGL.ok){
         // v407: the glass shader gets its own mask — UI panels at half alpha (drops there are drawn as clear
-        // lenses), text at full alpha. `mask` itself stays text-only: it also erases the 2D layer, and petals,
-        // birds and butterflies must keep flying in front of the panels at full strength.
+        // lenses), text at full alpha. `mask` itself stays text-only: it also erases the 2D layer.
         if(!glMask){glMask=document.createElement('canvas');glMaskCtx=glMask.getContext('2d')}
         if(glMask.width!==mask.width||glMask.height!==mask.height){glMask.width=mask.width;glMask.height=mask.height}
         const g=glMaskCtx;g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,glMask.width,glMask.height);g.fillStyle='#000';g.globalAlpha=.5;const theatre=bare();
@@ -289,11 +216,6 @@
     // ---- scene state helpers ----
     function sceneIsNight(fallback){return preview&&sceneLighting!=='auto'?sceneLighting==='night':solar?solar.elevation< -6:fallback}
     function seasonName(){return seasonPreview&&performance.now()<previewUntil?seasonPreview:root.NatureContext?root.NatureContext.season(Date.now(),details.lat,details.lon):'spring'}
-    function sceneContext(m,season,night){
-      const raw=(!stale()&&details.context)||{mode:m,temp:null,wind:null,cloud:null,lat:details.lat,lon:details.lon};
-      const state=preview?{...raw,mode:m,season,temp:m==='cold'?5:m==='heat'?37:m==='snow'?-1:26,wind:['wind','typhoon'].includes(m)?80:8,cloud:['clear','heat'].includes(m)?12:['cloud','fog'].includes(m)?88:100}:{...raw,mode:m,season};
-      return root.NatureContext?root.NatureContext.ecology(state,night):{plant:'reeds',animals:[],wet:false,cloudType:'unknown'};
-    }
     // Sun elevation the sky should show: real solar geometry, or an equivalent when a preview
     // forces day/night or no location is known.
     function sceneElevation(phase,hour){
@@ -321,7 +243,7 @@
     function rainIntensity(m){return preview?(m==='drizzle'?.36:m==='typhoon'?1:m==='heavy'?.92:m==='storm'?.8:.5):stageView?stageView.rain:weatherState.intensity}
     function plateFor(m,phase,season){
       if(phase==='night')return 'night';
-      if(m==='snow')return 'winter';
+      if(m==='snow')return 'overcast';
       if(['storm','typhoon','hail','heavy'].includes(m))return 'storm';
       if(['rain','drizzle','fog'].includes(m)||(m==='cloud'&&cloudCover(m)>.72)||(season==='winter'&&m!=='clear'&&m!=='heat'&&cloudCover(m)>.45))return 'overcast';
       return 'day';
@@ -357,42 +279,6 @@
       bg.globalCompositeOperation='soft-light';bg.drawImage(gradeCanvas,0,0,w,h);bg.globalCompositeOperation='source-over';
       if(season==='winter'&&phase!=='night'){bg.globalCompositeOperation='saturation';bg.fillStyle='rgba(120,130,140,.45)';bg.fillRect(0,0,w,h);bg.globalCompositeOperation='source-over'}
       if(season==='summer'&&phase==='day'&&!wet){bg.globalCompositeOperation='saturation';bg.fillStyle='rgba(60,200,180,.18)';bg.fillRect(0,0,w,h);bg.globalCompositeOperation='source-over'}
-    }
-    function sunScreen(hour){
-      if(solar){const el=clamp(solar.elevation,-10,80),az=solar.azimuth*Math.PI/180;return {x:w*(.5-.36*Math.sin(az)),y:h*.72-(el/80)*h*.66,el}}
-      const t=clamp((hour-6)/12,0,1);return {x:w*(.12+.76*t),y:h*.72-Math.sin(t*Math.PI)*h*.6,el:Math.sin(t*Math.PI)*60};
-    }
-    function drawCelestial(m,phase,hour,cover,dt){
-      if(phase==='night'){
-        const dark=1-clamp(cover,0,1)*.85;if(starsA){bg.globalAlpha=(.5+.35*Math.sin(time*.9))*dark;bg.drawImage(starsA,0,0,w,h*.7);bg.globalAlpha=(.5+.35*Math.sin(time*1.3+2))*dark;bg.drawImage(starsB,0,0,w,h*.7);bg.globalAlpha=1}
-        const p=moonPhase(Date.now()),ha=(solar?solar.hourAngle:(hour-12)*Math.PI/12)+TAU*p,el=Math.cos(ha)*.78,mx=w*(.5-.4*Math.sin(ha)),my=h*.58-el*h*.5;
-        if(el>-.05){const mc=moon(Date.now()),mr=Math.max(22,Math.min(w,h)*.045);glow(bg,mx,my,mr*4.5,'190,206,236',.22*dark);bg.globalAlpha=.92*dark+.08;bg.drawImage(mc,mx-mr,my-mr,mr*2,mr*2);bg.globalAlpha=1;if(cover>.3)glow(bg,mx,my,mr*2.4,'214,224,240',cover*.25)}
-        return;
-      }
-      const s=sunScreen(hour),warm=phase!=='day',wet=rainModes.includes(m)||m==='hail',hidden=cover>.86||wet;
-      const sunAlpha=hidden?.08:clamp(1-(cover-.3)/.55,.12,1);
-      glow(bg,s.x,s.y,Math.max(220,w*(warm?.75:.6)),warm?'255,170,96':'255,236,186',(warm?.5:.34)*sunAlpha*(hidden?.5:1));
-      if(hidden)return;
-      const key=m==='heat'?'sun-1':warm?'sun-2':'sun-0',sun=sprite(key);
-      const r=Math.max(34,Math.min(w,h)*(m==='heat'?.11:.085))*(warm?1.25:1);
-      if(sun){bg.globalAlpha=sunAlpha;bg.drawImage(sun,s.x-r,s.y-r,r*2,r*2);bg.globalAlpha=1}else glow(bg,s.x,s.y,r,'255,250,230',sunAlpha);
-      if(cover<.5&&!reduced.matches){
-        if(!raysCanvas){raysCanvas=document.createElement('canvas');const R=360;raysCanvas.width=raysCanvas.height=R*2;const c=raysCanvas.getContext('2d');c.translate(R,R);for(let i=0;i<9;i++){const a=i*TAU/9,g=c.createLinearGradient(0,0,Math.cos(a)*R,Math.sin(a)*R);g.addColorStop(0,'rgba(255,240,200,.26)');g.addColorStop(.45,'rgba(255,240,200,.06)');g.addColorStop(1,'rgba(255,240,200,0)');c.strokeStyle=g;c.lineWidth=14+i%3*8;c.beginPath();c.moveTo(0,0);c.lineTo(Math.cos(a)*R,Math.sin(a)*R);c.stroke()}}
-        bg.save();bg.translate(s.x,s.y);bg.rotate(time*.018);bg.globalAlpha=(.5-cover)*1.1*sunAlpha*(m==='heat'?1.4:1);bg.drawImage(raysCanvas,-h,-h,h*2,h*2);bg.restore();
-      }
-    }
-    function drawClouds(m,phase,cover,dt){
-      const l=effLevel(),count=l==='subtle'?3:l==='balanced'?5:7,wet=rainModes.includes(m)||m==='hail',stormy=['storm','typhoon','hail','heavy'].includes(m);
-      const tint=phase==='night'?'#1a2436':stormy?'#2b3744':wet?'#6b7784':phase==='golden'||phase==='dusk'?'#f0b482':null,tintA=phase==='night'?.82:stormy?.72:wet?.5:.38;
-      const drift=cloudX*95;
-      for(let i=0;i<count;i++){
-        const kind=cover>.75?i%2:cover>.35?(i%3):2,cv=tinted('cloud-'+kind,tint,tintA);if(!cv)continue;
-        const depth=.35+(i%4)*.22,size=Math.min(w*(.55+depth*.75),760),aspect=cv.height/cv.width;
-        const x=((((i*.37+.11)*w+drift*depth*(1+i%3*.3))%(w+size*1.2)+(w+size*1.2))%(w+size*1.2))-size*.6+tilt.x*22*depth,y=h*(.03+i*.085+(cover>.6?0:.02))+Math.sin(time*.05+i)*6+tilt.y*14*depth;
-        let a=(cover<.2?cover*2:clamp(.35+cover*.7,0,1))*(.45+depth*.55);if(m==='fog')a*=.5;if(cover<.12&&kind!==2)continue;
-        bg.globalAlpha=clamp(a,0,1);if(i%2){bg.save();bg.translate(x+size,y);bg.scale(-1,1);bg.drawImage(cv,0,0,size,size*aspect);bg.restore()}else bg.drawImage(cv,x,y,size,size*aspect);
-      }bg.globalAlpha=1;
-      if(cover>.78){const dark=phase==='night'?'10,16,28':stormy?'36,46,58':'130,140,150';glow(bg,w*.3,-h*.1,w*1.1,dark,(cover-.78)*(stormy?1.4:.9));glow(bg,w*.85,h*.05,w*.9,dark,(cover-.78)*(stormy?1.1:.6))}
     }
     function drawFogBanks(m,phase,hum){
       const base=m==='fog'?1:hum!==null&&hum>=92&&!rainModes.includes(m)?.45:0;if(base<=0)return;
@@ -462,30 +348,27 @@
       if(!allowed('weather')||!rainMode())return;
       if(root.SkyGL&&root.SkyGL.glassActive&&root.SkyGL.glassActive())return; // v342: refracting drops live on the GL glass plane
       const l=effLevel(),drizzle=m==='drizzle',intensity=rainIntensity(m),tilt=rainSlope(m);
-      const drop=sprite('drop'),nb=drizzle?6:l==='subtle'?4:intensity>.7?10:7;
+      const nb=drizzle?6:l==='subtle'?4:intensity>.7?10:7;
       for(let i=0;i<nb;i++){
         const b=beads[i];b.y+=dt*(b.v*(.6+intensity))*(1+.4*Math.sin(time*2+b.wob));b.x+=dt*tilt*.004*b.r;if(b.y>1.08){b.y=rand(-.25,-.05);b.x=rand(.03,.97);b.r=rand(2.2,5.5)}
         const x=b.x*w+Math.sin(time*1.7+b.wob)*.6,y=b.y*h,r=b.r;
         ctx.strokeStyle='rgba(206,228,236,.22)';ctx.lineWidth=r*.55;ctx.beginPath();ctx.moveTo(x,y-r*6-40*intensity);ctx.lineTo(x,y);ctx.stroke();
-        if(drop){ctx.globalAlpha=.78;ctx.drawImage(drop,x-r*1.2,y-r*2.4,r*2.4,r*2.4*drop.height/drop.width)}
-        else{ctx.fillStyle='rgba(220,236,244,.4)';ctx.beginPath();ctx.ellipse(x,y,r,r*1.5,0,0,TAU);ctx.fill()}
+        ctx.fillStyle='rgba(220,236,244,.4)';ctx.beginPath();ctx.ellipse(x,y,r,r*1.5,0,0,TAU);ctx.fill();
       }ctx.globalAlpha=1;
     }
-    // 遠的是柔邊的白點，近的才看得出結晶；外圈一點藍灰，在白色的天空前面才看得見。
-    function flake(kind){
-      const id='flake|'+kind;let cv=streaks.get(id);if(cv)return cv;const src=kind<0?null:sprite('snow-'+kind);if(kind>=0&&!src)return flake(-1);
+    // 飄落中的雪只看得出柔邊的白點，看不出結晶；外圈帶一點灰，在白色的天空前面才看得見。
+    function flake(){
+      const id='flake';let cv=streaks.get(id);if(cv)return cv;
       cv=document.createElement('canvas');cv.width=cv.height=64;const c=cv.getContext('2d'),g=c.createRadialGradient(32,32,0,32,32,31);
-      for(const [at,ink] of kind<0?[[0,'255,255,255,1'],[.34,'250,253,255,.95'],[.56,'214,228,244,.55'],[.74,'92,116,150,.30'],[1,'70,92,126,0']]:[[0,'70,94,128,.34'],[.6,'70,94,128,.20'],[1,'70,94,128,0']])g.addColorStop(at,`rgba(${ink})`);
-      c.fillStyle=g;c.fillRect(0,0,64,64);
-      if(src){c.drawImage(src,6,6,52,52);c.globalCompositeOperation='lighter';c.globalAlpha=.75;c.drawImage(src,6,6,52,52)}
-      streaks.set(id,cv);return cv;
+      for(const [at,ink] of [[0,'255,255,255,.98'],[.30,'252,254,255,.90'],[.58,'226,235,245,.46'],[.80,'150,170,194,.14'],[1,'120,142,170,0']])g.addColorStop(at,`rgba(${ink})`);
+      c.fillStyle=g;c.fillRect(0,0,64,64);streaks.set(id,cv);return cv;
     }
     function drawSnow(ctx,dt){
       const l=effLevel(),count=l==='subtle'?44:l==='balanced'?76:110,f=wetDpr,drift=windDir()*gust*.4;
       for(let i=0;i<count;i++){
         const p=snow[i],near=p.z>.72;p.y+=dt*(.03+.075*p.z);p.x+=dt*(Math.sin(time*.7+p.phase)*.02+drift*.0015)*p.z;if(p.y>1.05){p.y=-.05;p.x=Math.random()}if(p.x>1.05)p.x=-.05;if(p.x<-.05)p.x=1.05;
-        const x=p.x*w,y=p.y*h,s=near?5+(p.z-.72)*24:2+p.z*3.4,rot=near?time*p.spin+p.phase:0,c=Math.cos(rot),sn=Math.sin(rot);
-        ctx.globalAlpha=(near?.95:.5+p.z*.5)*(y>h-120?.7:1);ctx.setTransform(c*f,sn*f,-sn*f,c*f,x*f,y*f);ctx.drawImage(flake(near?p.kind:-1),-s,-s,s*2,s*2);
+        const x=p.x*w,y=p.y*h,s=near?4.6+(p.z-.72)*12:2+p.z*3.2,rot=near?time*p.spin+p.phase:0,c=Math.cos(rot),sn=Math.sin(rot);
+        ctx.globalAlpha=(near?.95:.5+p.z*.5)*(y>h-120?.7:1);ctx.setTransform(c*f,sn*f,-sn*f,c*f,x*f,y*f);ctx.drawImage(flake(),-s,-s,s*2,s*2);
       }
       ctx.setTransform(f,0,0,f,0,0);ctx.globalAlpha=1;
     }
@@ -498,188 +381,19 @@
         ctx.fillStyle='rgba(255,255,255,.8)';ctx.beginPath();ctx.arc(-r*.3,-r*.35,r*.3,0,TAU);ctx.fill();
       }ctx.setTransform(f,0,0,f,0,0);
     }
-    // Season particles: spring petals and autumn leaves drift even in calm air; winter dry leaves and
-    // generic debris need measured wind. Spin and sway follow gust strength.
-    // v343: Taiwan lowland seasons. Spring 油桐/木棉, summer 鳳凰木, autumn 欒樹/芒草, winter 落羽松 + north-east monsoon.
-    // A passing gust reaches nearby petals and the two planted edges at different times.
-    function breeze(x){
-      return .52+.30*Math.sin(time*.78-x*2.7)+.18*Math.sin(time*1.61-x*4.2);
-    }
-    function drawSeasonDrift(dt,m,season,phase){
-      if(!allowed('seasonal')||reduced.matches)return;
-      const windy=['wind','typhoon'].includes(m),speedW=preview?(windy?60:m==='cold'?26:8):Math.max(0,gust*3.6);
-      const monsoon=season==='winter'&&(m==='cold'||speedW>=20||windy);
-      const calmDrift=season==='spring'||season==='autumn'||season==='summer';
-      if(!calmDrift&&speedW<8&&!windy&&!monsoon)return;
-      const l=effLevel(),q=l==='subtle'?.35:l==='balanced'?.65:1;
-      const base=Math.round((season==='spring'?18:season==='summer'?9:season==='autumn'?16:monsoon?14:5)*q);
-      const count=Math.min(petals.length,windy?base+10:base),dir=windDir(),f=dprFx,g=Math.min(1,speedW/40),wet=rainMode();
-      for(let i=0;i<count;i++){
-        const p=petals[i];let key,size,fall,spin=1,heavy=false,float=false;
-        if(season==='spring'){if(p.kind<4){key='tung';size=9}else{key='kapok';size=14;heavy=true}}
-        else if(season==='summer'){key='flame-petal';size=9}
-        else if(season==='autumn'){if(p.kind<3){key='rain-tree-flower';size=6}else if(p.kind<5){key='rain-tree-capsule';size=9;heavy=true}else{key='fluff';size=6;float=true}}
-        else{if(p.kind<4||monsoon&&p.kind<5){key='cypress-needle';size=9}else{key='dry-leaf';size=11}}
-        const cv=tw(key);
-        fall=(heavy?.07:float?.012:.03)*(wet?1.5:1);
-        const sway=float?Math.sin(time*p.swing*.6+p.phase)*2:Math.sin(time*p.swing+p.phase);
-        const pulse=breeze(p.x),gust=(monsoon?.18+g*.2:g*.11)*pulse;
-        const flutter=Math.sin(time*p.swing*(heavy?1.3:2.1)+p.phase);
-        const settling=fall*(1+flutter*(heavy?.06:.22));
-        p.y+=dt*(settling+(float?-.004*(1-g):.03*g))*(.5+p.z);
-        p.x+=dt*(sway*.03*(heavy?.4:1)+dir*(.01+gust)*(.4+p.z));
-        p.rot+=dt*(p.spin*spin*(1+g*pulse*3)*(heavy?.5:1)+flutter*.22);
-        if(p.y>1.08){p.y=rand(-.3,-.05);p.x=Math.random()}if(p.y<-.3)p.y=1.05;if(p.x>1.1)p.x=-.1;if(p.x<-.1)p.x=1.1;
-        if(!cv)continue;const x=p.x*w,y=p.y*h,sz=size*(.6+p.z*.7),c=Math.cos(p.rot),sn=Math.sin(p.rot),tumble=heavy?.75+.25*Math.abs(Math.cos(time+p.phase)):.45+.55*Math.abs(Math.cos(time*1.3+p.phase));
-        ctx.globalAlpha=(phase==='night'?.45:.88)*(.68+.32*p.z)*vignette(x,y);ctx.setTransform(c*f*tumble,sn*f*tumble,-sn*f,c*f,x*f,y*f);ctx.drawImage(cv,-sz,-sz*cv.height/cv.width,sz*2,sz*2*cv.height/cv.width);
-      }ctx.setTransform(f,0,0,f,0,0);ctx.globalAlpha=1;
-
-    }
-    // Each panicle has a stable silhouette; animate its stem and hanging head separately.
-    const heads=new Map();
-    function grainHead(seed,night){
-      const key=seed+(night?10:0);
-      if(heads.has(key))return heads.get(key);
-      const cv=document.createElement('canvas');cv.width=100;cv.height=96;
-      const c=cv.getContext('2d');c.lineCap='round';
-      c.strokeStyle=night?'#776c51':'#b59c67';c.lineWidth=1.6;
-      c.beginPath();c.moveTo(4,12);c.quadraticCurveTo(32,1,63,32);c.stroke();
-      for(let j=0;j<10;j++){
-        const t=j/10,x=4+56*t+3*t*t,y=12-22*t+42*t*t;
-        const reach=10+7*Math.sin(seed+1.7*j),drop=13+20*Math.sin(t*Math.PI)+seed;
-        c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+reach,y+3,x+reach+4,y+drop);c.stroke();
-        for(let k=1;k<=5;k++){
-          const u=k/5,gx=x+reach*(2*u-u*u)+4*u*u,gy=y+6*u*(1-u)+drop*u*u;
-          c.fillStyle=night?(k%2?'#88754f':'#77694d'):(k%2?'#d5b676':'#af905b');
-          c.beginPath();c.ellipse(gx+(k%2?1.8:-1.8),gy+2,1.8,4.4,k%2?-.34:.28,0,TAU);c.fill();
-        }
-      }
-      heads.set(key,cv);return cv;
-    }
-    function drawRice(phase){
-      const night=phase==='night',strength=clamp(gust/12,0,1.6),dir=windDir(),still=reduced.matches;
-      for(let i=0;i<(effLevel()==='subtle'?5:8);i++){
-        const side=i%2,sign=side?-1:1,seed=i*2.399,near=(1+Math.sin(seed+1))*.5;
-        const length=Math.min(166,h*.23)*(.65+.35*near);
-        const x=side?w-5-(i%3)*8:5+(i%3)*8,y=h-70+side*10+9*Math.cos(seed);
-        const wave=still?0:Math.sin(time*1.18+seed*.32)*(.035+.048*strength)
-          +Math.sin(time*.53-side*1.3)*.04+dir*strength*(.16+.16*breeze(side));
-        const lean=sign*(.21+.37*near),tx=x+length*(lean+wave),ty=y-length+length*Math.abs(lean+wave)*.15;
-        ctx.globalAlpha=(night?.56:.88)*(.72+.28*near);
-        ctx.lineWidth=.9+near*.55;ctx.strokeStyle=night?'#716e50':near?'#ac985c':'#817b53';
-        ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+length*lean*.16,y-length*.71,tx,ty);ctx.stroke();
-        ctx.fillStyle=night?'#565d46':near?'#82834f':'#686f48';
-        const bx=x+(tx-x)*.18,by=y-length*.42;
-        ctx.beginPath();ctx.moveTo(bx,by);ctx.quadraticCurveTo(bx-sign*12,by-31,bx-sign*27+wave*25,by-42);
-        ctx.quadraticCurveTo(bx-sign*8,by-23,bx,by);ctx.fill();
-        ctx.save();ctx.translate(tx,ty);ctx.scale(sign,1);
-        ctx.rotate(.14+.24*near+sign*wave+(still?0:.055*Math.sin(time*1.18+seed*.32-.55)));
-        const scale=.36+.15*near;ctx.scale(scale,scale);ctx.drawImage(grainHead(i%4,night),-4,-12);ctx.restore();
-      }
-      ctx.globalAlpha=1;
-    }
-    // Rooted foreground botany on both lower sides; sway follows measured wind only.
-    function drawBotany(m,season,phase){
-      if(!allowed('seasonal'))return;
-      const speed=preview?(['wind','typhoon'].includes(m)?70:8):Math.max(0,gust*3.6),dir=windDir(),night=phase==='night',f=dprFx;
-      if(season==='winter'){drawRice(phase);return}
-      const bottom=h-96,sw=.10+Math.min(.48,speed*.014),set=season==='spring'?[['tung-branch',150]]:season==='summer'?[['flame-branch',160]]:season==='autumn'?[['miscanthus',70],['rain-tree-branch',130]]:[['cypress-branch',150]];
-      for(let side=0;side<2;side++)for(let i=0;i<set.length;i++){
-        const [key,baseSize]=set[i],size=baseSize*(side?.86:1),cv=tw(key)||sprite(key);if(!cv)continue;
-        const rootX=side?w+6:-6,rootY=bottom+side*14-i*30+(key==='miscanthus'?70:0),motion=reduced.matches?0:(dir*breeze(side)*.65+Math.sin(time*(.85+i*.24)+side*1.6)*.22)*sw;
-        const rot=(side?1:-1)*(key==='miscanthus'?.05:-.1+i*.1)+motion+dir*Math.min(.3,speed*.006),c=Math.cos(rot),s=Math.sin(rot),sx=side?-1:1;
-        ctx.globalAlpha=(night?.4:.86)*(season==='winter'?.75:1);ctx.setTransform(c*f*sx,s*f*sx,-s*f,c*f,rootX*f,rootY*f);
-        ctx.drawImage(cv,key==='miscanthus'?-size*.4:0,key==='miscanthus'?-size*1.6*cv.height/cv.width:-size*1.3*cv.height/cv.width,size*1.3,size*1.3*cv.height/cv.width);
-      }
-      ctx.setTransform(f,0,0,f,0,0);ctx.globalAlpha=1;
-      // Summer evenings and rain: a tree frog on a lily pad, bottom left, above the navigation.
-      if(season==='summer'&&(night||rainMode())&&effLevel()!=='subtle'){const pad=sprite('lilypad'),frog=sprite(Math.sin(time*.3)>.92?'frog-1':'frog-0');if(pad&&frog){ctx.globalAlpha=night?.55:.85;ctx.drawImage(pad,-20,h-150,120,120*pad.height/pad.width);ctx.drawImage(frog,6,h-126,60,60*frog.height/frog.width);ctx.globalAlpha=1}}
-    }
-    function drawAnimals(m,season,phase,dt){
-      if(!allowed('animals')||reduced.matches)return;
-      const night=phase==='night',eco=sceneContext(m,season,night),f=dprFx,l=effLevel();
-      if(night&&season==='summer'&&!rainMode()&&m!=='fog'){
-        const n=l==='subtle'?5:l==='balanced'?9:14;
-        for(let i=0;i<n;i++){const p=flies[i];p.x+=dt*Math.sin(time*.5+p.phase)*.02*p.speed;p.y+=dt*Math.cos(time*.4+p.phase*2)*.012;if(p.x<0)p.x=1;if(p.x>1)p.x=0;p.y=clamp(p.y,.3,.92);
-          const x=p.x*w,y=p.y*h,pulse=Math.max(0,Math.sin(time*(1.3+p.speed)+p.phase*3)),cv=sprite('firefly-'+p.kind);glow(ctx,x,y+5,12+pulse*10,'214,255,120',pulse*.75);if(cv){ctx.globalAlpha=.4+pulse*.6;ctx.drawImage(cv,x-9,y-9,18,18)}}
-        ctx.globalAlpha=1;
-      }
-      if(!eco.animals.length)return;
-      const temp=sceneTemp(m);
-      // Dragonflies hover over water in warm summer afternoons.
-      if(season==='summer'&&temp!==null&&temp>=26&&l!=='subtle'){for(let i=0;i<2;i++){const cv=sprite('dfly-'+(Math.floor(time*14+i)%3));if(!cv)continue;const x=w*(.3+i*.35)+Math.sin(time*(.8+i*.3))*w*.14+Math.sin(time*5+i)*2,y=h*(.52+i*.1)+Math.cos(time*.6+i)*22,dir=Math.cos(time*.8+i*.3)>0?1:-1;ctx.globalAlpha=.9;ctx.setTransform(f*dir,0,0,f,x*f,y*f);ctx.drawImage(cv,-26,-13,52,26)}}
-      // Crag martin: photograph split into wings and body; glides between flapping bursts.
-      const bird=sprite('martin');
-      if(bird&&eco.animals.includes('bird')){for(let i=0;i<(l==='subtle'?1:2);i++){const pose=actorPose('bird',i,time,w,h,wind),iw=bird.width,ih=bird.height,glide=Math.sin(time*.43+i)>.65,fold=glide?.92:pose.fold,scale=pose.size/iw;
-        ctx.setTransform(f,0,0,f,0,0);ctx.save();ctx.translate(pose.x,pose.y);ctx.rotate(pose.bank);ctx.globalAlpha=.9;ctx.scale(scale,scale);
-        ctx.save();ctx.scale(1,fold);ctx.drawImage(bird,0,0,iw,ih*.48,-iw*.5,-ih*.48,iw,ih*.48);ctx.restore();ctx.save();ctx.scale(1,fold);ctx.drawImage(bird,0,ih*.59,iw,ih*.41,-iw*.5,ih*.11,iw,ih*.41);ctx.restore();ctx.drawImage(bird,0,ih*.48,iw,ih*.11,-iw*.5,0,iw,ih*.11);ctx.restore()}}
-      ctx.setTransform(f,0,0,f,0,0);ctx.globalAlpha=1;
-    }
-    // Butterflies come close to the glass, so they are the only fauna in front of the app.
-    function drawButterflies(m,season,phase){
-      if(!allowed('animals')||reduced.matches)return;
-      const eco=sceneContext(m,season,phase==='night');if(!eco.animals.length)return;
-      const f=dprFx,l=effLevel(),species=season==='spring'?'swallowtail':season==='autumn'?'monarch':'purple',nb=l==='subtle'?1:2;
-      for(let i=0;i<nb;i++){
-        const pose=actorPose('butterfly',i,time,w,h,wind);
-        const frame=Math.round(pose.fold*3),cv=sprite(species+'-'+frame);if(!cv)continue;
-        const c=Math.cos(pose.bank),s=Math.sin(pose.bank),scale=f*pose.heading;
-        ctx.globalAlpha=pose.alpha;
-        ctx.setTransform(c*scale,s*scale,-s*f,c*f,pose.x*f,pose.y*f);
-        ctx.drawImage(cv,-pose.size/2,-pose.size/2,pose.size,pose.size);
-      }
-      ctx.setTransform(f,0,0,f,0,0);ctx.globalAlpha=1;
-    }
-    // Two out-of-focus near leaves/petals cross the lens now and then (pre-blurred once).
-    function drawNearBokeh(dt,m,season,phase){
-      if(!allowed('seasonal')||reduced.matches||effLevel()==='subtle'||rainMode())return;
-      const key=season==='spring'?'tung':season==='summer'?'flame-petal':season==='autumn'?'rain-tree-capsule':'cypress-spray',cv=blurred(key);if(!cv)return;const f=dprFx;
-      for(let i=0;i<2;i++){
-        const cycle=(time*.035+i*.5)%1;if(cycle>.42)continue;const k=cycle/.42,x=(i?w*1.1-k*w*1.3:-w*.1+k*w*1.3),y=h*(.18+i*.42)+Math.sin(k*Math.PI*2+i)*40,size=season==='winter'?90:season==='autumn'?60:70,rot=k*4+i;
-        ctx.globalAlpha=(phase==='night'?.35:.6)*Math.sin(k*Math.PI);const c=Math.cos(rot),sn=Math.sin(rot);ctx.setTransform(c*f,sn*f,-sn*f,c*f,x*f,y*f);ctx.drawImage(cv,-size/2,-size/2,size,size);
-      }
-      ctx.setTransform(f,0,0,f,0,0);ctx.globalAlpha=1;
-    }
-    function blurred(key){let cv=tints.get('blur|'+key);if(cv)return cv;const src=tw(key)||sprite(key);if(!src)return null;cv=document.createElement('canvas');cv.width=src.width+24;cv.height=src.height+24;const c=cv.getContext('2d');try{c.filter='blur(6px)'}catch(_){}c.drawImage(src,12,12);tints.set('blur|'+key,cv);return cv}
     function drawLightning(m,phase){
       if(lightning<=0)return;const pulse=lightning*(.7+.3*Math.sin(lightning*19)**2);
       bg.globalCompositeOperation='screen';bg.fillStyle=`rgba(190,210,240,${pulse*.28})`;bg.fillRect(0,0,w,h);bg.globalCompositeOperation='source-over';
       glow(bg,w*boltX,h*.1,w*.8,'205,222,255',pulse*.3);
     }
-    // Frost creeps in from the edges with a soft front. The layer is redrawn only while it is growing.
-    let frostC=null,frostKey='';
-    function frostLayer(img,growth){
-      const W=Math.max(1,Math.round(w)),H=Math.max(1,Math.round(h)),step=Math.round(growth*48),key=W+'x'+H+':'+step;
-      if(frostKey===key)return frostC;frostKey=key;if(!frostC)frostC=document.createElement('canvas');
-      frostC.width=W;frostC.height=H;const f=frostC.getContext('2d');f.drawImage(img,0,0,W,H);
-      const open=1.02-.92*step/48,r=Math.hypot(W,H)/2;f.globalCompositeOperation='destination-out';f.translate(W/2,H/2);f.scale(W/2/r*1.42,H/2/r*1.42);
-      const hole=f.createRadialGradient(0,0,r*open*.52,0,0,r*Math.min(1,open+.10));hole.addColorStop(0,'rgba(0,0,0,1)');hole.addColorStop(.55,'rgba(0,0,0,.62)');hole.addColorStop(1,'rgba(0,0,0,0)');
-      f.fillStyle=hole;f.fillRect(-r*3,-r*3,r*6,r*6);return frostC;
-    }
-    // Glass / optical signatures: hail cracks, frost growth, heat shimmer, fog breath.
+    // Glass / optical signatures: heat shimmer, typhoon surge, fog. In a cold spell the window mists over (sky-gl.js); glass never freezes or cracks here.
     // gl：天空由 WebGL 畫時，熱浪的晃動和霧都在著色器裡，這裡不再疊一次（備用的天空畫布這時是舊畫面）。
     function drawSignature(m,phase,season,gl){
       if(signatureMode!==m){signatureMode=m;signatureStart=time;lastIceStrike=-1}
       if(!allowed('weather')||reduced.matches)return;
       const t=time-signatureStart,c=ctx,night=phase==='night',seed=n=>{const v=Math.sin(n*127.1+311.7)*43758.5453;return v-Math.floor(v)};
       const temp=sceneTemp(m);
-      if(m==='hail'){
-        const cycle=Math.floor(t/6.4),age=t%6.4-1.25,x=w*(cycle%2?.73:.24),y=h*(.28+seed(cycle+4)*.35),radius=Math.min(w*.55,225),impact=sprite('impact');
-        if(age>-.45&&age<0){const q=(age+.45)/.45,r=3+q*q*23;glow(c,x,y,r*1.8,'211,239,255',.35);c.fillStyle='#e8f6fb';c.beginPath();c.arc(x,y,r,0,TAU);c.fill();c.fillStyle='rgba(255,255,255,.9)';c.beginPath();c.arc(x-r*.3,y-r*.35,r*.3,0,TAU);c.fill()}
-        if(age>=0&&cycle!==lastIceStrike){lastIceStrike=cycle;if(root.WxSfx&&root.WxSfx.triggerIceImpact)root.WxSfx.triggerIceImpact((x/w-.5)*1.4)}
-        if(age>=0&&age<4.6){
-          const grow=Math.min(1,age*8),fade=Math.min(1,(4.6-age)/1.3);
-          if(impact){c.save();c.beginPath();c.arc(x,y,radius*1.7*grow,0,TAU);c.clip();c.globalAlpha=fade*.85;c.drawImage(impact,x-radius*.75,y-radius,radius*2,radius*2);c.restore()}
-          if(age<.9)for(let k=0;k<14;k++){const a=k*TAU/14+seed(cycle)*2,dist=age*(45+seed(k+7)*120),sx=x+Math.cos(a)*dist,sy=y+Math.sin(a)*dist+age*age*110;c.globalAlpha=(1-age/.9)*.8;c.fillStyle='#d9f2ff';c.beginPath();c.arc(sx,sy,2,0,TAU);c.fill()}
-          c.globalAlpha=fade*Math.max(0,1-age*2.7);c.strokeStyle='#e8faff';c.lineWidth=2;c.beginPath();c.arc(x,y,12+age*120,0,TAU);c.stroke();c.globalAlpha=1;
-        }
-      }
-      const frosty=m==='cold'||m==='snow'||(season==='winter'&&temp!==null&&temp<=12);
-      if(frosty){
-        const growth=Math.min(1,t/9),frost=sprite('frost');
-        if(frost){c.save();c.globalAlpha=(m==='snow'?.55:.8)*Math.min(1,t/2)*(m==='cold'||m==='snow'?1:.55);c.drawImage(frostLayer(frost,growth),0,0,w,h);c.restore()}
-        if(m==='cold'){const breath=(t%8)/8;glow(c,w*.48,h*.81-breath*60,w*(.2+breath*.45),'211,236,244',Math.sin(breath*Math.PI)*.2)}
-      }
+      if(m==='hail'){const cycle=Math.floor(t/2.7);if(cycle!==lastIceStrike){lastIceStrike=cycle;if(root.WxSfx&&root.WxSfx.triggerIceImpact)root.WxSfx.triggerIceImpact((seed(cycle)-.5)*1.4)}}
       if(m==='heat'||(season==='summer'&&temp!==null&&temp>=32&&!rainMode())){
         const d=sky.width/w,strength=m==='heat'?1:.5,rows=gl?0:effLevel()==='subtle'?10:20;
         for(let j=0;j<rows;j++){const y=h*.5+j*h*.023,dy=h*.024,offset=Math.sin(t*1.8+j*.7)*2.2*strength;c.globalAlpha=.34;c.drawImage(sky,0,y*d,sky.width,dy*d,offset,y,w,dy+1)}c.globalAlpha=1;
@@ -700,9 +414,9 @@
       if(preview)return zh?'手動預覽 · 非當地實況':'Simulasi manual · bukan kondisi aktual';
       if(!state||activeMode()==='none'){return state?.reason==='measured-dry'&&Date.now()<=state.expiresAt?(zh?'日夜與季節光景運作中 · 近站無雨，其他天氣待確認':'Stasiun kering · menunggu data cuaca lokal'):(zh?'日夜與季節光景運作中 · 等待當地天氣資料':'Cahaya & musim aktif · menunggu data cuaca lokal')}
       const date=new Date(state.sourceTime),hm=date.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
-      if(state.reason==='model-forecast')return (zh?'氣象模式推估 ':'Model ')+hm+(zh?' · 非測站實測，生態為季節示意':' · bukan observasi stasiun');
+      if(state.reason==='model-forecast')return (zh?'氣象模式推估 ':'Model ')+hm+(zh?' · 非測站實測':' · bukan observasi stasiun');
       if(state.reason==='measured-dry-model')return (zh?'近站無雨 ':'Stasiun kering ')+hm+(zh?' · 其他天氣依氣象模式推估':' · lainnya dari model');
-      return (zh?'近站實測 ':'Observasi ')+hm+(zh?' · 生態為季節示意':' · satwa ilustrasi musim');
+      return (zh?'近站實測 ':'Observasi ')+hm+(zh?'':'');
     }
     function updateHud(){
       const perf=sessionLevel&&sessionLevel!==level?(document.documentElement.lang!=='id'?' · 已自動降低動畫密度':' · kepadatan diturunkan otomatis'):'';
@@ -733,7 +447,7 @@
         hud.querySelector('input').setAttribute('aria-label',zh?'顯示操作介面':'Tampilkan antarmuka');
         hud.querySelector('.scene-lighting').setAttribute('aria-label',zh?'預覽光線':'Pencahayaan pratinjau');
         hud.querySelector('.scene-lighting').value=sceneLighting;const optionText=zh?['目前光線','白天','夜晚']:['Saat ini','Siang','Malam'];hud.querySelectorAll('.scene-lighting option').forEach((o,i)=>o.textContent=optionText[i]);hud.querySelector('input').checked=!theatre;hud.querySelector('em').textContent=zh?'顯示介面':'Antarmuka';
-        const descriptions={hail:'冰粒逼近 · 撞擊 · 玻璃裂隙',cold:'冷凝水氣 · 霜晶緩慢蔓延',typhoon:'低雲疾行 · 陣風雨牆',heavy:'密集降雨 · 水珠匯流 · 濺水',storm:'積雨雲 · 閃電與延遲雷聲',snow:'遠近雪晶 · 緩慢飄落',fog:'低空霧帶 · 景深消退',heat:'灼熱日輪 · 熱氣擾動',clear:'日輪光束 · 雲影緩移',cloud:'多層雲影 · 光線明滅',wind:'陣風 · 近景飛葉',drizzle:'細雨落下 · 玻璃凝珠',rain:'斜落雨絲 · 水珠滑落',earthquake:'地面震動 · 微塵揚起'};
+        const descriptions={hail:'冰粒密集落下 · 落地彈起',cold:'空氣乾冷 · 玻璃起霧',typhoon:'低雲疾行 · 陣風雨牆',heavy:'密集降雨 · 水珠匯流 · 濺水',storm:'積雨雲 · 閃電與延遲雷聲',snow:'遠近雪花 · 緩慢飄落',fog:'低空霧帶 · 景深消退',heat:'灼熱日輪 · 熱氣擾動',clear:'日輪光束 · 雲影緩移',cloud:'多層雲影 · 光線明滅',wind:'陣風 · 近景飛葉',drizzle:'細雨落下 · 玻璃凝珠',rain:'斜落雨絲 · 水珠滑落',earthquake:'地面震動 · 微塵揚起'};
         if(sceneIsNight(new Date().getHours()<5||new Date().getHours()>=19)){descriptions.clear='月相與星空 · 夜間景深';descriptions.heat='暖夜 · 熱氣擾動'}
         sceneCaption.innerHTML='<small>ATMOSPHERE / '+(zh?'情境模擬':'SIMULASI')+'</small><strong>'+(labels[activeMode()]||labels.clear)[zh?0:1]+'</strong><p>'+(zh?(descriptions[activeMode()]||''): 'Cahaya · gerakan · suara')+'</p><span>'+(zh?'合成天氣情境，非當地即時攝影':'Latar sintetis & foto; bukan kamera langsung')+'</span>';
         hud.lastChild.textContent=zh?'結束預覽':'Akhiri';
@@ -768,7 +482,7 @@
       cloudX+=flow.x*flow.step;cloudZ+=flow.z*flow.step;
       cloudBlend+=(cover-cloudBlend)*(1-Math.exp(-dt*.67));
       lightning=['storm','typhoon'].includes(m)?Math.max(0,lightning-dt*1.6):0;
-      if(!reduced.matches&&allowed('weather')&&['storm','typhoon'].includes(m)&&time>nextLightning){lightning=1;boltIndex=(boltIndex+1)%4;boltX=rand(.2,.8);nextLightning=time+rand(7,16);clearTimeout(thunderTimer);thunderTimer=setTimeout(()=>{if(['storm','typhoon'].includes(activeMode())&&!document.hidden&&allowed('weather')&&root.WxSfx)root.WxSfx.triggerThunder()},600+Math.random()*900)}
+      if(!reduced.matches&&allowed('weather')&&['storm','typhoon'].includes(m)&&time>nextLightning){lightning=1;boltSeed=(boltSeed+1)%4;boltX=rand(.2,.8);nextLightning=time+rand(7,16);clearTimeout(thunderTimer);thunderTimer=setTimeout(()=>{if(['storm','typhoon'].includes(activeMode())&&!document.hidden&&allowed('weather')&&root.WxSfx)root.WxSfx.triggerThunder()},600+Math.random()*900)}
       tilt.x+=(tilt.tx-tilt.x)*Math.min(1,dt*3);tilt.y+=(tilt.ty-tilt.y)*Math.min(1,dt*3);
       if(time-chromeTick>.5||chromeTick<0){chromeTick=time;syncDock();syncChrome(phase,m)}
       const attr=document.body.dataset,light=phase==='dusk'?'golden':phase;
@@ -790,24 +504,27 @@
       elNow=elNow===null?want:elNow+(want-elNow)*ease;rainNow+=(wet-rainNow)*ease;if(!wet&&rainNow<.004)rainNow=0; // 停雨後要真的歸零，玻璃層才會收起來
       let glSky=false;const V=root.MyShiftVista,GL=root.SkyGL;
       if(GL&&GL.ok&&V){
-        const az=solar?solar.azimuth:fallbackAzimuth(hour),st={time,still:reduced.matches,humidity:weather?hum:null,cloudX,cloudZ,elevation:elNow,azimuth:az,hourAngle:solar?solar.hourAngle:(hour-12)*Math.PI/12,moonPhase:moonPhase(stageView&&stageView.at||Date.now()),cover:weather?cloudBlend:.15,wind:weather?gust*3.6:8,mode:weather?m:'clear',season:name,level:effLevel(),rain:rainNow,slant:rainSlope(m),flash:weather?lightning:0,boltX,boltSeed:boltIndex,glass:!reduced.matches&&allowed('weather'),heat:weather&&m==='heat'?1:0,fog:weather&&m!=='fog'&&known(hum)&&hum>=92&&!rainModes.includes(m)?.25:0};
-        V.sky(GL.skyFor({...st,elevation:want,cover:weather?cover:.15}));
+        const az=solar?solar.azimuth:fallbackAzimuth(hour),st={time,still:reduced.matches,humidity:weather?hum:null,cloudX,cloudZ,elevation:elNow,azimuth:az,cover:weather?cloudBlend:.15,wind:weather?gust*3.6:8,mode:weather?m:'clear',season:name,level:effLevel(),rain:rainNow,slant:rainSlope(m),flash:weather?lightning:0,boltX,boltSeed,glass:!reduced.matches&&allowed('weather'),heat:weather&&m==='heat'?1:0,fog:weather&&m!=='fog'&&known(hum)&&hum>=92&&!rainModes.includes(m)?.25:0};
+        V.sky(GL.skyFor({...st,elevation:want,cover:weather?cover:.15}),inVista()&&effLevel()!=='subtle');
         const camera=V.camera({w,h,dt,time,tilt,azimuth:az,still:reduced.matches});
         // 沒有雨、沒有人在動它的時候，景只是極慢地漂移：隔一格畫一次就好，省一半電。
-        if(camera){const v=camera.view,p=lastView,still_=p&&Math.abs(p[0]-v[0])+Math.abs(p[1]-v[1])+Math.abs(p[2]-v[2])<4e-4&&Math.abs(want-elNow)<.05;lastView=v;
-          if(sky.classList.contains('off')&&still_&&!inVista()&&!wet&&rainNow<.01&&lightning<.02&&!GL.busy()&&(dt===0&&!reduced.matches||(skipped=!skipped)))glSky=true;else glSky=GL.render({...st,camera,hold:!!still_&&!inVista()&&wet>0&&lightning<.02&&!GL.busy()&&dt>0&&(skipped=!skipped)})}
+        if(camera){
+          // 夜空照此刻、此地、看向景點的方位計算；鳥只在全景或今天頁的窗看得到時才飛（其他時候都被面板蓋住）
+          const X=root.MyShiftHeaven,W=root.MyShiftWings,B=root.MyShiftWild,seen=inVista()||V.framed,lat=details.lat!=null?+details.lat:23.7,lon=details.lon!=null?+details.lon:121;
+          if(X&&elNow<-1.5){let ms=stageView&&stageView.at||Date.now();if(stageView&&!stageView.at&&solar&&want<-1.5){const d=new Date();if(d.getHours()>=5&&d.getHours()<18)d.setHours(21,0,0,0);ms=d.getTime()}st.heaven=X.chart({ms,lat,lon,head:camera.head,level:effLevel()})}if(inVista()&&V.stars)V.stars(st.heaven||null,camera,weather?cover:.15);
+          const wr=windDir()*Math.max(0,gust)*.7;if(W&&!reduced.matches&&seen&&allowed('animals')&&!(navigator.connection&&navigator.connection.saveData)&&B&&B.kinds)st.wings=W.step(dt,{camera,elevation:want,windX:wr,wind:weather?gust:2,mode:weather?m:'clear',kinds:B.kinds(),near:inVista()});if(inVista()&&V.birds&&st.wings)V.birds(st.wings,B.kinds(),camera);
+          const v=camera.view,p=lastView,still_=p&&Math.abs(p[0]-v[0])+Math.abs(p[1]-v[1])+Math.abs(p[2]-v[2])<4e-4&&Math.abs(want-elNow)<.05;lastView=v;
+          if(sky.classList.contains('off')&&still_&&!inVista()&&!wet&&rainNow<.01&&lightning<.02&&!GL.busy()&&!(st.wings&&st.wings.length)&&(dt===0&&!reduced.matches||(skipped=!skipped)))glSky=true;else glSky=GL.render({...st,camera,hold:!!still_&&!inVista()&&!(st.wings&&st.wings.length)&&wet>0&&lightning<.02&&!GL.busy()&&dt>0&&(skipped=!skipped)})}
         sky.classList.toggle('off',glSky);
         if(!glSky){const g=bg.createLinearGradient(0,0,0,h),c=phase==='night'?['#0a1628','#1c2c42']:phase==='day'?(cover>.7?['#8a97a3','#b9c3ca']:['#4f8fc6','#c3ddec']):['#6d6f98','#e2a884'];g.addColorStop(0,c[0]);g.addColorStop(1,c[1]);bg.fillStyle=g;bg.fillRect(0,0,w,h)}
       }
-      if(!(GL&&GL.ok&&V)){sky.classList.remove('off');drawPlates(weather?m:'none',phase,name,dt);drawGrade(weather?m:'none',phase,name);if(weather){drawCelestial(m,phase,hour,cloudBlend,dt);drawClouds(m,phase,cloudBlend,dt);drawFogBanks(m,phase,hum);drawLightning(m,phase)}else drawCelestial('clear',phase,hour,.15,dt)}
+      if(!(GL&&GL.ok&&V)){sky.classList.remove('off');drawPlates(weather?m:'none',phase,name,dt);drawGrade(weather?m:'none',phase,name);if(weather){drawFogBanks(m,phase,hum);drawLightning(m,phase)}}
       // v343: every effect is painted on the front plane (above the app) so it is actually seen;
       // the text-protection mask cuts it away wherever there is copy, panels or controls.
       ctx.setTransform(dprFx,0,0,dprFx,0,0);ctx.clearRect(0,0,w,h);
-      drawBotany(m,name,phase);
-      if(!reduced.matches){drawSeasonDrift(dt,m,name,phase);drawFalling(dt,m,phase);drawAnimals(m,name,phase,dt)}else wetLayer(false);
+      if(!reduced.matches)drawFalling(dt,m,phase);else wetLayer(false);
       drawSignature(weather?m:'none',phase,name,glSky);
-      if(!reduced.matches){drawBeads(dt,m);drawButterflies(m,name,phase);drawNearBokeh(dt,m,name,phase)}
-      if(lightning>.35&&!glSky){const cv=sprite('bolt-'+boltIndex);if(cv){const bh=h*.55,bw=bh*cv.width/cv.height;ctx.globalAlpha=Math.min(1,(lightning-.35)*2.5)*.95;ctx.drawImage(cv,w*boltX-bw/2,h*.02,bw,bh);ctx.globalAlpha=1}}
+      if(!reduced.matches)drawBeads(dt,m);
       if(!bare()){ctx.globalCompositeOperation='destination-out';ctx.drawImage(mask,0,0,w,h);ctx.globalCompositeOperation='source-over'}
     }
     // Sliding glass pill under the active dock item.
@@ -853,7 +570,7 @@
       if(!document.hidden&&!reduced.matches&&['weather','animals','seasonal'].some(allowed))raf=requestAnimationFrame(tick);
       if(root.WxSfx&&root.WxSfx.refresh)root.WxSfx.refresh();
     }
-    function syncSound(){if(root.WxSfx){root.WxSfx.setMode(activeMode());if(root.WxSfx.setScene)root.WxSfx.setScene({season:seasonName(),animalsEligible:sceneContext(activeMode(),seasonName(),sceneIsNight(false)).animals.length>0,wind,night:sceneIsNight(new Date().getHours()<5||new Date().getHours()>=19),preview:!!preview})}}
+    function syncSound(){if(root.WxSfx){root.WxSfx.setMode(activeMode());if(root.WxSfx.setScene)root.WxSfx.setScene({season:seasonName(),wind,night:sceneIsNight(new Date().getHours()<5||new Date().getHours()>=19),preview:!!preview})}}
     function update(c,t,p,v,extra={}){code=c;details=extra||{};weatherState=visualState(c,details);temp=Number(t)||0;wind=Number(v)||0;mode=extra.context?extra.context.mode:extra.typhoon&&['rain','heavy','storm'].includes(classify(c,temp,wind))?'typhoon':classify(c,temp,wind);gradeKey='';init();syncSound();resume()}
     function setQuality(value){if(!['subtle','balanced','rich'].includes(value))return;level=value;sessionLevel='';budget={ema:12,low:0,high:0};try{localStorage.setItem('nature_quality',level)}catch(e){}resize();resume()}
     function previewMode(value,o){returnFocus=document.activeElement;if(!previewModes.includes(value)||!allowed('weather'))return;init();preview=value;seasonPreview=null;if(value==='typhoon')gust=Math.max(gust,30);nextLightning=time+1.7;beginPreview(o);if(hud&&!holdPreview)hud.querySelector('button').focus({preventScroll:true})}
@@ -876,6 +593,6 @@
     }
 
     return{update,stage,stopPreview,previewModes:()=>previewModes.slice(),previewSeason,getSeason:seasonName,getMode:activeMode,refresh:resume,setQuality,getQuality:()=>level,preview:previewMode,_forceSilence(){if(root.WxSfx)root.WxSfx._forceSilence()},
-      _debug:()=>({mode,active:activeMode(),frames:frameCount,running:!!raf,quality:level,effectiveQuality:effLevel(),frameMs:Math.round(budget.ema*10)/10,frameInterval:Math.round(realFrame.ema),tilt:{x:tilt.x,y:tilt.y},cloud:weatherState.cloud,cloudBlend,cloudX,cloudZ,intensity:weatherState.intensity,solar,reduced:reduced.matches,sceneLighting,plateCacheSize:plates.size,spriteCount:sprites.size,canvasCount:document.querySelectorAll('#wxfx').length,protectedRects:quiet.length,season:seasonName(),plate:plateKey,skyGL:root.SkyGL?root.SkyGL._debug():null,evidence:details.context||null,gust,preview:!!preview,held:holdPreview,staged:!!stageView,elevation:elNow,dpr:{fx:dprFx,sky:dprSky}})};
+      _debug:()=>({mode,active:activeMode(),frames:frameCount,running:!!raf,quality:level,effectiveQuality:effLevel(),frameMs:Math.round(budget.ema*10)/10,frameInterval:Math.round(realFrame.ema),tilt:{x:tilt.x,y:tilt.y},cloud:weatherState.cloud,cloudBlend,cloudX,cloudZ,intensity:weatherState.intensity,solar,reduced:reduced.matches,sceneLighting,plateCacheSize:plates.size,canvasCount:document.querySelectorAll('#wxfx').length,protectedRects:quiet.length,season:seasonName(),plate:plateKey,skyGL:root.SkyGL?root.SkyGL._debug():null,evidence:details.context||null,gust,preview:!!preview,held:holdPreview,staged:!!stageView,elevation:elNow,dpr:{fx:dprFx,sky:dprSky}})};
   }};
 })(window);

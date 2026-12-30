@@ -71,7 +71,9 @@ test('the atlas is complete: ids are unique, every place has its depth map, cred
     assert.ok(s.lat>21.5&&s.lat<26.5&&s.lon>118&&s.lon<122.5,name);assert.ok(s.asp>=.5&&s.asp<=6.5,name);assert.ok(s.w>=1000,name);
     for(const v of[s.hz,s.fx,s.sub])assert.ok(v>=0&&v<=1,name);assert.ok(s.rank>=0&&s.rank<=10,name);
   }
-  assert.deepEqual([...maps],['lagoon.webp']);
+  assert.deepEqual([...maps],[]);
+  // The built-in scene is a real, credited photograph too.
+  const h=V.home;assert.ok(fs.existsSync(path.join(root,h.local))&&fs.existsSync(path.join(root,h.map)));assert.ok(h.by&&h.lic&&h.file);assert.equal(atlas.items.find(r=>h.map.endsWith(r[0]+'.webp'))[8],h.by);
 });
 test('opening the app at a place shows a real nearby scene; the same place is never asked for twice',async()=>{
   const {V,scenes,requests}=page();await V.locate(23.319,120.266);await settle();
@@ -81,9 +83,9 @@ test('opening the app at a place shows a real nearby scene; the same place is ne
 });
 test('a photo that cannot load is skipped for the next place, and with no network at all the built-in scene appears',async()=>{
   const broken=new Set(),a=page({fail:u=>/wikimedia/.test(u)&&!broken.has('ok')&&(broken.add(u),broken.size<=1)});
-  await a.V.locate(23.319,120.266);await settle();assert.equal(a.scenes.length,1);assert.notEqual(a.V.shown.id,'lagoon');assert.notEqual(a.V.index,-1);
+  await a.V.locate(23.319,120.266);await settle();assert.equal(a.scenes.length,1);assert.notEqual(a.V.shown.id,'home');assert.notEqual(a.V.index,-1);
   const b=page({fail:u=>/wikimedia|index\.json/.test(u)});await b.V.locate(23.319,120.266);await settle();
-  assert.equal(b.V.shown.id,'lagoon');assert.equal(b.scenes.length,1);
+  assert.equal(b.V.shown.id,'home');assert.equal(b.scenes.length,1);
 });
 test('outside the atlas it asks Wikipedia with coordinates only, keeps landmarks with a usable photo and accepts the thumbnail host',async()=>{
   const pic=(title,o={})=>({pageid:title.length,title,pageimage:title+'.jpg',coordinates:[{lat:-6.2,lon:106.83}],thumbnail:{source:'https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/x.jpg/1280px-x.jpg',width:1280,height:853},original:{source:'x'},...o});
@@ -103,7 +105,7 @@ test('the photograph always covers the whole screen, whatever the phone and wher
 test('the weather theatre offers every scene the effects engine can play, with a drawn icon and both languages',()=>{
   const {V}=page(),S=V.scenes,fx=fs.readFileSync(path.join(root,'nature-effects.js'),'utf8'),icons=fs.readFileSync(path.join(root,'v4/icons3d.js'),'utf8');
   const modes=JSON.parse(/const previewModes=(\[[^\]]+\])/.exec(fx)[1].replace(/'/g,'"'));
-  assert.deepEqual([...S.filter(s=>s.g==='w').map(s=>s.k)].sort(),modes.filter(m=>m!=='clear').sort());assert.deepEqual([...S.filter(s=>s.g==='s').map(s=>s.k)],['spring','summer','autumn','winter']);
+  assert.deepEqual([...S.filter(s=>s.g==='w').map(s=>s.k)].sort(),modes.filter(m=>m!=='clear').sort());assert.equal(S.filter(s=>s.g==='s').length,0,'seasons are shown by real animals and flowers (v4/wild.js), not by drawn petals');
   assert.equal(S[0].k,'now');assert.equal(new Set(S.map(s=>s.k)).size,S.length);
   for(const s of S){assert.ok(s.zh&&s.en&&(s.k==='now'||s.noteZh&&s.noteEn&&Number.isFinite(s.el)&&Number.isFinite(s.az)),s.k);assert.match(icons,new RegExp("['\\s,\\[]"+s.icon+"['\\s,\\]]"),s.icon)}
   assert.match(S.find(s=>s.k==='earthquake').noteZh,/不是警報/);assert.match(S.find(s=>s.k==='earthquake').noteEn,/bukan peringatan/);

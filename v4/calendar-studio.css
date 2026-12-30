@@ -29,7 +29,7 @@ html body.v4.studio .app-shell[data-screen] .local-sky .sky-caption>small{displa
 html body.v4.studio .app-shell[data-screen] .local-sky .ls-place{min-height:20px;padding:0;gap:3px}
 html body.v4.studio .app-shell[data-screen] .local-sky .ls-place svg:first-child{width:14px;height:14px}
 html body.v4.studio .app-shell[data-screen] .local-sky .ls-place strong{font-size:.84rem;font-weight:650;white-space:nowrap}
-html body.v4.studio .app-shell[data-screen] .sky-deck .local-sky .scene-site{top:calc(48px + var(--safe-top));bottom:auto;right:var(--margin)}
+html body.v4.studio .app-shell[data-screen] .sky-deck .local-sky .scene-site{top:calc(50px + var(--safe-top));bottom:auto;right:var(--margin)}
 html body.v4.studio .app-shell[data-screen] .app-main{gap:12px!important;padding-top:3px!important}
 @media(max-width:760px){html body.v4.studio .app-shell[data-screen=calendar] .app-main{overflow-x:clip;overflow-y:visible}}
 

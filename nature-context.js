@@ -57,12 +57,5 @@ function resolve(input={},now=Date.now()){
  if(['rain','heavy','storm'].includes(mode)&&wind!==null&&wind>=62&&alert?.official===true&&alert.local===true&&now-timestamp(alert.time)>=0&&now-timestamp(alert.time)<=600000&&timestamp(alert.expires)>now){mode='typhoon';expiresAt=Math.min(expiresAt,timestamp(alert.time)+600000,timestamp(alert.expires))}
  return {mode,code,reason,expiresAt,temp,wind,cloud,rain:rain10===null?null:rain10===0&&['drizzle','rain','heavy','storm','typhoon'].includes(mode)?LIGHT_RATE:rain10*6,humidity:ok?num(o.humidity):null,windDirection:ok?num(o.windDirection):null,lat:num(input.lat),lon:num(input.lon),season:season(now,input.lat,input.lon),observed:ok||rok,sourceTime:ok?timestamp(o.time):rok?timestamp(r.time):null};
 }
-function ecology(state,night,stamp=Date.now()){
- const s=state.season||season(stamp,state.lat,state.lon),warm=state.temp!==null&&state.temp>=18&&state.temp<=33,calm=state.wind!==null&&state.wind<18;
- const dry=['clear','cloud'].includes(state.mode),tropical=Math.abs(state.lat||0)<25;
- const plant=s==='summer'&&warm?'lotus':s==='spring'||tropical&&s==='winter'?'grass':'reeds';
- const animals=!night&&dry&&warm&&calm?['butterfly','bird']:[];
- return {plant,animals,season:s,night,wet:['drizzle','rain','heavy','storm','typhoon'].includes(state.mode),cloudType:state.cloud===null?(state.mode==='clear'?'cirrus':state.mode==='cloud'?'stratocumulus':'unknown'):state.cloud<25?'cirrus':state.cloud<75?'cumulus':'stratocumulus',source:'seasonal-illustration'};
-}
-const api={LIVE,resolve,season,ecology,fresh,normalizeObservation,weatherCode};root.NatureContext=api;if(typeof module==='object'&&module.exports)module.exports=api;
+const api={LIVE,resolve,season,fresh,normalizeObservation,weatherCode};root.NatureContext=api;if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

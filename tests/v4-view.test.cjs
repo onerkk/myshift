@@ -270,10 +270,12 @@ test('unit card: one button per unit, only admins may pick all units, and a unit
   assert.ok(card({S:{unit:'撤掉的單位'}}).includes('STATUS'),'a unit that no longer exists is explained');
 });
 test('scenes and theatre: the tiles open the panorama, follow the switches, and volumes appear only with sound on',()=>{
-  const scenes=[{g:'t',k:'now',icon:'compass',zh:'現在',en:'Kini'},{g:'t',k:'day',icon:'sun',zh:'晴天',en:'Cerah'},...['cloud','fog','rain'].map(k=>({g:'w',k,icon:'wrain',zh:k,en:k})),...['spring','winter'].map(k=>({g:'s',k,icon:'flower',zh:k,en:k}))];
+  const scenes=[{g:'t',k:'now',icon:'compass',zh:'現在',en:'Kini'},{g:'t',k:'day',icon:'sun',zh:'晴天',en:'Cerah'},...['cloud','fog','rain'].map(k=>({g:'w',k,icon:'wrain',zh:k,en:k}))];
   const build=(lang,set={})=>{const c=v4env(lang);c.MyShiftVista={scenes,chip:()=>'',windowHtml:()=>'',locate(){},thumb:()=>({url:"https://x/y'z.jpg",name:'<廟>'})};Object.assign(c,set);return c.screen('more')},open=h=>[...h.matchAll(/data-vista-open="([^"]+)"[^>]*?( disabled)?>/g)].map(m=>m[1]+(m[2]?'!':''));
-  const h=build('zh');assert.deepEqual(open(h),['play','day','cloud','fog','rain','spring','winter']);assert.ok(h.includes('&lt;廟&gt;')&&!h.includes('<廟>'),'names from outside are text');assert.doesNotMatch(h,/url\('https:\/\/x\/y'z/);
-  assert.deepEqual(open(build('zh',{isFxEnabled:k=>k!=='weather'})),['play','day!','cloud!','fog!','rain!','spring','winter'],'weather switched off: weather tiles rest, seasons still work');
+  const h=build('zh');assert.deepEqual(open(h),['play','day','cloud','fog','rain']);assert.ok(h.includes('&lt;廟&gt;')&&!h.includes('<廟>'),'names from outside are text');assert.doesNotMatch(h,/url\('https:\/\/x\/y'z/);
+  assert.deepEqual(open(build('zh',{isFxEnabled:k=>k!=='weather'})),['play','day!','cloud!','fog!','rain!'],'weather switched off: weather tiles rest');
+  const wild={chip:()=>'',card:()=>'',paint(){},tile:k=>'<i>'+k+'</i>',hero:()=>({url:"https://x/a'b.webp",names:'<鷺>'})},w=build('zh',{MyShiftWild:wild,isFxEnabled:k=>k!=='weather'});
+  assert.deepEqual([...w.matchAll(/data-wild-open data-tab="now" data-month="(\d+)"/g)].map(m=>m[1]),['4','7','10','1'],'seasons open the real records of that month');assert.ok(w.includes('&lt;鷺&gt;')&&!w.includes('<鷺>'));assert.doesNotMatch(w,/a'b\.webp/);
   const off=build('zh',{isFxMasterEnabled:()=>false,isFxEnabled:()=>false});assert.deepEqual(open(off),[]);assert.match(off,/沉浸光景<\/strong><small>已關閉，輕觸恢復/);
   const admin=build('id',{isFxAdminEnabled:()=>false});assert.match(admin,/disabled role="switch" aria-checked="false"/);assert.match(admin,/Dinonaktifkan admin/);
   assert.doesNotMatch(h,/type="range"/);const loud=build('zh',{WxSfx:{isMuted:()=>false,getVolume:()=>.3,getButtonVolume:()=>.45}});assert.equal((loud.match(/type="range"/g)||[]).length,2);assert.match(loud,/<output>30%<\/output>/);
@@ -297,7 +299,7 @@ test('pay history: newest month first, and a bigger deduction counts as less pay
 test('help: every answer opens something that exists, in both languages, and search covers both',()=>{
   const c=v4env('zh'),H=c.MyShiftHelp;let n=0;
   for(const [zh,id,list] of H.items)for(const q of list){n++;assert.ok(zh&&id&&q[1]&&q[2]&&q[3]&&q[4],q[1]);const go=q[5];if(!go)continue;assert.ok(q[6]&&q[7],q[1]+' has button text');
-    const [k,v]=go.split(':');if(k==='a')assert.ok(ACTIONS.has(v),go);else assert.ok(['tab','date','wx','loc','radar','glance','find','vista','theatre'].includes(k),go)}
+    const [k,v]=go.split(':');if(k==='a')assert.ok(ACTIONS.has(v),go);else assert.ok(['tab','date','wx','loc','radar','glance','find','vista','theatre','night','wild'].includes(k),go)}
   assert.ok(n>=20);const hit=w=>H.items.flatMap(g=>g[2]).filter(q=>H.match(q,w)).map(q=>q[1]);
   assert.ok(hit('桌布').length&&hit('夜點').length&&hit('cuti').length>1);assert.equal(hit('沒有這個詞xyz').length,0);
   for(const lang of ['zh','id']){c.lang=lang;const h=c.rHelp();for(const a of actionsIn(h))assert.ok(ACTIONS.has(a),a);assert.ok(h.includes('id="unitHelpChg"')&&h.includes('data-a="reset"')&&!/undefined/.test(h))}

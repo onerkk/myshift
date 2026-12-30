@@ -6,15 +6,18 @@ const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypt
 const root=path.resolve(__dirname,'..');
 const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const scene=/V='(\w+)'/.exec(fs.readFileSync(path.join(root,'v4/vista.js'),'utf8'))[1];
+const version=f=>/V='(\w+)'/.exec(fs.readFileSync(path.join(root,f),'utf8'))[1],heaven=version('v4/heaven.js'),wild=version('v4/wild.js');
 const paths=['index.html',
   ...[...html.matchAll(/<link rel="stylesheet" href="\.\/([^"]+)"/g)].map(m=>m[1]),
   ...[...html.matchAll(/<script defer src="\.\/([^"]+)"/g)].map(m=>m[1]),
-  ...['day','night','overcast','storm','winter'].map(key=>'images/atmosphere/lagoon-'+key+'.webp'),
+  ...['day','night','overcast','storm'].map(key=>'images/scene/plate-'+key+'.webp'),
   ...['atlas','spin-sun','spin-moon','spin-mug','spin-sunset'].map(key=>'images/ui3d/'+key+'.webp'),
   // The index of real places, the photographed skies and the offline scene; photos of places are kept by v4/vista.js.
-  'images/scene/index.json?v='+scene,'images/scene/m/lagoon.webp',
+  'images/scene/index.json?v='+scene,'images/scene/home.webp','images/scene/m/Q10904046.webp',
   ...['clear','fair','cloud','gray','storm','gold','glow','dusk'].map(key=>'images/scene/sky/'+key+'.webp?v='+scene),
-  ...[1,2,3].map(n=>'images/fx/cloud/cloud-0'+n+'.png'),'manifest.json','icons/icon-192x192.png','icons/icon-512x512.png','icons/icon-apple.png'];
+  // Real stars, the moon and the list of films and calls.
+  'images/scene/stars.json?v='+heaven,'images/scene/moon.webp?v='+heaven,'wild/index.json?v='+wild,
+  'manifest.json','icons/icon-192x192.png','icons/icon-512x512.png','icons/icon-apple.png'];
 const entries=paths.map(asset=>({path:asset,sha256:crypto.createHash('sha256').update(fs.readFileSync(path.join(root,asset.split('?')[0]))).digest('hex')}));
 const sw=path.join(root,'sw.js'),source=fs.readFileSync(sw,'utf8');
 const ledger=/const CORE_SHELL = \[[\s\S]*?\];/;
