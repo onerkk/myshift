@@ -179,7 +179,7 @@ const heading=q=>where&&q.lat!=null&&!q.generic&&!(q.distance<.35)?(Math.atan2((
 /* 回傳 sky-gl.js 需要的鏡頭；沒有場景時回傳 null */
 function camera(st){
   const{w:W,h:H,dt,time,tilt,azimuth,still}=st;if(!shown||!skyHave)return null;
-  const q=shown,frame=ui?null:windowFrame(W,H),T=fit(q,W,H,frame);framed=!!frame;
+  const q=shown,frame=ui?null:windowFrame(W,H),T=fit(q,W,H,frame);framed=!!frame||openView(H);
   if(!cam.s||still||cam.for!==q.id&&!cam.keep){cam.s=T.s;cam.x=T.x;cam.y=T.y}
   cam.for=q.id;const k=still?1:1-Math.exp(-dt*(drag?26:ui?5.5:7));cam.s=Math.exp(mix(Math.log(cam.s),Math.log(T.s),k));cam.x+=(T.x-cam.x)*k;cam.y+=(T.y-cam.y)*k;
   const A=q.asp,s=cam.s,w=s*A,view=[-cam.x/w,-cam.y/s,W/w,H/s];
@@ -226,7 +226,12 @@ let lastBolt=null,boltSaid=-2e4;function bolt(f){
   const d=new Date(f.t),at=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'),k=f.km<10?f.km.toFixed(1):Math.round(f.km);say(zh()?`${toward(f.dir)}方 ${k} 公里，${at} 真的打了這一次`:`Petir nyata ${at}, ${k} km arah ${toward(f.dir)}`);
 }
 function starInfo(v){const[n,az,el]=v.split('|');figuresOn=!figuresOn;namesAt=0;say(zh()?`${n}：${toward(+az)}方，仰角 ${el}°${figuresOn?'　已畫出星座':''}`:`${n}: ${toward(+az)}, tinggi ${el}°`)}
-/* 今天頁的「在地之窗」在畫面裡時，讓景點正好落在窗框內 */
+/* 今天頁與天氣頁的第一個畫面，後面就是實景：那一段還看得到，鳥就照樣飛過去 */
+let gapEl=null,gapAt=0;function openView(H){
+  if(!gapEl||!gapEl.isConnected){const t=performance.now();if(t<gapAt)return false;gapAt=t+400;gapEl=document.querySelector('[data-vista-swipe]');if(!gapEl)return false}
+  const r=gapEl.getBoundingClientRect();return r.height>0&&Math.min(H,r.bottom)-Math.max(0,r.top)>r.height*.4;
+}
+/* 有開口的卡片在畫面裡時，讓景點正好落在窗框內 */
 let framed=false,winEl=null;function windowFrame(W,H){
   const D=root.MyShiftDiorama;if(D&&D.live&&D.frame)return D.frame();
   if(!winEl||!winEl.isConnected)winEl=document.querySelector('[data-vista-window]');if(!winEl)return null;const r=winEl.getBoundingClientRect();if(!r.height)return null;
@@ -327,7 +332,7 @@ if(typeof document!=='undefined'&&document.body!==undefined&&root.addEventListen
 /* 今天頁的窗：左右滑換景點 */
 if(typeof document!=='undefined'&&document.addEventListener){
   document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-vista-open]');if(b&&!b.disabled){e.preventDefault();e.stopPropagation();enter(b.dataset.vistaOpen||'')}},true);
-  let sw=null;document.addEventListener('pointerdown',e=>{const w=e.target.closest&&e.target.closest('[data-vista-window]');sw=w&&!e.target.closest('button,a')?{x:e.clientX,y:e.clientY}:null},{passive:true});
+  let sw=null;document.addEventListener('pointerdown',e=>{const w=e.target.closest&&e.target.closest('[data-vista-window],[data-vista-swipe]');sw=w&&!e.target.closest('button,a')?{x:e.clientX,y:e.clientY}:null},{passive:true});
   document.addEventListener('pointerup',e=>{if(!sw)return;const dx=e.clientX-sw.x,dy=e.clientY-sw.y;sw=null;if(Math.abs(dx)>44&&Math.abs(dx)>Math.abs(dy)*1.6)step(dx<0?1:-1);else if(Math.abs(dx)<8&&Math.abs(dy)<8)enter()},{passive:true});
 }
 root.MyShiftVista={skyUrl:k=>BASE+'sky/'+k+'.webp?v='+V,locate,camera,sky,stars,birds,bolt,seaside,back,now,still,choose,anywhere,start,row,first,photoUrl,enter,step,go:i=>go(i),chip,thumb,scenes:SCENES,posed,get places(){return sites.length},get scene(){return scene},get playing(){return!!show},windowHtml,paint,fit:(q,W,H,f)=>fit(q,W,H,f),LIC,licenseUrl:LICURL,home:HOME,get isOpen(){return!!ui},get shown(){return shown},get sites(){return sites},get index(){return at},get framed(){return framed},get ready(){return!!(shown&&skyHave)},_cam:cam};

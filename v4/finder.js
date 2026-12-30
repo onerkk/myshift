@@ -72,7 +72,7 @@ function open(){
     const rule=getShiftWorkRule(y,m,d),shift=day.shift,week=(zh?'週':'')+wk[dt.getDay()];
     const label=shift==='休'?(zh?'輪休':'Libur'):shift?studioShiftLabel(shift):(zh?'未排班':'Belum diatur');
     const hours=rule.isWork?studioShiftTime(rule).range:'';
-    const event=[day.holiday,...day.events.map(e=>e.label),day.adjusted?(zh?'已調班':'Diubah'):''].filter(Boolean).join(' · ');
+    const event=[String(day.holiday||'').replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/u,''),...day.events.map(e=>e.label),day.adjusted?(zh?'已調班':'Diubah'):''].filter(Boolean).join(' · ');
     const short=zh?m+'/'+d:d+'/'+m;
     return {y,m,d,week,shift,label,hours,short,event,dow:dt.getDay(),holiday:typeof isTWOff==='function'&&isTWOff(y,m,d)?day.holiday||'':'',ms:dt.getTime(),text:[day.key,short,week,event,label,hours].join(' ')};
   }

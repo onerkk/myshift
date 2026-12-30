@@ -410,18 +410,18 @@ test('an existing worker replacement still activates the release with one reload
 
 test('all effect and dependency scripts download in parallel with their original execution order',()=>{
   const scripts=[...html.matchAll(/<script\s+([^>]*src="([^"]+)"[^>]*)>/g)];
-  assert.equal(scripts.length,47);scripts.forEach(s=>assert.match(s[1],/\bdefer\b/));
+  assert.equal(scripts.length,48);scripts.forEach(s=>assert.match(s[1],/\bdefer\b/));
   assert.deepEqual(scripts.map(s=>s[2].split('/').at(-1).split('?')[0]),[
     'firebase-app-compat.js','firebase-auth-compat.js','firebase-firestore-compat.js','wx-official.js','wx-blend.js','weather-data.js','payroll.js',
     'nature-context.js','sky-gl.js','nature-effects.js','nature-audio.js','config-sync.js','schedule-experience.js','share-calendar.js','navigation-ui.js','app.js','ui-effects.js',
     // v4 view layer: must load after app.js (it overrides the view functions) and weather.js last (it owns rCal).
-    'icons3d.js','orrery.js','view.js','today.js','calendar.js','board.js','sheet.js','pay.js','more.js','setup.js','help.js','tour.js','dialog.js','diorama.js','wxsheets.js','vista.js','heaven.js','wings.js','bolt.js','wild.js','ical.js','update.js','placemap.js','finder.js','salary.js','leaves.js','weather.js','ribbon.js','glance.js','panels.js'
+    'icons3d.js','orrery.js','arc.js','view.js','today.js','calendar.js','board.js','sheet.js','pay.js','more.js','setup.js','help.js','tour.js','dialog.js','diorama.js','wxsheets.js','vista.js','heaven.js','wings.js','bolt.js','wild.js','ical.js','update.js','placemap.js','finder.js','salary.js','leaves.js','weather.js','ribbon.js','glance.js','panels.js'
   ]);
   scripts.forEach(s=>assert.ok(html.indexOf(s[0])<html.indexOf('</head>')));
   const styles=[...html.matchAll(/<link rel="stylesheet" href="\.\/([^"?]+)/g)].map(m=>m[1]);
   assert.deepEqual(styles,[
     'base.css','v4/skin.css',
-    'v4/studio.css','v4/calendar-studio.css','v4/details-studio.css','v4/panels-studio.css','v4/pages-studio.css','v4/diorama.css','v4/wild.css'
+    'v4/studio.css','v4/calendar-studio.css','v4/details-studio.css','v4/panels-studio.css','v4/pages-studio.css','v4/diorama.css','v4/wild.css','v4/type.css','v4/real.css'
   ]);
 });
 
@@ -439,5 +439,5 @@ test('no unstyled application render or splash dismissal occurs before all full 
   vm.runInContext(slice('function _doRender(){','function rType(){'),c);c._doRender();assert.equal(c._renderRAF,null);
   assert.ok(html.indexOf('myshiftShellStartedAt=')<html.indexOf('<link rel="stylesheet"'));
   const links=[...html.matchAll(/<link rel="stylesheet"[^>]+>/g)];
-  assert.equal(links.length,9);links.forEach(l=>{assert.match(l[0],/media="print"/);assert.match(l[0],/onload="myshiftStyleLoaded\(this\)"/)});
+  assert.equal(links.length,11);links.forEach(l=>{assert.match(l[0],/media="print"/);assert.match(l[0],/onload="myshiftStyleLoaded\(this\)"/)});
 });

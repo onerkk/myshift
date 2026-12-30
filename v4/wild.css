@@ -26,7 +26,7 @@ html body.v4 .x-wild{display:block;position:relative;height:clamp(410px,124vw,54
 .wl-wait{padding-bottom:14px}.wl-wait h3{margin:0 0 12px;font-size:1.12rem;font-weight:700;line-height:1.45;color:#fff}
 .wl-wait button,.wl-none button{min-height:46px;padding:0 20px;border-radius:23px;font-weight:700;color:var(--wl-ink);background:linear-gradient(#c9ffe9,#7df3c2);border:1px solid #ffffffb3}
 /* 頁首的小膠囊 */
-html body.v4 .scene-site{display:flex;align-items:center;gap:6px}html body.v4 .scene-site>span{display:flex}html body.v4 .scene-site>span:empty{display:none}
+
 html body.v4 .x-wchip{max-width:min(36vw,170px)}
 
 /* ── 全螢幕 ── */

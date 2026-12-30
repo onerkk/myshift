@@ -1063,7 +1063,6 @@ body.v4 .local-sky{position:relative;display:block;isolation:isolate;height:calc
 .local-sky .ls-now b{font:400 clamp(2.5rem,12vw,3.2rem)/1 -apple-system,"SF Pro Display","Segoe UI","Noto Sans TC",sans-serif;letter-spacing:-.04em;color:#fff;text-shadow:0 1px 1px #0009,0 2px 14px #0008}
 .local-sky .ls-now em{font-style:normal;font-size:.95rem;font-weight:600;color:#eef6ff}
 .local-sky .sky-caption small{font-size:.74rem;line-height:1.45;color:#d8e6f2;opacity:.92;font-variant-numeric:tabular-nums}
-.local-sky .scene-site{position:absolute;right:14px;bottom:38px;pointer-events:none}
 /* ── 天氣頁：立體天氣圖示與儀表（v432） ── */
 @keyframes w3-spin{to{transform:rotate(360deg)}}
 @keyframes w3-breathe{50%{box-shadow:0 0 0 9px #ffd76a14,0 0 40px 10px #ffc34470,inset -6px -8px 14px #c9600a88,inset 4px 5px 10px #fff9}}
@@ -1128,7 +1127,6 @@ body.v4 .local-sky {
   mask-image:linear-gradient(black 81%,transparent);
 }
 body.v4 .local-sky .sky-caption {top:calc(86px + env(safe-area-inset-top));z-index:1;gap:3px}
-body.v4 .local-sky .scene-site {z-index:1;bottom:46px;right:12px}
 body.v4 .ls-now b {font-weight:500}
 body.v4 .ls-now em {line-height:1.2}
 body.v4 .sky-caption small {font-size:.79rem;color:white}
@@ -1224,7 +1222,6 @@ body.v4 .v4-hero .v4-count small {font-size:.43em}
 }
 /* Local panorama. Use the browser's modal focus and Android back handling. */
 body.v4 .local-sky {height:calc(env(safe-area-inset-top) + clamp(304px,35svh,366px));mask-image:linear-gradient(black 87%,transparent)}
-body.v4 .local-sky .scene-site {bottom:47px}
 body.v4 .local-sky .sky-caption {max-width:49%}
 @media(max-width:360px){
   body.v4 .local-sky .sky-caption small {font-size:.74rem}
@@ -1309,7 +1306,6 @@ html body.v4 .app-main>.v4-hero .shift-next {background:linear-gradient(100deg,#
 /* Keep time controls inside the initial phone viewport at standard text size. */
 @media(max-width:600px){
   body.v4 .app-shell[data-screen=today] .local-sky {height:calc(env(safe-area-inset-top) + clamp(265px,30svh,320px))}
-  body.v4 .app-shell[data-screen=today] .scene-site {bottom:41px}
 }
 @media(max-width:360px){
   body.v4 .app-shell[data-screen=today] .local-sky {height:calc(env(safe-area-inset-top) + 282px)}
@@ -1330,7 +1326,6 @@ body.v4 .sky-caption .ls-now {align-items:center}
 body.v4 .sky-caption .ls-place strong {overflow-wrap:anywhere}
 body.v4 .sky-caption .ls-now em {overflow-wrap:anywhere;font-size:.87rem}
 body.v4 .sky-caption small {font-weight:550;line-height:1.4}
-html body.v4 .app-shell .local-sky .scene-site {bottom:37px;right:10px}
 body.v4 .shift-tools {margin-top:7px}
 body.v4 .app-main {scroll-padding-bottom:110px}
 body.v4 .app-main button,body.v4 .app-main a,body.v4 .app-main input {scroll-margin-bottom:110px}

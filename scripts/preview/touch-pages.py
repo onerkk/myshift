@@ -25,7 +25,14 @@ async def main():
         def ok(name,v,x=''): n[0 if v else 1]+=1;print('PASS' if v else 'FAIL',name,x)
         tab=lambda t:J("t=>{UI_TAB=t;window.scrollTo(0,0);render()}",t)
         await tab('today');await pg.wait_for_timeout(2500)
-        r=await box('#v4OrbitSlot');await drag((r[0]+100,r[1]+120),(r[0]+220,r[1]+122),8,500,False);x=await J("document.querySelector('.x-readout').className+'|'+document.querySelector('.x-readout').textContent");await T('touchEnd',[]);ok('dragging the globe previews another hour','on' in x and '預覽' in x,x)
+        # the sun's path on the first screen
+        r=await box('.r-arc');await drag((r[0]+120,r[1]+80),(r[0]+250,r[1]+82),8,500,False);x=await J("(()=>{const e=document.querySelector('.r-read'),r=e.getBoundingClientRect();return[e.className,e.textContent,Math.round(r.height),Math.round(r.left),Math.round(innerWidth-r.right),WxFx._debug().staged]})()");await T('touchEnd',[]);ok('dragging the sun shows that hour in one small label','on' in x[0] and ':' in x[1] and x[2]<44 and x[3]>=0 and x[4]>=0,x);ok('and the scene behind follows',x[5])
+        await pg.wait_for_timeout(9500);ok('let go: it returns to now by itself',not await J("document.querySelector('.r-read').classList.contains('on')"))
+        y0=await J("scrollY");await drag((180,r[1]+90),(182,r[1]-160),8);await pg.wait_for_timeout(700);ok('a vertical swipe on the sun path scrolls the page',await J("scrollY")>y0+80);await J("window.scrollTo(0,0)")
+        await pg.tap('.r-ear');await pg.wait_for_timeout(600);x=await J("[document.querySelector('.r-ear').getAttribute('aria-pressed'),WxSfx.isMuted()]");ok('the sound switch on the first screen',x in(['true',False],['false',True]),x)
+        # the globe, further down
+        await J("document.querySelector('#v4OrbitSlot').scrollIntoView({block:'center'})");await pg.wait_for_timeout(900);r=await box('#v4OrbitSlot');await drag((r[0]+100,r[1]+120),(r[0]+220,r[1]+122),8,500,False)
+        x=await J("(()=>{const e=document.querySelector('.x-readout'),r=e.getBoundingClientRect();return[e.className,e.textContent,Math.round(r.height),Math.round(r.width)]})()");await T('touchEnd',[]);ok('dragging the globe previews another hour, in a small label','on' in x[0] and ':' in x[1] and x[2]<64,x)
         await pg.tap('.x-clock [data-step="0"]');await pg.wait_for_timeout(1500);ok('back to now',not await J("document.querySelector('.x-readout').classList.contains('on')"))
         await pg.tap('.x-clock [data-step="1"]');await pg.wait_for_timeout(1500);ok('+1h steps one hour',"11:30" in await J("document.querySelector('.x-readout').textContent"))
         await pg.tap('.x-tools [data-find]');await pg.wait_for_timeout(700);ok('finder opens from today',await J("!!document.querySelector('.shift-finder[open]')"));await J("document.querySelector('.shift-finder')?.close()")

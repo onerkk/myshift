@@ -30,7 +30,7 @@ window.rType=function(){
       <span class="v4-rot-badge"><strong>${esc(String(v.h))}</strong><small>${zh?'小時':'jam'}</small></span>
       <span class="v4-rot-copy"><b>${first}</b><small>${days} ${zh?'天循環':'hari'} · ${count}</small>
         <i class="x-cycle${v.c.length>16?' long':''}" style="--n:${perRow(v.c.length)}" aria-hidden="true">${v.c.map(x=>`<u class="v4-s-${sk(x)}">${v.c.length>16?'':SHORT(x)}</u>`).join('')}</i>
-      </span>${uiIcon('chevron',18)}</button>`}).join(''):`<p class="v4-setup-warn">${zh?'⚠️ 尚未設定輪班規則，請管理員到後台設定':'⚠️ Belum ada aturan shift'}</p>`;
+      </span>${uiIcon('chevron',18)}</button>`}).join(''):`<p class="v4-setup-warn">${zh?'尚未設定輪班規則，請管理員到後台設定':'Belum ada aturan shift'}</p>`;
   return `<div class="v4-setup x-setup"><div class="v4-setup-hero x-welcome">
     <span class="x-orbs" aria-hidden="true">${obj('sun',62)}${obj('moon',50)}${obj('mug',44)}</span>
     <div><h1>${t('app')}</h1><p>${zh?'選班制、告訴我今天上什麼班，整年班表就排好了':t('desc')}</p></div>
@@ -42,7 +42,7 @@ window.rType=function(){
     <label class="v4-field"><span>${t('alTotal')}</span><input type="number" id="alTI" value="${getAL().total||''}" placeholder="0" min="0" step="0.5" inputmode="decimal"></label><p class="v4-hint">${t('alSkip')}</p>
   </details>
   <section class="v4-setup-card"><h3><i>2</i>${zh?'選擇輪班制度':'Pilih pola shift'}</h3><div class="ds-shift-key">${Object.keys(SK).map(x=>`<span class="v4-s-${sk(x)}">${sf(x)}</span>`).join('')}</div><div class="v4-rots">${cards}</div></section>
-  ${!fbUser&&fbAuthReady?`<div class="v4-setup-auth">${googleBtn(zh)}</div>`:fbUser?`<p class="v4-setup-user">✅ ${esc(fbUser.displayName||fbUser.email||'')}</p>`:''}</div>`;
+  ${!fbUser&&fbAuthReady?`<div class="v4-setup-auth">${googleBtn(zh)}</div>`:fbUser?`<p class="v4-setup-user"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5.2 5.2L20 7"/></svg>${esc(fbUser.displayName||fbUser.email||'')}</p>`:''}</div>`;
 };
 function wizPage(q,step,ct){
   return `<div class="v4-setup wiz"><div class="v4-wiz-top"><button class="v4-round" data-a="wb" aria-label="${lang==='zh'?'上一步':'Kembali'}">${uiIcon('chevron',18)}</button><div><small>${lang==='zh'?TM+'月'+TD+'日':TD+'/'+TM} · ${step}</small><h1>${q}</h1></div><span class="v4-badge">${esc((RN[lang]&&RN[lang][S.rt])||S.rt||'')}</span></div><div class="v4-wiz-steps" aria-hidden="true"><i class="on"></i><i class="${step==='2/2'?'on':''}"></i></div>${ct}</div>`;

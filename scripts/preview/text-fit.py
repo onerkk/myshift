@@ -14,18 +14,19 @@ WARN='''const t=Date.now(),w=(kind,at,rank,color,title,o={})=>({kind,at,rank,col
 WILD=page('today')+";MyShiftWild.open({tab:'%s'})"
 SCREENS=[('today',page('today'),'.app-shell'),('calendar',page('calendar'),'.app-shell'),('people',"UI_CAL_VIEW='people';"+page('calendar'),'.app-shell'),('agenda',"UI_CAL_VIEW='agenda';"+page('calendar'),'.app-shell'),('month',"UI_CAL_VIEW='month';"+page('calendar'),None),
  ('pay',page('pay')+";setTimeout(()=>document.querySelectorAll('.v4-pay details').forEach(d=>d.open=true),500)",'.app-shell'),('weather',page('weather'),'.app-shell'),('alerts',WARN+page('weather')+";setTimeout(()=>document.querySelectorAll('.v4-alert-more').forEach(d=>d.open=true),300)",'.v4-alerts'),('alerts-off',"localWarnings=null;render()",None),('more',page('more'),'.app-shell'),
- ('day',"S.yr=2026;S.mo=12;S.modal={y:2026,m:12,d:24};"+page('calendar'),'#mr'),('day-off',"S.modal={y:2026,m:12,d:26};render()",'#mr'),('close-day',"S.modal=null;render()",None),
- ('salary',"UI_TAB='pay';render();setTimeout(()=>document.querySelector('.x-set').click(),400)",'#mr,.modal-bg'),('salary-close',"S.showSal=false;S.modal=null;render()",None),
+ ('day',"S.yr=2026;S.mo=12;S.modal={y:2026,m:12,d:24};"+page('calendar'),'#mr .modal-bg'),('day-off',"S.modal={y:2026,m:12,d:26};render()",'#mr .modal-bg'),('close-day',"S.modal=null;render()",None),
+ ('salary',"UI_TAB='pay';render();setTimeout(()=>document.querySelector('.x-set').click(),400)",'.modal-bg'),('salary-close',"S.showSal=false;S.modal=null;render()",None),
  ('prefs',"openUserPrefs()",'.modal-bg,dialog[open],.v4-dlg'),('fresh',None,None),
- ('stats',"S.showStat=true;render()",'#mr,.modal-bg'),('fresh2',None,None),
- ('help',page('more')+";S.showH=true;render();setTimeout(()=>document.querySelectorAll('.x-help details').forEach(d=>d.open=true),500)",'#mr,.modal-bg'),('fresh3',None,None),
+ ('stats',page('today')+";setTimeout(()=>document.querySelector('.x-tools [data-a=stats]').click(),500)",'.modal-bg'),('fresh2',None,None),
+ ('help',page('more')+";S.showH=true;render();setTimeout(()=>document.querySelectorAll('.x-help details').forEach(d=>d.open=true),500)",'.modal-bg'),('fresh3',None,None),
  ('hourly',"showWxDetail()",'.wx-detail'),('fresh4',None,None),('tide',TIDE,'.wx-detail'),('fresh5',None,None),
  ('finder',page('today')+";setTimeout(()=>document.querySelector('[data-find]').click(),400)",'dialog[open]'),('fresh6',None,None),('place',"openWxLocation()",'#wx-location-dialog'),('fresh7',None,None),
  ('wild',WILD%'now','dialog.wl-view'),('wild-month',"document.querySelector('.wl-view [data-w=when]').click()",'dialog.wl-view'),('wild-bloom',"document.querySelector('[data-tab=bloom]').click()",'dialog.wl-view'),('wild-new',"document.querySelector('[data-tab=new]').click()",'dialog.wl-view'),('wild-live',"document.querySelector('[data-tab=live]').click()",'dialog.wl-view'),('fresh9',None,None),
  ('news',"MyShiftUpdate.news(true)",'dialog.x-news'),('fresh10',None,None),
  ('ical',"localStorage.setItem('myshift.ical.sent','{\"20270102-shift\":\"x\"}');MyShiftCal.open()",'dialog.x-ical'),('fresh11',None,None),
- ('bolt',page('today')+";(()=>{const p=MyShiftBolt,t=Date.now(),L=[];p.near({lat:23.32,lon:120.26});for(let i=0;i<14;i++)L.push({t:t-(26-i*1.8)*6e4,lat:23.62-i*.018,lon:120.28,ground:i%2===0});p._set({list:L,end:t-6e4});document.querySelector('[data-bolt-card]').scrollIntoView({block:'center'})})()",'[data-bolt-card]'),('fresh12',None,None),
- ('share',"MyShiftShare.open(2026,12)",'.share-sheet'),('fresh8',None,None),('annual',"UI_TAB='pay';render();setTimeout(()=>document.querySelector('.v4-al').click(),400)",'dialog[open],.modal-bg,.v4-dlg')]
+ ('bolt',page('today')+";(()=>{const p=MyShiftBolt,t=Date.now(),L=[];p.near({lat:23.32,lon:120.26});for(let i=0;i<14;i++)L.push({t:t-(26-i*1.8)*6e4,lat:23.62-i*.018,lon:120.28,ground:i%2===0});p._set({list:L,end:t-6e4});(function f(n){const e=document.querySelector('[data-bolt-card]');e?e.scrollIntoView({block:'center'}):n&&setTimeout(()=>f(n-1),100)})(12)})()",'[data-bolt-card]'),('fresh12',None,None),
+ ('share',"MyShiftShare.open(2026,12)",'.share-sheet'),('fresh8',None,None),('annual',"UI_TAB='pay';render();setTimeout(()=>document.querySelector('.v4-al').click(),400)",'dialog[open],.modal-bg,.v4-dlg'),('fresh13',None,None),
+ ('setup',"S.step='type';render()",'.v4-setup'),('setup-shift',"document.querySelector('[data-a=pick]').click()",'.v4-setup.wiz'),('setup-day',"document.querySelector('.v4-opts .v4-opt').click()",'.v4-setup.wiz'),('fresh14',None,None)]
 async def main():
     async with async_playwright() as p:
         b=await p.chromium.launch(args=["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader","--ignore-gpu-blocklist"]);total=0

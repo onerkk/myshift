@@ -67,11 +67,12 @@ void main(){
   float top=smoothstep(.86,.985,abs(vF.z)),t=uTm;
   vec3 A=accent(kind);
   vec3 lo,hi;
-  if(kind<.5){lo=vec3(.055,.085,.14);hi=vec3(.10,.15,.23);}
-  else if(kind<1.5){lo=vec3(.005,.105,.080);hi=vec3(.018,.285,.190);}
-  else if(kind<2.5){lo=vec3(.190,.080,.018);hi=vec3(.480,.225,.050);}
-  else if(kind<3.5){lo=vec3(.055,.034,.205);hi=vec3(.190,.122,.500);}
-  else{lo=vec3(.018,.048,.110);hi=vec3(.045,.115,.225);}
+  if(kind<.5){lo=vec3(.045,.060,.085);hi=vec3(.090,.115,.150);}
+  else if(kind<1.5){lo=vec3(.012,.115,.092);hi=vec3(.040,.270,.205);}
+  else if(kind<2.5){lo=vec3(.230,.100,.025);hi=vec3(.500,.250,.070);}
+  else if(kind<3.5){lo=vec3(.085,.062,.235);hi=vec3(.215,.165,.480);}
+  else{lo=vec3(.040,.058,.088);hi=vec3(.095,.128,.175);}
+  // 透得到後面：休假最淡，上班的日子實一點
   // Depth inside the glass: shift the inner layer against the view and the phone's tilt.
   vec2 par=(V.xy/max(V.z,.4))*22.;vec2 in1=vL.xy*vec2(front?1.:-1.,1.)-par;
   float g=clamp(.5+uv.y*.42+uv.x*.10,0.,1.);
@@ -80,17 +81,17 @@ void main(){
     vec2 q=in1+seed*91.;
     if(kind>2.5&&kind<3.5){
       vec2 c=floor(q/8.5);float s=h21(c),tw=.55+.45*sin(t*(1.2+s*2.)+s*40.);vec2 f=fract(q/8.5)-.5-(vec2(h21(c+3.),h21(c+9.))-.5)*.6;
-      base+=vec3(.75,.78,1.)*step(.80,s)*tw*exp(-dot(f,f)*95.)*.85;
-      base+=vec3(.20,.10,.42)*smoothstep(.45,.85,fbm(q*.042+vec2(t*.05,0.)))*.55;
+      base+=vec3(.75,.78,1.)*step(.86,s)*tw*exp(-dot(f,f)*120.)*.42;
+      base+=vec3(.16,.10,.34)*smoothstep(.45,.85,fbm(q*.042+vec2(t*.05,0.)))*.26;
     }else if(kind>.5&&kind<1.5){
       vec2 s=(in1-vec2(vRect.z*.55,vRect.w*.95))/vRect.zw;float a=atan(s.y,s.x);
-      base+=vec3(.95,.86,.38)*exp(-dot(s,s)*1.5)*.26;
-      base+=vec3(.55,1.,.62)*pow(.5+.5*sin(a*13.+t*.22+seed*6.),4.)*exp(-dot(s,s)*.9)*.10;
+      base+=vec3(.95,.86,.38)*exp(-dot(s,s)*1.5)*.15;
+      base+=vec3(.55,1.,.62)*pow(.5+.5*sin(a*13.+t*.22+seed*6.),4.)*exp(-dot(s,s)*.9)*.035;
     }else if(kind>1.5&&kind<2.5){
       base+=vec3(1.,.48,.20)*exp(-pow((uv.y-.35)*2.6,2.))*(.22+.05*sin(in1.x*.12+t*.8));
     }else if(kind>3.5){
       vec2 w=q*.075;float c=0.;for(int i=0;i<3;i++){w+=vec2(sin(w.y*1.3+t*.35+float(i)),cos(w.x*1.2-t*.28));c+=1./max(.35,abs(sin(w.x+w.y))*6.);}
-      base+=vec3(.42,.78,1.)*min(c*.026,.12);
+      base+=vec3(.42,.78,1.)*min(c*.012,.05);
     }
     if(front&&wx>.5){
       if(wx>2.5&&wx<4.5){ // forecast rain: streaks falling inside the glass
@@ -105,7 +106,7 @@ void main(){
   }
   if(heat>=0.&&front)base=mix(vec3(.050,.095,.175),mix(vec3(.66,.34,.07),vec3(.80,.15,.12),clamp((heat-1.)/3.,0.,1.)),clamp(heat,0.,1.)*.92)*(1.12-.42*g);
   float metal=0.;
-  if(today){float sw=fract(t*.13)*5.-1.6;base=mix(vec3(1.,.83,.47),vec3(.80,.47,.13),smoothstep(-.1,1.05,g));base+=vec3(1.,.93,.72)*exp(-pow((uv.x+uv.y*.55-sw)*3.2,2.))*.42;A=vec3(1.,.74,.32);metal=.55;}
+  if(today){float sw=fract(t*.13)*5.-1.6;base=mix(vec3(1.,.955,.87),vec3(.93,.80,.58),smoothstep(-.1,1.05,g));base+=vec3(1.,.97,.88)*exp(-pow((uv.x+uv.y*.55-sw)*3.2,2.))*.30;A=vec3(1.,.90,.70);metal=.12;}
   if(adj&&!today)base=mix(vec3(dot(base,vec3(.33))),base,.42)*.50;
   if(dim)base*=.42;if(mark)base=mix(base,A*.52,.34)+A*(.05+.04*sin(t*2.4));
   // Weather on the surface: rings of falling drops, then snow on the upper edge.
@@ -122,17 +123,17 @@ void main(){
   vec3 col=base*(amb*.82+uLc*ndl*.78*(1.-sh*.62));
   // Edge-lit acrylic: the bevel and the side carry the shift colour.
   float edge=1.-top;
-  col+=A*edge*(adj?.05:dim?.05:mark?.62:.27)*(.55+.45*smoothstep(-.4,.9,-N.y));
-  col+=vec3(.86,.95,1.)*pow(clamp(-N.y*.72+N.z*.40-N.x*.24,0.,1.),7.)*edge*(adj?.10:.42);
+  col+=A*edge*(adj?.03:dim?.03:mark?.50:.11)*(.55+.45*smoothstep(-.4,.9,-N.y));
+  col+=vec3(.94,.98,1.)*pow(clamp(-N.y*.72+N.z*.40-N.x*.24,0.,1.),6.)*edge*(adj?.12:.58);
   vec3 R=reflect(-V,N);float gl=(.045+.955*fr)*(adj?.4:1.)+uWet*.05+metal*.30;
   col+=env(R,L)*mix(vec3(1.),base*1.5,metal)*gl*(1.-sh*.5);
   if(uSnow>.02&&front){float s=smoothstep(.30,.52,uSnow*.58-(uv.y+1.)*1.55+fbm(vBoard*.16)*.52+edge*.25)*step(.2,vN.z+vN.y*-.6);col=mix(col,vec3(.90,.95,1.)*(.62+.45*ndl),s*.94);}
   if(lift>.01){col+=A*(.10+.05*sin(t*3.))*lift*(1.-g*.5);col+=mix(A,vec3(1.),.55)*edge*lift*.55;}
-  if(today)col+=vec3(.17,.105,.030)*(1.1-g*.6);
+  if(today)col+=vec3(.10,.085,.055)*(1.1-g*.6);
   col+=A*press*.26;col+=uFlash*vec3(.55,.66,.95)*(.22+.6*edge+ndl*.3);
   col=mix(col,mix(uHor,vec3(.42,.50,.60),.6),uFog*(.10+.22*smoothstep(-.2,-1.,vBoard.y/240.)));
   col=col/(1.+max(max(col.r,col.g),col.b)*.16);col=pow(max(col,0.),vec3(.4545));
-  o=vec4(col,1.);
+  float al=today?1.:front?(adj?.52:kind<.5||kind>3.5?.66:.90):1.;al=clamp(max(al,max(edge*.92,max(lift,press))),0.,1.);o=vec4(col*al,al);
 }`;
 const TABLE_VS=`#version 300 es
 precision highp float;layout(location=0) in vec2 a;uniform mat3 uRot;uniform vec2 uRes,uHalf;uniform float uShift;out vec2 vBoard;
@@ -143,7 +144,7 @@ void main(){
   float s=shade(vBoard,0.,-1)*.62;vec3 g=vec3(0.);
   ivec2 c=ivec2(floor((vBoard-uGrid.xy)/uGrid.zw));
   for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){ivec2 q=c+ivec2(i,j);if(q.x<0||q.y<0||q.x>=uDim.x||q.y>=uDim.y)continue;vec4 t=uTile[q.y*uDim.x+q.x];if(t.y<.01)continue;
-    vec2 m=uGrid.xy+(vec2(q)+.5)*uGrid.zw;float d=max(rr(vBoard-m,uCell,11.),0.);vec3 A=t.z>8.?vec3(1.,.70,.28):accent(t.z);g+=A*A*t.y*(exp(-d/5.)*.55+exp(-d/14.)*.17);}
+    vec2 m=uGrid.xy+(vec2(q)+.5)*uGrid.zw;float d=max(rr(vBoard-m,uCell,11.),0.);vec3 A=t.z>8.?vec3(1.,.70,.28):accent(t.z);g+=A*A*t.y*(exp(-d/5.)*.13+exp(-d/14.)*.05);}
   for(int i=0;i<4;i++){float d=length(vBoard-uRip[i].xy),k=d-uRip[i].z*430.;g+=vec3(.42,.75,1.)*uRip[i].w*exp(-k*k/420.)*exp(-uRip[i].z*2.8)*.42;}
   float edge=1.-smoothstep(-26.,0.,rr(vBoard,uHalf,26.));
   g*=edge;s*=edge;o=vec4(pow(g,vec3(.62))*.9,clamp(s,0.,.85));

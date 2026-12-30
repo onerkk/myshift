@@ -72,7 +72,7 @@ test('today keeps every fact the original hero showed, and the orrery gets the r
   const c=v4env('zh'),h=c.screen('today');
   const slot=h.match(/id="v4OrbitSlot"([^>]*)>/)[1];
   assert.match(slot,/data-shift="早"/);assert.match(slot,/data-work="1"/);assert.match(slot,/data-start="480"/);assert.match(slot,/data-reg="480"/);assert.match(slot,/data-ot="240"/);
-  for(const text of ['早班','班次進度','08:00','20:00','正常班制 8h','排定加班 4h','班表歸屬日','今日行程'])assert.ok(h.includes(text),text);
+  for(const text of ['早班','班次進度','08:00','20:00','正常</i> 8h','加班</i> 4h','請假','行程'])assert.ok(h.replace(/<i(?: class="ot")?><\/i>(正常|加班)/g,'$1</i>').includes(text),text);
   assert.match(h,/role="progressbar"[^>]*aria-valuenow="\d+"/);
   // the four original quick actions plus the shift finder
   const dock=h.match(/class="v4-root x-tools"[\s\S]*?<\/div>/)[0];assert.match(dock,/data-find/);
@@ -83,7 +83,7 @@ test('today keeps every fact the original hero showed, and the orrery gets the r
   // rest day: no progress bar, says so
   c.shift='休';const rest=c.screen('today');assert.ok(rest.includes('今天休息'));assert.ok(!rest.includes('role="progressbar"'));assert.match(rest,/data-work="0"/);
   // text states use the small headline, numeric countdowns the large one
-  assert.match(rest,/class="v4-count text"/);
+  assert.match(rest,/class="v4-count r-title text"/);assert.doesNotMatch(h,/r-title text/);
 });
 
 test('calendar grid has one button per real day, opens the right date and offers both views',()=>{
@@ -223,7 +223,7 @@ test('live payroll shows the roster net with or without a separate statement',()
 
 test('every page hands the chosen weather place to the scene, once per place, and shows where the background is',()=>{
   const asked=[],c=v4env('zh',c=>{c.wxData=weather();c.MyShiftVista={locate:(a,b)=>asked.push([a,b]),chip:()=>'<button data-vista-open>鹽水八角樓</button>',windowHtml:x=>'<section data-vista-window>'+x+'</section>'}});
-  assert.match(c.screen('calendar'),/data-vista-chip/);assert.match(c.screen('today'),/鹽水八角樓/);
+  c.screen('calendar');assert.match(c.screen('today'),/data-vista-chip>[^/]*鹽水八角樓/);
   Object.assign(c.wxData,{lat:24.08,lon:120.54,place:{town:'彰化市'}});c.screen('pay');
   assert.deepEqual(asked.at(-1),[24.08,120.54]);assert.ok(asked.some(a=>a[0]===23.32));
 });
@@ -288,7 +288,7 @@ test('Indonesian screens write the day before the month everywhere a bare date i
   const list=c=>[...c.screen('weather').matchAll(/<span class="d"><b>[^<]*<\/b><small>(\d+)\/(\d+)<\/small>/g)].map(m=>[+m[1],+m[2]]),a=list(zh),b=list(id);
   assert.ok(a.length&&a.length===b.length);a.forEach(([m,d],i)=>assert.deepEqual(b[i],[d,m]));
   // The month is a word in the Indonesian header, so the year is written once.
-  assert.match(id.screen('today'),/<strong>[A-Z][a-z]{2} · (Jan|Feb|Mar|Apr|Mei|Jun|Jul|Agu|Sep|Okt|Nov|Des)<\/strong>/);
+  assert.match(id.screen('today'),/<b>\d{1,2} (Jan|Feb|Mar|Apr|Mei|Jun|Jul|Agu|Sep|Okt|Nov|Des)<\/b><span>[A-Z][a-z]{2}<\/span>/);
 });
 test('pay history: newest month first, and a bigger deduction counts as less pay',()=>{
   const c=v4env('zh');c.salaryHistoryAudit=()=>({total:3,valid:2,matched:1,rows:[{month:'2026-07',valid:false,pending:false,matched:false,differences:[],hourMismatches:[]},{month:'2026-08',valid:true,pending:false,matched:false,actual:27600,estimate:27700,differences:[{key:'leaveDed',delta:-100}],hourMismatches:['sickH']},{month:'2026-09',valid:true,pending:false,matched:true,actual:28000,estimate:28000,differences:[],hourMismatches:[]}]});

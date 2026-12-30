@@ -15,7 +15,7 @@ def grid_(nx,ny,sx=1,sy=1,m=None):
 def solid(o,t,off=0):
     s=o.modifiers.new('so','SOLIDIFY');s.thickness=t;s.offset=off;return o
 # ── gold coins ──
-def coin(loc=(0,0,0),rot=(0,0,0),m=None,sign='$'):
+def coin(loc=(0,0,0),rot=(0,0,0),m=None,sign='$',size=.78,relief=.022):
     m=m or GOLD();o=lathe([(0,.066),(.40,.066),(.415,.07),(.43,.092),(.47,.092),(.492,.078),(.5,.062),(.5,-.062),(.492,-.078),(.47,-.092),(.43,-.092),(.415,-.07),(.40,-.066),(0,-.066)],m,seg=240,sub=0)
     for v in o.data.vertices:
         r=math.hypot(v.co.x,v.co.y)
@@ -23,7 +23,7 @@ def coin(loc=(0,0,0),rot=(0,0,0),m=None,sign='$'):
             a=math.atan2(v.co.y,v.co.x);k=1+.011*(1 if math.sin(a*80)>0 else -1);v.co.x*=k;v.co.y*=k
     P=[o]
     if sign:
-        t=text(sign,.78,.022,m,(0,-.0,.066),(0,0,0),SANS,.016);P.append(t)
+        t=text(sign,size,relief,m,(0,-.0,.066),(0,0,0),SANS,relief*.73);P.append(t)
         d=[]
         for i in range(48):
             a=2*math.pi*i/48;d.append(ball(.010,(.375*math.cos(a),.375*math.sin(a),.068),m,seg=10))

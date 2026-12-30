@@ -17,23 +17,29 @@ const moonTile=()=>{const p=typeof wxData!=='undefined'&&wxData||{},H=window.MyS
 /* 全部工具一次看完，每個只出現一次 */
 window.uiFeatureDirectoryHtml=function(){
   const zh=lang==='zh',tile=(attr,icon,label,cls='',tag='button')=>`<${tag} class="${cls}" ${attr}>${obj(icon,46)}<b>${label}</b></${tag}>`,face=(attr,pic,label)=>`<button type="button" ${attr}><img class="x-kitpic" src="./${pic}" alt="" width="46" height="46" loading="lazy"><b>${label}</b></button>`;
-  return `<div class="v4-root x-kit" role="group" aria-label="${zh?'全部工具':'Semua alat'}">`
+  const cap=t=>`<h2 class="x-kitcap">${t}</h2>`,here=window.MyShiftVista&&MyShiftVista.thumb?MyShiftVista.thumb():null,fx=typeof isFxMasterEnabled!=='function'||isFxMasterEnabled();
+  return `<div class="v4-root x-card x-kit" role="group" aria-label="${zh?'全部工具':'Semua alat'}">`
+   +cap(zh?'班表與薪水':'Jadwal & gaji')
    +tile('data-a="salOpen"','pay',zh?'薪資設定':'Atur gaji')
    +tile('data-a="alEdit"','annual',zh?'特休額度':'Cuti tahunan')
    +tile('data-a="stats"','chart',zh?'年度統計':'Statistik')
    +tile('data-find aria-haspopup="dialog"','search',zh?'快速查班':'Cari shift')
-   +tile('data-a="share"','plane',zh?'分享班表':'Bagikan')
+   +(isAdmin()?tile('data-a="leavesOv"','people',zh?'單位請假':'Cuti unit'):'')
+   +cap(zh?'天氣':'Cuaca')
    +tile('onclick="openWxLocation()"','pin',zh?'天氣地點':'Lokasi cuaca')
    +tile('data-a="prefs"','bell',zh?'天氣警報':'Peringatan')
    +tile('href="radar2.html"','umbrella',zh?'立體雷達':'Radar 3D','','a')
    +tile('href="index.html?w=1"','sunset',zh?'今日顯示':'Layar hari ini','','a')
-   +tile('data-ical-open aria-haspopup="dialog"','cal',zh?'手機行事曆':'Kalender HP')
+   +cap(zh?'身邊的真實世界':'Dunia nyata di sekitar')
+   +(fx&&here?`<button type="button" data-vista-open="" data-vista-thumb="${esc(here.url)}" style="--bg:url('${esc(here.url)}')"><span class="x-kitpic x-kithere"></span><b>${zh?'在地全景':'Panorama'}</b></button>`:'')
    +(isAdmin()?'':face('data-wild-open data-tab="now"','wild/f/himantopus-s.webp',zh?'附近動物':'Satwa sekitar'))
    +face('data-wild-open data-tab="live"','wild/f/platalea-s.webp',zh?'野外直播':'Kamera alam')
-   +(typeof isFxMasterEnabled==='function'&&!isFxMasterEnabled()?'':`<button type="button" data-vista-open="night">${moonTile()}<b>${zh?'今晚星空':'Langit malam'}</b></button>`)
+   +(fx?`<button type="button" data-vista-open="night">${moonTile()}<b>${zh?'今晚星空':'Langit malam'}</b></button>`:'')
+   +cap(zh?'分享與說明':'Bagikan & bantuan')
+   +tile('data-a="share"','plane',zh?'分享班表':'Bagikan')
+   +tile('data-ical-open aria-haspopup="dialog"','cal',zh?'手機行事曆':'Kalender HP')
    +tile('data-a="featureGuide"','compass',zh?'功能導覽':'Panduan')
    +tile('data-a="help"','book',zh?'使用說明':'Bantuan')
-   +(isAdmin()?tile('data-a="leavesOv"','people',zh?'單位請假':'Cuti unit'):'')
    +tile('data-a="reset"','swap',zh?'重設輪班':'Atur ulang','danger')+'</div>';
 };
 /* 識別證跟著手指傾斜；放開回正 */
@@ -135,6 +141,7 @@ window.natureControlsHtml=function(){
    <h3>${zh?'其他季節，你附近有誰':'Satwa sekitar di musim lain'}</h3><div class="x-th-four" role="group" aria-label="${zh?'其他季節，你附近有誰':'Satwa sekitar di musim lain'}">${months.map(([m,i,z,id])=>{const r=year&&year.find(q=>q&&q.m===+m);return`<button type="button" data-wild-open data-tab="now" data-month="${m}" data-season="${m}"${r?` class="x-wt" style="--pic:url('${esc(r.url)}')"`:''}>${obj(i,30)}<b>${zh?z:id}</b><small>${esc(r?r.name:'')}</small></button>`}).join('')}</div><p class="x-th-by" data-season-by>${esc(wild.seasonBy?wild.seasonBy():'')}</p>`:''}
    <h3>${zh?'平常要顯示':'Yang ditampilkan'}</h3><div class="x-th-kinds" role="group" aria-label="${zh?'平常要顯示':'Yang ditampilkan'}">${kinds.map(([k,i,z,id,set])=>{const own=isFxEnabled(k);return `<button type="button" onclick="setUserPref('fxDetail.${k}',!isFxEnabled('${k}'))" role="switch" aria-checked="${own}">${set?`<span class="wl-tile" data-wild-tile="${set}">${own&&wild?wild.tile(set):''}</span>`:obj(i,40)}<b>${zh?z:id}</b><i class="x-knob${own?' on':''}" aria-hidden="true"></i></button>`}).join('')}</div>
    <h3>${zh?'動畫多寡':'Banyaknya animasi'}</h3><div class="x-th-level" role="group" aria-label="${zh?'動畫多寡':'Banyaknya animasi'}">${[['subtle',3,'輕柔','Lembut'],['balanced',7,'自然','Alami'],['rich',13,'沉浸','Imersif']].map(([v,n,z,id])=>`<button type="button" onclick="WxFx.setQuality('${v}');render()" aria-pressed="${q===v}"><span aria-hidden="true">${Array.from({length:n},(_,j)=>`<i style="--x:${(j*61+17)%96}%;--y:${(j*37+9)%84}%"></i>`).join('')}</span><b>${zh?z:id}</b></button>`).join('')}</div>
+   <p class="x-th-glass">${(!WxFx.glass||WxFx.glass()==='live')?(zh?'玻璃卡片：即時透出後面的實景':'Kartu kaca: pemandangan di belakang tampak langsung'):q==='subtle'?(zh?'玻璃卡片：「輕柔」用不透明的底，比較省電':'Kartu kaca: pilihan Lembut memakai latar pekat agar hemat daya'):(zh?'玻璃卡片：這支手機剛才跟不上，今天先改成不透明；點上面的「沉浸」可以再試一次':'Kartu kaca: ponsel sempat tersendat, hari ini dibuat pekat. Ketuk Imersif untuk mencoba lagi')}</p>
    <p class="x-th-now" data-nature-evidence role="status"></p>`}
    <p class="x-th-links"><button type="button" onclick="WxFx.refresh()">${zh?'重新整理光景':'Segarkan suasana'}</button><a href="./wild/CREDITS.md" target="_blank" rel="noopener">${zh?'影片與叫聲來源':'Sumber video & suara'}</a><a href="./audio/nature/ATTRIBUTION.md" target="_blank" rel="noopener">${zh?'錄音來源':'Sumber rekaman'}</a><a href="./images/ui3d/ATTRIBUTION.md" target="_blank" rel="noopener">${zh?'圖示來源':'Sumber ikon'}</a></p></section>`;
 };

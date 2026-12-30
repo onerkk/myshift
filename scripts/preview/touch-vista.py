@@ -41,15 +41,16 @@ async def main():
     async with async_playwright() as p:
         b=await p.chromium.launch(args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'])
         # 1. no place chosen yet: still a real, named scene
-        c,g=await page(b);check('without a place a famous scene is shown',await ready(g) and await V(g,"!MyShiftVista.shown.generic"),await V(g,"JSON.stringify([MyShiftVista.ready,MyShiftVista.sites.length])"));check('and it says how to get a local one','選好地點' in await V(g,"document.querySelector('[data-vista-cap]').textContent"))
+        c,g=await page(b);check('without a place a famous scene is shown',await ready(g) and await V(g,"!MyShiftVista.shown.generic"),await V(g,"JSON.stringify([MyShiftVista.ready,MyShiftVista.sites.length])"));check('and the header says how to get a local one','選擇地點' in await V(g,"document.querySelector('.sky-caption').textContent"))
         # 2. a place is known
         await g.evaluate("a=>("+WX+")(...a)",[23.319,120.266,'鹽水區']);await g.wait_for_timeout(1200);check('the scene moves to the chosen place',await ready(g) and await V(g,"MyShiftVista.shown.distance<16"),await V(g,"MyShiftVista.shown&&MyShiftVista.shown.zh+MyShiftVista.shown.distance"))
         kinds=await V(g,"new Set(MyShiftVista.sites.map(s=>s.kind)).size");check('nearby list is long and mixed',await V(g,"MyShiftVista.sites.length")>=8 and kinds>=4,kinds)
         n=len(g.asked);await V(g,"render();render()");await g.wait_for_timeout(500);check('drawing the page again asks for nothing',len(g.asked)==n)
-        await V(g,"document.querySelector('[data-vista-window]').scrollIntoView({block:'center'})");await g.wait_for_timeout(1800)
-        cov=await V(g,"(()=>{const r=document.querySelector('[data-vista-window]').getBoundingClientRect(),o=[];for(const fx of[.3,.5,.7])for(const fy of[.3,.45,.6]){const e=document.elementFromPoint(r.left+r.width*fx,r.top+r.height*fy);o.push(e.closest('button,h3,p')?1:0)}return o.reduce((a,b)=>a+b,0)})()");check('nothing covers the middle of the window',cov==0,cov);await g.screenshot(path=OUT+'/window.jpg',type='jpeg',quality=84)
-        # 3. panorama by the header chip
-        await V(g,"scrollTo(0,0)");await g.wait_for_timeout(300);await g.tap('.x-site');await g.wait_for_timeout(1500);check('the header window opens the panorama',await V(g,"MyShiftVista.isOpen"))
+        await V(g,"scrollTo(0,0)");await g.wait_for_timeout(900)
+        cov=await V(g,"(()=>{const r=document.querySelector('.r-free').getBoundingClientRect(),o=[];for(const fx of[.2,.5,.75])for(const fy of[.15,.5,.8]){const e=document.elementFromPoint(r.left+r.width*fx,r.top+r.height*fy);o.push(e.closest('.r-free')?0:1)}return [o.reduce((a,b)=>a+b,0),Math.round(r.height)]})()");check('nothing covers the open scene on the first screen',cov[0]==0 and cov[1]>=96,cov);await g.screenshot(path=OUT+'/window.jpg',type='jpeg',quality=84)
+        check('filmed birds may fly over it',await V(g,"!!(MyShiftVista.framed)"))
+        # 3. panorama by the place chip
+        await V(g,"scrollTo(0,0)");await g.wait_for_timeout(300);await g.tap('.x-site');await g.wait_for_timeout(1500);check('the place chip opens the panorama',await V(g,"MyShiftVista.isOpen"))
         check('the interface is out of the way',float(await V(g,"getComputedStyle(document.getElementById('app')).opacity"))<.05 and await V(g,"document.getElementById('app').inert"))
         cdp=await c.new_cdp_session(g)
         async def T(k,pts): await cdp.send('Input.dispatchTouchEvent',{'type':k,'touchPoints':[{'x':x,'y':y} for x,y in pts]})

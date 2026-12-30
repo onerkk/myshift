@@ -1,6 +1,6 @@
 /* Signed-in and local tools share a compact set of tactile controls. */
 body.v4 .screen-pay,body.v4 .screen-more,body.v4 .v4-setup {
-  --ds-base:linear-gradient(145deg,#213358ed,#0c1930f5 65%,#13233def);
+  --ds-base:var(--g-key);
   --ds-trim:inset 0 1px 1px #c7edff35,inset 0 -2px 3px #020b1f44,0 6px 12px #040d214d;
   --ds-face:linear-gradient(150deg,#bce3ff1f,#7faff409 74%),#101f36a1;
   --ds-ice:#a4e2ff;
@@ -9,7 +9,7 @@ body.v4 .screen-pay,body.v4 .screen-more,body.v4 .v4-setup {
   font-variant-numeric:tabular-nums;
 }
 html:not([data-theme=dark]) body.v4 .screen-pay,html:not([data-theme=dark]) body.v4 .screen-more,html:not([data-theme=dark]) body.v4 .v4-setup {
-  --ds-base:linear-gradient(145deg,#2e527ced,#112950f7 65%,#173352f0);
+  --ds-base:var(--g-key);
   --ds-face:linear-gradient(145deg,#bbdbff33,#8db6ed0d 74%),#142f4fa8;
   --ds-ice:#c4eeff;
   --ds-gold:#ffe0a7;
@@ -52,7 +52,7 @@ html body.v4 .v4-pay .v4-payhead-nav h2 {font-size:1.24rem!important}
 body.v4 .v4-pay .v4-payhead-nav p {font-size:clamp(.74rem,3.3vw,.87rem);margin:3px 0 0;color:var(--ds-tone)}
 body.v4 .v4-payhead-nav .v4-round {flex:none;box-shadow:var(--ds-trim);background:var(--ds-face)}
 html body.v4 :is(.v4-setup,.screen-more) .v4-seg button[aria-pressed=true] {
-  background:linear-gradient(160deg,#d6f7ff,#8dd3ff 66%,#83b6fc)!important;color:#09274a!important;
+  background:var(--g-primary)!important;color:#09274a!important;
   box-shadow:inset 0 1px 1px #ffffffa6,inset 0 -2px 3px #2054aa55,0 3px 7px #04102896;
 }
 body.v4 :is(.v4-payhead-jump .v4-pill,.screen-more .v4-seg button) svg {color:inherit!important;flex:none}
@@ -130,7 +130,7 @@ html body.v4 .v4-setup>.v4-setup-card {
   border-radius:21px!important;margin-bottom:12px;box-shadow:var(--ds-trim)!important;
 }
 body.v4 .v4-setup-card h3 i {
-  border-radius:9px;background:linear-gradient(144deg,#d8f7ff,#75c8fe);
+  border-radius:9px;background:var(--g-primary);
   box-shadow:inset 0 1px 1px white,0 3px 7px #050c2299;
 }
 body.v4 .v4-setup .v4-setup-card select,body.v4 .v4-setup .v4-setup-card input {

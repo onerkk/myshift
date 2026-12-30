@@ -1,4 +1,4 @@
-/* My Shift 442 — 今天頁：一眼回答「還有多久、要不要帶傘、明天呢」。
+/* My Shift 480 — 今天頁：一眼回答「還有多久、要不要帶傘、明天呢」。
    資料與判斷沿用原函式（experienceShiftTimeline、calendarDayInfo、experienceWeatherAt、_normalPop…），這裡只負責畫面。 */
 (function(){
 'use strict';
@@ -10,33 +10,44 @@ const plain=s=>String(s).replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/u,
 const md=(m,d,zh)=>zh?`${m}/${d}`:`${d}/${m}`;
 const shiftObj=(s,size)=>obj(typeof UI3D!=='undefined'?UI3D.shift(s):'',size,studioIcon(s==='晚'?'moon':s==='休'?'vacation':'sun',Math.round(size*.5)));
 
-/* ── 主視覺：地球＋24 小時軌道 ── */
+/* ── 主視覺（v480）：第一個畫面就是你附近的實景，字寫在天空裡，太陽的軌跡就是今天的時間軸 ── */
 window.uiTodayHeroHtml=function(){
   const zh=lang==='zh',tl=experienceShiftTimeline(),row=tl.row,s=row?row.shift:gs(TY,TM,TD),rule=row?row.rule:getShiftWorkRule(TY,TM,TD),time=studioShiftTime(rule),progress=tl.progress||0;
   let lead=zh?'今天的節奏':'Ritme hari ini',value=zh?'尚未排班':'Belum ada shift',phase=zh?'設定輪班後顯示':'Atur jadwal Anda';
   if(tl.phase==='off'&&s==='休'){const run=experienceRestRun(TY,TM,TD);lead=zh?'輪班休假':'Libur shift';value=zh?'今天休息':'Hari libur';phase=run?(zh?`接下來連休 ${run.count} 天`:`Libur ${run.count} hari mulai hari ini`):(zh?'今日不需出勤':'Tidak perlu bekerja hari ini')}
   else if(tl.phase==='upcoming'){lead=zh?'距離上班':'Mulai dalam';value=uiFormatDuration(tl.remaining);phase=zh?'尚未開始':'Belum mulai'}
-  else if(tl.phase==='running'){lead=zh?'距離排定下班':'Selesai terjadwal dalam';value=uiFormatDuration(tl.remaining);phase=tl.previous?(zh?'昨日夜班 · 跨日延續':'Shift kemarin · lewat tengah malam'):tl.stage==='overtime'?(zh?'排定加班時段':'Waktu lembur terjadwal'):(zh?'班次進行中':'Shift berlangsung')}
+  else if(tl.phase==='running'){lead=zh?'距離排定下班':'Selesai terjadwal dalam';value=uiFormatDuration(tl.remaining);phase=tl.previous?(zh?'昨日夜班':'Shift kemarin'):tl.stage==='overtime'?(zh?'排定加班時段':'Waktu lembur terjadwal'):(zh?'班次進行中':'Shift berlangsung')}
   else if(tl.phase==='finished'){lead=zh?'今日出勤':'Jadwal hari ini';value=zh?'班次已完成':'Shift selesai';phase=zh?'今日排定班次完成':'Jadwal hari ini selesai'}
   const y=row?row.y:TY,m=row?row.m:TM,d=row?row.d:TD,day=calendarDayInfo(y,m,d),today=calendarDayInfo(TY,TM,TD),WK=t('wk'),own=day.events.filter(e=>e.own||e.id==='annualL'||e.id==='typhoon');
-  const count=esc(value).replace(/(\d+)\s*(小時|分鐘|分|jam|mnt|menit|j|m)(?![a-z])/gi,'$1<small>$2</small>');
+  const count=esc(value).replace(/(\d+)\s*(小時|分鐘|分|jam|mnt|menit|j|m)(?![a-z])/gi,'<i>$1</i><small>$2</small>');
   const reg=rule.regularMinutes!=null?rule.regularMinutes:Math.min(8,rule.shiftHours)*60,ot=rule.overtimeMinutes!=null?rule.overtimeMinutes:Math.max(0,rule.shiftHours-8)*60;
-  const tag=s==='休'?(zh?'輪班休假':'Libur shift'):studioShiftLabel(s),next=tl.next,same=next&&row&&next.key===row.key;
+  const next=tl.next,same=next&&row&&next.key===row.key,work=!!rule.isWork,start=row&&row.start?row.start.getTime():work?new Date(y,m-1,d).getTime()+rule.startMinute*6e4:0,end=row&&row.end?row.end.getTime():work?start+rule.shiftHours*36e5:0;
   const chips=[today.holiday&&{i:typeof UI3D!=='undefined'?UI3D.holiday(today.holiday):'',t:plain(today.holiday),k:'holiday'},...own.map(e=>({i:typeof UI3D!=='undefined'?UI3D.event(e):'',t:e.label,k:'own'}))].filter(Boolean);
-  const tasks=day.events.length?(zh?`${day.events.length} 項行程`:`${day.events.length} agenda`):(tl.previous?(zh?'當班行程':'Agenda shift'):(zh?'今日行程':'Agenda'));
-  return `<section class="v4-root x-hero v4-s-${sk(s)}" data-hero data-phase="${tl.phase}" aria-label="${zh?'今日班次':'Shift hari ini'}">
-   <div class="x-day"><b>${TD}</b><span><strong>${zh?`${TM} 月 · 週${WK[new Date(TY,TM-1,TD).getDay()]}`:`${WK[new Date(TY,TM-1,TD).getDay()]} · ${['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'][TM-1]}`}</strong>${chips.length?`<span class="x-chips">${chips.slice(0,2).map(c=>`<em class="is-${c.k}">${obj(c.i,18)}${esc(c.t)}</em>`).join('')}</span>`:`<small>${TY}</small>`}</span></div>
-   <span class="x-shift">${shiftObj(s,34)}<b>${tag}</b></span>
+  const wd=new Date(TY,TM-1,TD).getDay(),MON=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'],n=day.events.length;
+  const leave=day.leaveCount===null?calendarLeaveStatusText(day.status):zh?`${day.leaveCount} 人請假`:`${day.leaveCount} orang cuti`;
+  return `<section class="v4-root r-hero v4-s-${sk(s)}" data-hero data-phase="${tl.phase}" aria-label="${zh?'今日班次':'Shift hari ini'}">
+   <div class="r-sky">
+    <p class="r-date"><b>${zh?`${TM} 月 ${TD} 日`:`${TD} ${MON[TM-1]}`}</b><span>${zh?'週':''}${WK[wd]}</span>${chips.slice(0,2).map(c=>`<em class="is-${c.k}">${obj(c.i,20)}${esc(c.t)}</em>`).join('')}</p>
+    <h1 class="v4-count r-title${/\d/.test(value)?'':' text'}">${count}</h1>
+    <p class="r-lead">${work?`${lead}<b>${studioShiftLabel(s)} ${time.start}–${time.end}</b>`:phase}</p>
+    ${work?`<p class="r-prog"${tl.phase==='running'?` role="progressbar" aria-label="${zh?'排定班次進度':'Progres jadwal'}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(progress)}"`:''}><span>${phase}${tl.phase==='running'?` <b>${Math.round(progress)}%</b>`:''}</span><span><i></i>${zh?'正常':'Normal'} ${reg/60}h</span>${ot?`<span><i class="ot"></i>${zh?'加班':'Lembur'} ${ot/60}h</span>`:''}</p>`:''}
+   </div>
+   <div class="r-path"><div class="r-arc" data-arc data-shift="${esc(s||'')}" data-start="${work?start:0}" data-reg="${work?start+reg*6e4:0}" data-end="${work?end:0}" tabindex="0" role="slider" aria-valuemin="0" aria-valuemax="24" aria-valuenow="0" aria-label="${zh?'今天的太陽，拖動看那一刻的天色':'Matahari hari ini. Geser untuk melihat langit pada jam itu'}"></div><p class="r-read" role="status" aria-live="polite"></p></div>
+   <div class="r-free" data-vista-swipe aria-hidden="true"></div>
+   <div class="r-spot"><span data-vista-chip>${window.MyShiftVista?MyShiftVista.chip():''}</span><span data-wild-chip>${window.MyShiftWild&&MyShiftWild.chip?MyShiftWild.chip():''}</span>${typeof WxSfx!=='undefined'?`<button type="button" class="r-ear" data-a="sfx" aria-pressed="${!WxSfx.isMuted()}" aria-label="${zh?'自然音與按鍵聲':'Suara alam dan tombol'}">${uiIcon(WxSfx.isMuted()?'sound-off':'sound',20)}</button>`:''}</div>
+   <div class="r-bar">${next&&!same?`<button class="r-next v4-s-${sk(next.shift)}" ${at(next.y,next.m,next.d)}>${shiftObj(next.shift,36)}<span><small>${zh?'下一班':'Shift berikut'}</small><b>${md(next.m,next.d,zh)} ${esc(studioShiftLabel(next.shift))} ${esc(studioShiftTime(next.rule).start)}</b></span></button>`:`<button class="r-next v4-s-${sk(s)}" ${at(y,m,d)}>${shiftObj(s,36)}<span><small>${work?`${md(m,d,zh)} ${zh?'班表':'jadwal'}`:(zh?'今天':'Hari ini')}</small><b>${s?studioShiftLabel(s):(zh?'尚未排班':'Belum ada')}${work?` ${time.start}`:''}</b></span></button>`}
+    <button class="hero-leave-overview${day.leaveCount>0?' has-leave':''}${day.leaveCount===null?' unknown':''}" ${at(y,m,d)} aria-label="${esc(`${md(m,d,zh)} ${leave}`)}"><small>${zh?'請假':'Cuti'}</small><span class="hero-leave-number"><b>${day.leaveCount===null?'—':day.leaveCount}</b><small>${zh?'人':'org'}</small></span></button>
+    <button class="r-task" ${at(y,m,d)} aria-label="${zh?`${n} 項行程`:`${n} agenda`}"><small>${zh?'行程':'Agenda'}</small><span><b>${n||'—'}</b>${n?`<small>${zh?'項':''}</small>`:''}</span></button></div>
+  </section>`;
+};
+
+/* ── 此刻的地球：真的地表和夜間燈光，晝夜線照現在的太陽 ── */
+window.uiTodayGlobeHtml=function(){
+  const zh=lang==='zh',tl=experienceShiftTimeline(),row=tl.row,s=row?row.shift:gs(TY,TM,TD),rule=row?row.rule:getShiftWorkRule(TY,TM,TD),reg=rule.regularMinutes!=null?rule.regularMinutes:Math.min(8,rule.shiftHours)*60,ot=rule.overtimeMinutes!=null?rule.overtimeMinutes:Math.max(0,rule.shiftHours-8)*60;
+  return `<section class="v4-root x-card r-globe v4-s-${sk(s)}" data-hero aria-label="${zh?'此刻的地球':'Bumi saat ini'}"><div class="x-head"><h2>${zh?'此刻的地球':'Bumi saat ini'}</h2><span>${zh?'外圈是 24 小時和你的班':'24 jam & shift Anda'}</span></div>
    <div class="x-orbit" id="v4OrbitSlot" data-shift="${esc(s||'')}" data-work="${rule.isWork?1:0}" data-start="${rule.startMinute||0}" data-reg="${reg}" data-ot="${ot}"><div class="x-hours" aria-hidden="true"><i>06</i><i>12</i><i>18</i><i>00</i></div></div>
    <div class="x-clock"><button type="button" data-step="-1" aria-label="${zh?'往前一小時':'Mundur satu jam'}">−1h</button><button type="button" data-step="0">${zh?'拖動地球預看':'Geser bumi'}</button><button type="button" data-step="1" aria-label="${zh?'往後一小時':'Maju satu jam'}">+1h</button></div>
-   <div class="v4-orbit-readout x-readout" role="status" aria-live="polite"></div>
-   <div class="x-now"><p><span>${lead}</span><em>${phase}</em></p><h1 class="v4-count${/\d/.test(value)?'':' text'}">${count}</h1></div>
-   ${rule.isWork?`<div class="x-line"><div class="x-track" style="--reg:${(reg/60/rule.shiftHours*100).toFixed(2)}%;--p:${progress.toFixed(1)}%" role="progressbar" aria-label="${zh?'排定班次進度':'Progres jadwal'}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(progress)}"><span></span><u></u><i>${shiftObj(s,30)}</i></div>
-    <div class="x-ends"><b>${time.start}</b><span>${zh?'班次進度':'Progres'} ${Math.round(progress)}%</span><b>${time.end}</b></div>
-    <div class="x-segs"><span><i></i>${zh?'正常班制':'Jam normal'} ${reg/60}h</span>${ot?`<span><i class="ot"></i>${zh?'排定加班':'Lembur terjadwal'} ${ot/60}h</span>`:''}<small>${md(m,d,zh)} ${zh?'班表歸屬日':'Tanggal jadwal'}</small></div></div>`:''}
-   ${next&&!same?`<button class="x-next v4-s-${sk(next.shift)}" ${at(next.y,next.m,next.d)}>${shiftObj(next.shift,30)}<span>${zh?'下一個排定班次':'Shift berikut'}</span><b>${md(next.m,next.d,zh)} · ${esc(studioShiftLabel(next.shift))} ${esc(studioShiftTime(next.rule).start)}</b>${uiIcon('chevron',15)}</button>`:''}
-   <div class="x-foot"><button class="hero-leave-overview${day.leaveCount>0?' has-leave':''}${day.leaveCount===null?' unknown':''}" ${at(y,m,d)} aria-label="${esc(`${md(m,d,zh)} ${day.leaveCount===null?calendarLeaveStatusText(day.status):zh?`${day.leaveCount} 人請假`:`${day.leaveCount} orang cuti`}`)}">${obj('people',24,uiIcon('user',16))}<span>${zh?'當日請假':'Cuti'}</span><span class="hero-leave-number"><b>${day.leaveCount===null?'—':day.leaveCount}</b><small>${zh?'人':'org'}</small></span></button><button class="x-task" ${at(y,m,d)}>${obj('cal',24,studioIcon('event',16))}<span>${tasks}</span>${uiIcon('chevron',14)}</button></div>
-  </section>`;
+   <div class="v4-orbit-readout x-readout" role="status" aria-live="polite"></div></section>`;
 };
 
 /* ── 這一班的天氣：雨具建議＋整班降雨機率＋出門與下班兩個時間點 ── */
@@ -110,6 +121,6 @@ window.uiUpcomingEventsHtml=function(y,m){
 };
 window.uiTodayPageHtml=()=>{
   const opt=f=>typeof f==='function'?f():'';
-  return uiTodayHeroHtml()+opt(window.wxAlertHtml)+(window.MyShiftBolt?MyShiftBolt.card():'')+uiShiftWeatherHtml()+uiDayFocusHtml()+uiQuickToolsHtml()+uiWeekStripHtml()+(window.MyShiftWild?MyShiftWild.card():'')+`<section class="v4-root x-list">${uiPayPreviewHtml(TY,TM)}</section>`+uiUpcomingEventsHtml(TY,TM)+uiAtmosphereSceneHtml()+opt(window.notifyCtaHtml);
+  return uiTodayHeroHtml()+opt(window.wxAlertHtml)+(window.MyShiftBolt?MyShiftBolt.card():'')+uiShiftWeatherHtml()+uiDayFocusHtml()+uiQuickToolsHtml()+uiWeekStripHtml()+uiTodayGlobeHtml()+(window.MyShiftWild?MyShiftWild.card():'')+`<section class="v4-root x-list">${uiPayPreviewHtml(TY,TM)}</section>`+uiUpcomingEventsHtml(TY,TM)+opt(window.notifyCtaHtml);
 };
 })();

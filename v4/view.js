@@ -56,7 +56,7 @@ window.MyShiftV4={scrubText:function(dt){
   try{
     var on=false;for(var k=-1;k<=0;k++){var b=new Date(dt.getFullYear(),dt.getMonth(),dt.getDate()+k),r=getShiftWorkRule(b.getFullYear(),b.getMonth()+1,b.getDate());
       if(r.isWork){var st=b.getTime()+r.startMinute*6e4;if(dt>=st&&dt<st+r.shiftHours*36e5)on=true}}
-    out.push(on?(zh?'上班中':'Bekerja'):(zh?'非上班':'Di luar shift'));
+    out.push(on?(zh?'上班中':'Bekerja'):(zh?'非上班':'Luar shift'));
     if(typeof wxData!=='undefined'&&wxData&&!_wxStale()){
       var point=experienceWeatherAt(dt,wxData);
       if(point&&point.temp!==null)out.push(Math.round(point.temp)+'°');

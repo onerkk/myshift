@@ -12,9 +12,10 @@ const COLS=10,at=new Map(NAMES.map((n,i)=>[n,[i%COLS,Math.floor(i/COLS)]]));
 // Drawn larger than a cell of the sheet can carry, the sky comes from a picture of its own.
 const LARGE=new Set(['sun','moon','typhoon','wpartd','wpartn','wcloud','wdrizzle','wrain','wheavy','wstorm','wfog','wsnow','whail']);
 const here=typeof document!=='undefined'&&document.currentScript&&document.currentScript.src||'',ROOT=here.replace(/v4\/icons3d\.js.*$/,'');
+const big=name=>LARGE.has(name)?`${ROOT}images/ui3d/big/${name}.webp?v=${V}`:'';
 function icon(name,size=24,cls=''){
   const p=at.get(name)||at.get('note');
-  if(size>=84&&LARGE.has(name))return `<i class="i3 large${cls?' '+cls:''}" style="--is:${size}px;--big:url(${ROOT}images/ui3d/big/${name}.webp?v=${V})" aria-hidden="true"></i>`;
+  if(size>=84&&LARGE.has(name))return `<i class="i3 large${cls?' '+cls:''}" style="--is:${size}px;--big:url(${big(name)})" aria-hidden="true"></i>`;
   return `<i class="i3${cls?' '+cls:''}" style="--is:${size}px;--c:${p[0]};--r:${p[1]}" aria-hidden="true"></i>`;
 }
 const SHIFT={'早':'sun','中':'sunset','晚':'moon','休':'mug'};
@@ -53,7 +54,7 @@ function nightAt(ms,data){
   const h=new Date(ms).getHours();return h<6||h>=18;
 }
 const spin=(name,cls='')=>`<span class="spin3${cls?' '+cls:''}" data-spin="${at.has(name)?name:'mug'}" aria-hidden="true"><i></i></span>`;
-root.UI3D={V,names:NAMES,icon,spin,shift:s=>SHIFT[s]||'cal',event:eventIcon,leave:leaveIcon,holiday:holidayIcon,weather:weatherIcon,nightAt};
+root.UI3D={V,big,names:NAMES,icon,spin,shift:s=>SHIFT[s]||'cal',event:eventIcon,leave:leaveIcon,holiday:holidayIcon,weather:weatherIcon,nightAt};
 
 // Existing callers of the two weather drawings receive the modelled objects instead.
 root.studioWeatherIcon=(code,size=34,night)=>icon(weatherIcon(code,night===true),Math.round(size*1.3));

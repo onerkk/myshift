@@ -3,10 +3,11 @@
    檔案由 sw.js 下載並逐一核對，全部正確才會換上（app.js 的 controllerchange 重新載入，載入前先問這裡的 ready()）。 */
 (function(root){
 'use strict';
-const VERSION='479',KEY='myshift.ver',MIN=60*1000;
+const VERSION='480',KEY='myshift.ver',MIN=60*1000;
 const zh=()=>typeof lang==='undefined'||lang==='zh',tr=(a,b)=>zh()?a:b,esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 /* 換了什麼：[版本, 圖, 標題, 說明, 標題（印尼文）, 說明（印尼文）, 動作]。最新的放最前面，看過的版本不再提 */
 const NEWS=[
+ ['480','images/news/front.webp','整個介面重做：真的風景在前面','打開就是你附近的實景，字寫在天空裡。拖著太陽走，看今天任何一個鐘頭的天色和天氣；卡片換成看得透的玻璃，每一頁都換了字和材質。','Tampilan baru: pemandangan nyata di depan','Layar pertama kini pemandangan asli di sekitar Anda. Geser matahari untuk melihat langit dan cuaca pada jam lain; kartu memakai kaca tembus pandang, huruf dan bahan di semua halaman ikut baru.',''],
  ['478','images/news/real.webp','60 個圖示全部換成真的','太陽是 NASA 12/30 拍的，月亮是探測船拍的月面，颱風是衛星實拍，雲從天空照片剪下來；其他是掃描或照實物做的物件。','60 ikon kini berupa benda nyata','Matahari dan bulan memakai foto NASA, topan difoto satelit, awan dipotong dari foto langit; sisanya benda hasil pemindaian atau tiruan benda nyata.','day'],
  ['477','images/news/tide.webp','半夜也看得到現在的潮位','過了午夜到今天第一次滿乾潮之間，以前只寫「沒有資料」，現在畫得出水位；推算的會標「約」。','Tinggi air lewat tengah malam','Sebelum pasang atau surut pertama hari ini, tinggi air sekarang tetap terlihat; angka perkiraan diberi tanda ±.','tide'],
  ['476','images/news/share.webp','班表海報和桌布換成實景','背景是你附近真的地方，白天、夕陽、夜晚自己選，也可以換地方；攝影者會寫在圖上。','Poster dan wallpaper dengan foto asli','Latar memakai tempat nyata di sekitar Anda: siang, senja, atau malam. Nama fotografer tercantum di gambar.','share'],

@@ -70,14 +70,14 @@ window.modalLeaveHtml=function(y,m,d){
     html+=`<section class="v4-card v4-leave-list"><h3>${obj('leave',30,studioIcon('leave',17))}${zh?'今日 '+realPeople+' 人請假':realPeople+' orang cuti'}</h3>${realLeaves.map(l=>{
       const lt=getLT(l.leaveType);let timeStr='';
       if(l.ts&&l.ts.toDate){const dt=l.ts.toDate();timeStr=`${zh?`${dt.getMonth()+1}/${dt.getDate()}`:`${dt.getDate()}/${dt.getMonth()+1}`} ${String(dt.getHours()).padStart(2,'0')}:${String(dt.getMinutes()).padStart(2,'0')}`}
-      return `<div class="v4-leave-row" style="--lt:${lt?lt.color:'#999'}"><b>${esc(l.name)} ${esc(leaveRecordLabel(l))}${l.unit&&l.unit!==S.unit?' ['+esc(l.unit)+']':''}</b><small>🕒 ${esc(formatLeaveRange(l,date))}</small>${timeStr?`<small class="dim">${zh?'登記 ':'Dicatat '}${timeStr}</small>`:''}${l.reason?`<small class="reason">💬 ${esc(l.reason)}</small>`:''}</div>`;
+      return `<div class="v4-leave-row" style="--lt:${lt?lt.color:'#999'}"><b>${esc(l.name)} ${esc(leaveRecordLabel(l))}${l.unit&&l.unit!==S.unit?' ['+esc(l.unit)+']':''}</b><small class="tm">${obj('noot',18,'')}${esc(formatLeaveRange(l,date))}</small>${timeStr?`<small class="dim">${zh?'登記 ':'Dicatat '}${timeStr}</small>`:''}${l.reason?`<small class="reason">${obj('note',18,'')}${esc(l.reason)}</small>`:''}</div>`;
     }).join('')}</section>`;
   }
   if(fbUser&&myLeaves.length){
     const amounts=personalDayAmounts(date);
     html+=`<section class="v4-card v4-leave-list mine"><h3>${obj('leave',30,studioIcon('leave',17))}${zh?'我的請假':'Cuti saya'}</h3>${myLeaves.map(l=>{
       const lt=getLT(l.leaveType);
-      return `<div class="v4-leave-row" style="--lt:${lt?lt.color:'#999'}"><div class="v4-leave-row-top"><span><b>${esc(leaveRecordLabel(l))}</b><small>🕒 ${esc(formatLeaveRange(l,date))}</small></span><button class="v4-btn danger" onclick="removeLeave('${date}','${l.leaveType}','${l.docId||''}')">${zh?'取消':'Batal'}</button></div>${personalLossLabel(amounts.get(l))}${l.reason?`<small class="reason">💬 ${esc(l.reason)}</small>`:''}${!hasPreciseLeaveTime(l)?`<small class="warn">⚠️ ${zh?'舊紀錄沒有起訖時間；薪資暫沿用舊推算。建議取消後重登。':'Data lama tanpa waktu; masukkan ulang untuk akurat.'}</small>`:''}</div>`;
+      return `<div class="v4-leave-row" style="--lt:${lt?lt.color:'#999'}"><div class="v4-leave-row-top"><span><b>${esc(leaveRecordLabel(l))}</b><small class="tm">${obj('noot',18,'')}${esc(formatLeaveRange(l,date))}</small></span><button class="v4-btn danger" onclick="removeLeave('${date}','${l.leaveType}','${l.docId||''}')">${zh?'取消':'Batal'}</button></div>${personalLossLabel(amounts.get(l))}${l.reason?`<small class="reason">${obj('note',18,'')}${esc(l.reason)}</small>`:''}${!hasPreciseLeaveTime(l)?`<small class="warn">${zh?'舊紀錄沒有起訖時間；薪資暫沿用舊推算。建議取消後重登。':'Data lama tanpa waktu; masukkan ulang untuk akurat.'}</small>`:''}</div>`;
     }).join('')}</section>`;
   }
   if(fbUser&&Object.prototype.hasOwnProperty.call(OTD,date)){
@@ -104,25 +104,25 @@ window.modalLeaveHtml=function(y,m,d){
   else if(!fbUser)html+=`<p class="v4-card v4-login-hint">${zh?'請先到「更多」登入，再回到此日期登記請假。':'Masuk melalui Lainnya untuk mencatat cuti.'}</p>`;
   if(isAdmin()){
     const people=uniqueCount(leaves);
-    html+=`<section class="admin-leave-edit v4-card v4-admin"><h3>👑 ${zh?'管理員：手動設定請假人數':'Admin: Set jumlah cuti'}</h3><div class="v4-inline"><input type="number" aria-label="${zh?'當日請假人數':'Jumlah cuti hari ini'}" id="adminLeaveN" min="0" value="${people}" placeholder="0"><button class="v4-btn primary" onclick="adminSetLeave('${date}')">${zh?'確認':'OK'}</button></div></section>`;
+    html+=`<section class="admin-leave-edit v4-card v4-admin"><h3>${obj('shield',30,studioIcon('shield',17))}${zh?'管理員：手動設定請假人數':'Admin: Set jumlah cuti'}</h3><div class="v4-inline"><input type="number" aria-label="${zh?'當日請假人數':'Jumlah cuti hari ini'}" id="adminLeaveN" min="0" value="${people}" placeholder="0"><button class="v4-btn primary" onclick="adminSetLeave('${date}')">${zh?'確認':'OK'}</button></div></section>`;
   }
   return html;
 };
 window.adminEvModalHtml=function(y,m,d){
   if(!isAdmin())return'';
   const zh=lang==='zh',date=ek(y,m,d),aevs=getAdminEv(date);
-  return `<section class="v4-card v4-admin"><h3>👑 ${zh?'管理員：單位事項':'Admin: Agenda unit'}</h3><div class="v4-admin-evs">${ADMIN_EV.map(type=>{const active=aevs.includes(type);return `<button class="v4-btn ${active?'danger':'ghost'}" onclick="${active?`removeAdminEvBtn('${date}','${type}')`:`addAdminEvBtn('${date}','${type}')`}">${EE[type]} ${active?(zh?'取消':'Batal'):(zh?'設定':'Set')} ${en(type)}</button>`}).join('')}</div></section>`;
+  return `<section class="v4-card v4-admin"><h3>${obj('shield',30,studioIcon('shield',17))}${zh?'管理員：單位事項':'Admin: Agenda unit'}</h3><div class="v4-admin-evs">${ADMIN_EV.map(type=>{const active=aevs.includes(type);return `<button class="v4-btn ${active?'danger':'ghost'}" onclick="${active?`removeAdminEvBtn('${date}','${type}')`:`addAdminEvBtn('${date}','${type}')`}">${EE[type]} ${active?(zh?'取消':'Batal'):(zh?'設定':'Set')} ${en(type)}</button>`}).join('')}</div></section>`;
 };
 window.rMod=function(){
   const zh=lang==='zh',{y,m,d}=S.modal,key=ek(y,m,d),s=gs(y,m,d),hol=gh(y,m,d),ev=EVS[key]||[];
   const rule=getShiftWorkRule(y,m,d),time=studioShiftTime(rule);
   const evR=EI.filter(id=>!ADMIN_EV.includes(id)).map(id=>{const a=ev.includes(id);return `<button class="ev-item v4-ev${a?' on':''}" data-a="tev" data-eid="${id}" aria-pressed="${a}"><span class="v4-ev-emoji">${typeof UI3D!=='undefined'?UI3D.icon(UI3D.event({id}),34):EE[id]}</span><span class="v4-ev-name">${en(id)}</span><i class="v4-ev-check">${a?'✓':''}</i></button>`}).join('');
   const hours=(sel,max=12)=>{let o='';for(let h=0.5;h<=max;h+=0.5)o+=`<option value="${h}"${h===sel?' selected':''}>${h} ${t('hr')}</option>`;return o};
-  let alP='';if(ev.includes('annualL'))alP=`<section class="v4-card v4-pick"><label class="v4-field"><span>🌴 ${t('alPick')}（${t('alRem')}: ${alRem(alYear(y,m,d))}${t('hr')}）</span><select id="alSel" data-a="alh">${hours(ALD[key]||0)}</select></label></section>`;
-  let custP='';if(ev.includes('custom'))custP=`<section class="v4-card v4-pick"><label class="v4-field"><span>📝 ${zh?'備註內容':'Isi catatan'}</span><input type="text" id="custIn" value="${esc(NOTES[key]||'')}" placeholder="${zh?'輸入備註...':'Tulis catatan...'}" maxlength="50" oninput="NOTES['${key}']=this.value;sNotes()"></label></section>`;
+  let alP='';if(ev.includes('annualL'))alP=`<section class="v4-card v4-pick"><label class="v4-field"><span>${obj('annual',22,'')}${t('alPick')}（${t('alRem')}: ${alRem(alYear(y,m,d))}${t('hr')}）</span><select id="alSel" data-a="alh">${hours(ALD[key]||0)}</select></label></section>`;
+  let custP='';if(ev.includes('custom'))custP=`<section class="v4-card v4-pick"><label class="v4-field"><span>${obj('note',22,'')}${zh?'備註內容':'Isi catatan'}</span><input type="text" id="custIn" value="${esc(NOTES[key]||'')}" placeholder="${zh?'輸入備註...':'Tulis catatan...'}" maxlength="50" oninput="NOTES['${key}']=this.value;sNotes()"></label></section>`;
   let tyP='';if(ev.includes('typhoon')){
     const meta=TYM[key]||{},pol=(SAL&&SAL.disasterPolicy)||'normalOnly',polText=zh?(pol==='unpaid'?'依設定不給薪':pol==='normalOnly'?'只給正常 8h、不計排定加班':'本薪與排定加班照給、不列請假扣款'):(pol==='unpaid'?'tidak dibayar':pol==='normalOnly'?'hanya jam normal':'dibayar penuh');
-    tyP=`<section class="v4-card v4-pick disaster-pick"><label class="v4-field"><span>🌀 ${zh?'颱風假（停班）時數':'Jam Libur Topan'}</span><select id="tySel" data-a="tyh">${hours(TYD[key]||0)}</select></label>${meta.auto?`<p class="disaster-source v4-hint">${zh?'依人事總處停班公告自動建立':'Otomatis dari pengumuman DGPA'}${meta.text?`：${esc(meta.text)}`:''}</p>`:''}<button type="button" class="disaster-worked v4-toggle${meta.worked?' on':''}" data-a="tyw" aria-pressed="${!!meta.worked}"><i></i><span><b>${zh?'停班日仍出勤':'Tetap masuk kerja'}</b><small>${zh?(meta.worked?'已標記出勤：不列天災假，依設定倍率計出勤加給':'未出勤：依公司政策給薪'):(meta.worked?'Ditandai masuk':'Tidak masuk')}</small></span></button><p class="v4-hint">${zh?`薪資：${polText}（勞動部天然災害要點第 7 點：未出勤宜不扣薪，出勤宜加給）。可在薪資規則修改。`:`Gaji: ${polText}.`}</p></section>`;
+    tyP=`<section class="v4-card v4-pick disaster-pick"><label class="v4-field"><span>${obj('typhoon',22,'')}${zh?'颱風假（停班）時數':'Jam Libur Topan'}</span><select id="tySel" data-a="tyh">${hours(TYD[key]||0)}</select></label>${meta.auto?`<p class="disaster-source v4-hint">${zh?'依人事總處停班公告自動建立':'Otomatis dari pengumuman DGPA'}${meta.text?`：${esc(meta.text)}`:''}</p>`:''}<button type="button" class="disaster-worked v4-toggle${meta.worked?' on':''}" data-a="tyw" aria-pressed="${!!meta.worked}"><i></i><span><b>${zh?'停班日仍出勤':'Tetap masuk kerja'}</b><small>${zh?(meta.worked?'已標記出勤：不列天災假，依設定倍率計出勤加給':'未出勤：依公司政策給薪'):(meta.worked?'Ditandai masuk':'Tidak masuk')}</small></span></button><p class="v4-hint">${zh?`薪資：${polText}（勞動部天然災害要點第 7 點：未出勤宜不扣薪，出勤宜加給）。可在薪資規則修改。`:`Gaji: ${polText}.`}</p></section>`;
   }
   let leaveHtml;try{leaveHtml=modalLeaveHtml(y,m,d)}catch(e){leaveHtml='<p class="v4-card v4-err">Leave error: '+esc(e.message)+'</p>'}
   return `<div class="modal-bg" data-a="close"><div class="modal-sheet v4-sheet v4-s-${sk(s)}" role="dialog" aria-modal="true" aria-labelledby="day-dialog-title" onclick="event.stopPropagation()"><div class="modal-handle"></div>`

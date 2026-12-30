@@ -57,7 +57,6 @@ html body.studio .sky-caption .ls-now{align-items:center;gap:9px;margin:0}
 html body.studio .sky-caption .ls-now b{font:500 clamp(2.7rem,11.8vw,3.55rem)/1 var(--v4-num);letter-spacing:-.065em}
 html body.studio .sky-caption .ls-now em{font-size:.94rem;line-height:1.24}
 html body.studio .app-shell .sky-caption small{font-size:.785rem;letter-spacing:.015em;color:#eaf5ff;line-height:1.35;opacity:1}
-html body.v4.studio .app-shell[data-screen] .local-sky .scene-site{bottom:21px;right:var(--margin)}
 /* Finder shelf and two-state density control */
 html body.v4.studio .shift-tools{
  gap:6px;margin:5px var(--margin) 12px;padding:3px 5px 3px 6px;border-radius:19px;
@@ -105,7 +104,7 @@ html body.studio .v4-nav .v4-nav-item .v4-nav-ic{display:grid;place-items:center
 html body.studio .v4-nav .v4-nav-item .v4-nav-tx{font-size:.78rem;line-height:1.2;letter-spacing:.055em}
 html body.studio .app-shell .v4-nav .v4-nav-item.on{background:none;box-shadow:none;color:#0a2745!important}
 html body.studio .v4-nav .v4-nav-item.on::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;border:1px solid #e0f9ffbf;
- background:radial-gradient(ellipse at 28% -8%,#f3fdff9e,transparent 65%),linear-gradient(152deg,#bcefff,#87d9ff 45%,#76aaf5);
+ background:radial-gradient(ellipse at 28% -8%,#f3fdff9e,transparent 65%),var(--g-primary);
  box-shadow:inset 0 1px #fffe,inset 0 -2px 3px #437cb570,0 2px 1px #375487,0 4px 12px #02081885,0 0 14px #54cfff40}
 html body.studio .app-shell .v4-nav-item.on .v4-nav-ic{filter:drop-shadow(0 1px 0 #efffff8a)}
 html body.studio .app-shell .v4-nav-item.on .v4-nav-ic svg{stroke-width:1.94px}
@@ -148,7 +147,7 @@ html body.studio .v4-guide details,html body.studio .v4-guide footer{border-colo
 html body.studio .v4-guide .guide-progress{background:#07142c}
 html body.studio .v4-guide .guide-progress i{background:linear-gradient(90deg,var(--ice),var(--apricot))}
 html body.studio .v4-guide .guide-demo{background:linear-gradient(135deg,#08192e,#152845);border:1px solid var(--hair);border-radius:18px;box-shadow:var(--inset);color:#deecff}
-html body.studio .v4-guide .guide-demo.route i,html body.studio .v4-guide .guide-demo.hold b,html body.studio .v4-guide footer button:last-child{background:linear-gradient(140deg,#d9f6ff,#8cc5ff);color:#0b2340;border:1px solid #dcfbff8a;box-shadow:var(--raised);border-radius:13px}
+html body.studio .v4-guide .guide-demo.route i,html body.studio .v4-guide .guide-demo.hold b,html body.studio .v4-guide footer button:last-child{background:var(--g-primary);color:#0b2340;border:1px solid #dcfbff8a;box-shadow:var(--raised);border-radius:13px}
 html body.studio .v4-guide select{color-scheme:dark}
 html body.studio .v4-guide select option{color:white;background:#142641}
 html body.studio .v4-guide footer button{border-radius:13px}

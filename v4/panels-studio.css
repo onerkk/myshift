@@ -6,7 +6,7 @@ body.v4{
   --panel-face:linear-gradient(150deg,#799ccb30,#42628716 65%,#213a5818);
   --panel-key:linear-gradient(160deg,#7ea8d73b,#4768942b 72%,#314a723d);
   --panel-press:inset 0 1px 1px #effaff8c,inset 0 -2px 1px #123b6240,0 3px 0 #04132670,0 6px 14px #010d2433;
-  --panel-blue:linear-gradient(155deg,#e1f8ff,#9bddfa 52%,#76b9f6);
+  --panel-blue:var(--g-primary);
 }
 html:not([data-theme=dark]) body.v4{--panel-top:#1f4169;--panel-base:#102544}
 html body.v4 #mr .modal-bg>.modal-sheet,html body.v4 .wx-detail>.wx-detail-sheet,

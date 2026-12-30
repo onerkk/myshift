@@ -96,7 +96,7 @@
     let signatureMode='',signatureStart=0,theatre=true,sceneCaption=null,returnFocus=null,hud=null,previewStarted=0,hudTimer=0,sceneLighting='auto';
     let previewTimer=0,previewToken=0,holdPreview=false,seasonPreview=null,lastIceStrike=-1;
     let cloudX=0,cloudZ=0,gust=0,cloudBlend=.3,lightning=0,strike=null,star=null,starAt=-9,interactionWind=0,lastLightUpdate=-1,failures=0;
-    const tilt={x:0,y:0,tx:0,ty:0};let elNow=null,rainNow=0,lastView=null,skipped=false;let pill=null,chromeTick=-10,realFrame={ema:33,slow:0};
+    const tilt={x:0,y:0,tx:0,ty:0};let elNow=null,rainNow=0,lastView=null,skipped=false;let pill=null,chromeTick=-10,realFrame={ema:24,slow:0,glass:0,from:0};
     let plateKey='',plateFrom='',plateFade=1,gradeKey='',gradeCanvas=null,budget={ema:12,low:0,high:0},sessionLevel='';
     const previewModes=['clear','cloud','drizzle','rain','heavy','storm','typhoon','hail','snow','wind','fog','heat','cold','earthquake'];
     const labels={clear:['晴空','Cerah'],cloud:['雲層','Awan'],drizzle:['細雨','Gerimis'],rain:['降雨','Hujan'],heavy:['豪雨','Hujan lebat'],storm:['雷雨','Badai petir'],typhoon:['颱風','Topan'],hail:['冰雹','Hujan es'],snow:['飄雪','Salju'],wind:['強風','Angin kencang'],fog:['濃霧','Kabut'],heat:['熱浪','Panas'],cold:['寒流','Dingin'],earthquake:['地震情境','Simulasi gempa']};
@@ -105,6 +105,15 @@
     let mask,maskCtx,pageRects=[],stickyEls=[];
     const rain=[],snow=[],hail=[],beads=[];
     let level='rich';try{level=localStorage.getItem('nature_quality')||level}catch(e){}
+    /* 玻璃卡片的即時模糊由瀏覽器合成，手機跟不上時最先退這一項（html.glass-lite：同色的不透明玻璃），三天後再試一次；還不夠才降背景畫質 */
+    let glassLite=false,glassKeep=false;try{const g=JSON.parse(localStorage.getItem('myshift.glass')||'null');glassKeep=!!(g&&g.keep);glassLite=!glassKeep&&!!g&&Date.now()-g.t<864e5}catch(e){}
+    const glassMode=()=>{if(typeof document!=='undefined'&&document.documentElement.classList)document.documentElement.classList.toggle('glass-lite',glassLite||effLevel()==='subtle')};
+    /* 背後實景的小色塊（48 像素）：面板和不透明玻璃拿它當底，顏色就和眼前的風景一致，不用再即時模糊 */
+    let swatchAt=-1e9,swatchKey='',swCv=null;
+    function swatch(){
+      const G=root.SkyGL,src=G&&G.canvas&&G.canvas(),V=root.MyShiftVista;if(!src||!src.width||G.busy())return;const key=(V&&V.shown?V.shown.id:'')+'|'+Math.round((elNow||0)/3)+'|'+Math.round(cloudBlend*4);if(key===swatchKey&&time-swatchAt<120)return;if(time-swatchAt<4)return;swatchAt=time;swatchKey=key;
+      try{swCv=swCv||[document.createElement('canvas'),document.createElement('canvas')];const[a,b]=swCv,x=a.getContext('2d'),y=b.getContext('2d');a.width=9;a.height=16;b.width=48;b.height=86;x.imageSmoothingQuality=y.imageSmoothingQuality='high';x.drawImage(src,0,0,9,16);y.drawImage(a,0,0,48,86);document.documentElement.style.setProperty('--scene','url('+b.toDataURL('image/jpeg',.8)+')')}catch(e){}
+    }
     // Low-memory phones start one step lighter for this session; the budget loop can still move either way.
     try{const mem=navigator.deviceMemory;if(mem&&mem<=2)sessionLevel=level==='rich'?'balanced':level==='balanced'?'subtle':'';}catch(e){}
     const allowed=k=>typeof root.isFxEnabled!=='function'||root.isFxEnabled(k);
@@ -161,7 +170,7 @@
     }
     function capDpr(){const d=devicePixelRatio||1,l=effLevel();return {fx:Math.min(d,l==='subtle'?1:l==='balanced'?1.25:1.5),sky:Math.min(d,1)}}
     function resize(){
-      if(!canvas)return;w=innerWidth;h=innerHeight;const d=capDpr();dprFx=d.fx;dprSky=d.sky;
+      if(!canvas)return;glassMode();w=innerWidth;h=innerHeight;const d=capDpr();dprFx=d.fx;dprSky=d.sky;
       canvas.width=Math.round(w*dprFx);canvas.height=Math.round(h*dprFx);canvas.style.width=w+'px';canvas.style.height=h+'px';ctx.setTransform(dprFx,0,0,dprFx,0,0);
       sky.width=Math.round(w*dprSky);sky.height=Math.round(h*dprSky);sky.style.width=w+'px';sky.style.height=h+'px';bg.setTransform(dprSky,0,0,dprSky,0,0);
       if(root.SkyGL&&root.SkyGL.ok)root.SkyGL.resize(w,h,effLevel());
@@ -173,7 +182,9 @@
        v440 換掉類名後，舊的類名清單漏掉所有新卡片，雨珠把天空畫到深色卡片上，變成一片白點（v454 修）。
        .v4-cell 是月曆的日期：積木由 WebGL 畫，按鈕本身透明，所以另外算。 */
     const tint=c=>{if(!c||c==='transparent')return 0;const m=/\/\s*([\d.]+)(%?)/.exec(c)||/rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)()\)/.exec(c);return m?m[1]/(m[2]?100:1):1};
-    function painted(e){if(e.classList.contains('v4-cell'))return true;const c=getComputedStyle(e);return c.visibility!=='hidden'&&Number(c.opacity)>.1&&(tint(c.backgroundColor)>.18||c.backgroundImage!=='none'||!!c.backdropFilter&&c.backdropFilter!=='none')}
+    // v480 起玻璃畫在自己的 ::before 上（元素本身透明、isolation:isolate），也算面板
+    const glassy=e=>{const b=getComputedStyle(e,'::before');return b.content!=='none'&&b.content!=='normal'&&b.display!=='none'&&b.position==='absolute'&&(b.backgroundImage!=='none'&&!!b.clipPath&&b.clipPath!=='none')};
+    function painted(e){if(e.classList.contains('v4-cell'))return true;const c=getComputedStyle(e);return c.visibility!=='hidden'&&Number(c.opacity)>.1&&(tint(c.backgroundColor)>.18||c.backgroundImage!=='none'||!!c.backdropFilter&&c.backdropFilter!=='none'||c.isolation==='isolate'&&glassy(e))}
     const fullSelector='.sky-caption,.pl-cost,.pl-records article header,.v4-pagehead,.v4-date,.v4-payhead-nav,.v4-kicker:not(.in),.v4-dock b,.v4-paynet-num,.v4-nav,.v4-dlg,.bottom-nav,.wk-row,.calendar-month-grid,.calendar-view-switch,.screen-heading,.page-returnbar,.modal-sheet,.wx-detail-sheet,.nature-preview-hud,input,select,textarea';
     const stickySelector='.v4-nav,.v4-dlg,.bottom-nav,.wk-row,.nature-preview-hud,.page-returnbar,.modal-sheet,.wx-detail-sheet';
     function scanLayout(){
@@ -189,6 +200,7 @@
       }
       document.querySelectorAll(fullSelector).forEach(e=>{if(!e.matches(stickySelector))push(e.getBoundingClientRect(),true)});
       document.querySelectorAll('.status-switch,.pref-switch,.header-actions,.brand-mark,.account-avatar,#app button svg,#app [role="button"] svg,.dial-face svg').forEach(e=>push(e.getBoundingClientRect(),false));
+      if(root.MyShiftArc&&root.MyShiftArc.boxes)root.MyShiftArc.boxes().forEach(r=>push(r,false)); // 日行軌跡上的字和太陽畫在 canvas 裡，掃不到，要它自己說
       for(const scope of document.querySelectorAll('#app,#mr')){
         const walker=document.createTreeWalker(scope,NodeFilter.SHOW_TEXT,{acceptNode:node=>!node.textContent.trim()||!node.parentElement||node.parentElement.closest('script,style,svg,[aria-hidden="true"],'+fullSelector)?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
         const range=document.createRange();let node;
@@ -533,6 +545,7 @@
       drawSignature(weather?m:'none',phase,name,glSky);
       if(!reduced.matches)drawBeads(dt,m);
       if(!bare()){ctx.globalCompositeOperation='destination-out';ctx.drawImage(mask,0,0,w,h);ctx.globalCompositeOperation='source-over'}
+      if(fresh&&!inVista()&&!inStage()&&!stageView&&!preview)swatch();
       if(fresh&&inStage())root.MyShiftDiorama.paint(canvas); // 逐時與潮汐面板：把剛畫好的那一塊拿過去
     }
     // Sliding glass pill under the active dock item.
@@ -562,7 +575,11 @@
       if(!on&&canvas&&canvas.style.display!=='none')try{draw(0)}catch(e){} // switched off between two frames: take the last picture down, do not just stop
       if(document.hidden||root.MyShiftCovered()&&!preview&&!inVista()&&!inStage()||reduced.matches||!on)return;
       // Compositor cost (backdrop blur, GPU) is invisible to script timing; watch the real frame interval too.
-      if(last){const gap=now-last;if(gap<1000){realFrame.ema+=(gap-realFrame.ema)*.05;if(realFrame.ema>48){if(++realFrame.slow>90){realFrame.slow=0;realFrame.ema=33;const order=['subtle','balanced','rich'],idx=order.indexOf(effLevel());if(idx>0){sessionLevel=order[idx-1];resize()}}}else realFrame.slow=Math.max(0,realFrame.slow-2)}}
+      // 剛開啟、剛切回來的前六秒不算：那時候在下載和載入圖片，慢是正常的
+      if(!last)realFrame.from=now;
+      if(last){const gap=now-last;if(gap<1000){realFrame.ema+=(gap-realFrame.ema)*.05;
+        if(realFrame.ema>34&&now-realFrame.from>6000&&!glassLite&&!glassKeep&&effLevel()!=='subtle'){if(++realFrame.glass>150){glassLite=true;realFrame.glass=realFrame.slow=0;realFrame.ema=24;try{localStorage.setItem('myshift.glass',JSON.stringify({t:Date.now()}))}catch(e){}glassMode()}}else realFrame.glass=Math.max(0,realFrame.glass-2);
+        if(realFrame.ema>48){if(++realFrame.slow>90){realFrame.slow=0;realFrame.ema=33;const order=['subtle','balanced','rich'],idx=order.indexOf(effLevel());if(idx>0){sessionLevel=order[idx-1];resize()}}}else realFrame.slow=Math.max(0,realFrame.slow-2)}}
       const elapsed=last?Math.min((now-last)/1000,.08):0;last=now;accum+=elapsed;
       const rate=effLevel()==='subtle'?24:30;
       if(accum>=1/rate){const step=Math.floor(accum*rate)/rate,t0=performance.now();time+=step;try{draw(step);failures=0}catch(e){if(failures++<3)console.log('nature fx frame error',e);if(failures>60){console.log('nature fx stopped after repeated errors');return}}budgetFrame(performance.now()-t0);accum-=step;frameCount++}
@@ -580,7 +597,7 @@
     }
     function syncSound(){if(root.WxSfx){root.WxSfx.setMode(activeMode());if(root.WxSfx.setScene)root.WxSfx.setScene({season:seasonName(),wind,night:sceneIsNight(new Date().getHours()<5||new Date().getHours()>=19),preview:!!preview})}}
     function update(c,t,p,v,extra={}){code=c;details=extra||{};weatherState=visualState(c,details);temp=Number(t)||0;wind=Number(v)||0;mode=extra.context?extra.context.mode:extra.typhoon&&['rain','heavy','storm'].includes(classify(c,temp,wind))?'typhoon':classify(c,temp,wind);gradeKey='';init();syncSound();resume()}
-    function setQuality(value){if(!['subtle','balanced','rich'].includes(value))return;level=value;sessionLevel='';budget={ema:12,low:0,high:0};try{localStorage.setItem('nature_quality',level)}catch(e){}resize();resume()}
+    function setQuality(value){if(!['subtle','balanced','rich'].includes(value))return;level=value;sessionLevel='';glassLite=false;realFrame.glass=0;try{if(!glassKeep)localStorage.removeItem('myshift.glass')}catch(e){}budget={ema:12,low:0,high:0};try{localStorage.setItem('nature_quality',level)}catch(e){}resize();resume()}
     function previewMode(value,o){returnFocus=document.activeElement;if(!previewModes.includes(value)||!allowed('weather'))return;init();preview=value;seasonPreview=null;if(value==='typhoon')gust=Math.max(gust,30);beginPreview(o);if(hud&&!holdPreview)hud.querySelector('button').focus({preventScroll:true})}
     // hold: the panorama's weather theatre plays the same scenes without a countdown or the floating controls, and ends them itself.
     function beginPreview(o){holdPreview=!!(o&&o.hold);signatureMode='';gradeKey='';previewStarted=performance.now();previewUntil=holdPreview?Infinity:performance.now()+20000;previewToken++;if(holdPreview){clearTimeout(previewTimer);clearInterval(hudTimer);returnFocus=null;updateHud()}else schedulePreviewEnd(previewToken);syncSound();resume()}
@@ -600,7 +617,7 @@
       syncSound();if(!raf||reduced.matches)resume();
     }
 
-    return{update,stage,stopPreview,previewModes:()=>previewModes.slice(),previewSeason,getSeason:seasonName,getMode:activeMode,refresh:resume,setQuality,getQuality:()=>level,preview:previewMode,_forceSilence(){if(root.WxSfx)root.WxSfx._forceSilence()},
+    return{update,stage,stopPreview,previewModes:()=>previewModes.slice(),previewSeason,getSeason:seasonName,getMode:activeMode,refresh:resume,setQuality,getQuality:()=>level,glass:()=>glassLite||effLevel()==='subtle'?'solid':'live',preview:previewMode,_forceSilence(){if(root.WxSfx)root.WxSfx._forceSilence()},
       _debug:()=>({mode,active:activeMode(),frames:frameCount,running:!!raf,quality:level,effectiveQuality:effLevel(),frameMs:Math.round(budget.ema*10)/10,frameInterval:Math.round(realFrame.ema),tilt:{x:tilt.x,y:tilt.y},cloud:weatherState.cloud,cloudBlend,cloudX,cloudZ,intensity:weatherState.intensity,solar,reduced:reduced.matches,sceneLighting,plateCacheSize:plates.size,canvasCount:document.querySelectorAll('#wxfx').length,protectedRects:quiet.length,season:seasonName(),plate:plateKey,skyGL:root.SkyGL?root.SkyGL._debug():null,evidence:details.context||null,gust,preview:!!preview,held:holdPreview,staged:!!stageView,elevation:elNow,dpr:{fx:dprFx,sky:dprSky}})};
   }};
 })(window);
