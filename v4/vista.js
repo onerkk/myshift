@@ -13,7 +13,7 @@ const LIC=['','CC0','Public domain','CC BY 1.0','CC BY 2.0','CC BY 2.5','CC BY 3
 const LICURL=l=>/^CC BY/.test(l)?'https://creativecommons.org/licenses/'+l.slice(3).toLowerCase().replace(/ tw$/,'/tw').replace(' ','/')+'/':l==='CC0'?'https://creativecommons.org/publicdomain/zero/1.0/':'';
 /* 沒有網路、還不知道位置時的底圖：站內自帶的實景照片（台南北門） */
 const HOME={id:'home',zh:'北門井仔腳瓦盤鹽田',en:'Jingzaijiao Tile-paved Salt Fields',local:BASE+'home.webp',file:'北門井仔腳瓦盤鹽田 4 2018-04-21.jpg',map:BASE+'m/Q10904046.webp',asp:1.501,hz:.52,fx:.523,sub:.571,own:[.71,.741,.753],gain:.718,top:1,water:.55,kind:'coast',by:'RJ Hsiao',lic:'CC BY-SA 4.0',generic:true};
-let stamp=0,index=null,indexJob=null,sites=[],at=0,siteKey='',where=null,shown=null,wanted=0,busy=false,failed=new Set(),ui=null,pinned='';
+let lent=null,stamp=0,index=null,indexJob=null,sites=[],at=0,siteKey='',where=null,shown=null,wanted=0,busy=false,failed=new Set(),ui=null,pinned='';
 try{pinned=localStorage.getItem('myshift.vista.pin')||''}catch(e){}
 const seen=[]; // 已解碼的場景，最近使用的在最後
 
@@ -87,13 +87,13 @@ function roughMap(bmp){
 async function open_(s){
   const k=seen.findIndex(q=>q.id===s.id);if(k>=0){const q=seen.splice(k,1)[0];seen.push(q);return q}
   let q;if(s.rough){const p=await photo(s);q={...s,photo:p,...roughMap(p)}}else{const[p,m]=await Promise.all([photo(s),picture(s.map)]);q={...s,photo:p,map:m}}
-  q.look=[q.hz,q.fx,q.sub,q.water||0];q.lamp=/^(coast|lake|mount|fall)$/.test(q.kind||'')?0:1;q.aspect=q.photo.width/q.photo.height;seen.push(q);while(seen.length>4){const o=seen.shift();if(o.photo.close&&o!==shown)o.photo.close()}return q;
+  q.look=[q.hz,q.fx,q.sub,q.water||0];q.lamp=/^(coast|lake|mount|fall)$/.test(q.kind||'')?0:1;q.aspect=q.photo.width/q.photo.height;seen.push(q);while(seen.length>4){const o=seen.shift();if(o.photo.close&&o!==shown&&o!==lent)o.photo.close()}return q;
 }
 /* 換到第 i 個景點；載不到就試下一個，都不行才用自帶的底圖 */
 async function go(i,tries=0){
   const my=++wanted,s=sites[i]||HOME;at=sites[i]?i:0;busy=true;paint();
   try{
-    const q=await open_(s);if(my!==wanted)return false;
+    const q=await open_(s);if(my!==wanted)return false;if(lent){lent=q;busy=false;paint();return true} // 潮汐面板開著：先記著，關掉時就是新的地方
     const instant=!shown||matchMedia('(prefers-reduced-motion: reduce)').matches;cam.pan=0;cam.v=0;cam.born=performance.now();cam.old=shown;shown=q;busy=false;
     if(root.SkyGL){SkyGL.setScene(q,instant)}root.WxFx&&WxFx.refresh&&WxFx.refresh();paint();ahead();return true;
   }catch(e){
@@ -104,6 +104,16 @@ async function go(i,tries=0){
 }
 /* 全景開著時，先把下一張抓進手機 */
 let aheadT=0;function ahead(){clearTimeout(aheadT);if(!ui||sites.length<2)return;aheadT=setTimeout(()=>{const s=sites[(at+1)%sites.length];if(s&&!s.local)photo(s).then(b=>b.close&&b.close()).catch(()=>{})},1800)}
+/* 潮汐面板：借用離測站最近、真的在海邊的景點（名字和測站同一個地方的優先），關掉就還回來。不動使用者原本選的景點 */
+let lease=0;
+async function seaside(station){
+  const my=++lease;if(lent)return true;const p=where||[23.38,120.15],root_=String(station||'').slice(0,2);let all=[];try{all=await loadIndex()}catch(e){return false}
+  const list=all.filter(s=>s.kind==='coast'&&s.water).map(s=>({...s,distance:km(p[0],p[1],s.lat,s.lon)})).filter(s=>s.distance<80).sort((a,b)=>(root_&&b.zh.startsWith(root_)?1:0)-(root_&&a.zh.startsWith(root_)?1:0)||a.distance-b.distance).slice(0,3);
+  for(const s of list){let q;try{q=await open_(s)}catch(e){continue}if(my!==lease||lent||!shown)return false;lent=shown;place_(q);return true}return false;
+}
+function back(){lease++;if(!lent)return;const q=lent;lent=null;if(q!==shown)place_(q,true)}
+function place_(q,instant){cam.pan=0;cam.v=0;cam.old=instant?null:shown;cam.keep=!instant;shown=q;paint();if(root.SkyGL)SkyGL.setScene(q,instant||matchMedia('(prefers-reduced-motion: reduce)').matches);if(root.WxFx&&WxFx.refresh)WxFx.refresh()}
+const now=()=>shown?{name:name(shown),by:shown.by||'',lic:shown.lic||'',lent:!!lent}:null;
 /* 天氣地點改變時呼叫；同一地點不重複 */
 async function locate(lat,lon){
   if(!Number.isFinite(lat)||!Number.isFinite(lon))return;const key=lat.toFixed(2)+','+lon.toFixed(2);if(key===siteKey)return;siteKey=key;where=[lat,lon];clearTimeout(waiting);try{localStorage.setItem('myshift.vista.at',lat.toFixed(2)+','+lon.toFixed(2))}catch(e){}
@@ -130,10 +140,10 @@ function sky(key,fine){const f=key+(fine||skyWant===key+'-hd'?'-hd':'');if(f===s
 /* ── 鏡頭 ── 位置以「照片在螢幕上的大小與左下角」表示，視窗與全景之間用彈簧過渡 */
 const cam={pan:0,v:0,born:0,s:0,x:0,y:0,old:null,idle:0};
 function fit(q,W,H,frame){ // 照片高度（像素）、左下角位置
-  const A=q.asp,narrow=W/H<.8;let s,x,y;
-  if(frame){s=Math.max(W/A*1.02,frame.h*(q.top>.5?.86:1.04));y=H-frame.y-frame.h-clamp((s-frame.h*1.04)*.45,0,s*.4)}
+  const A=q.asp,narrow=W/H<.8,fw=frame&&frame.w||W,l=(W-fw)/2;let s,x,y;
+  if(frame){s=Math.max(fw/A*1.02,frame.h*(q.top>.5?.86:1.04));y=H-frame.y-frame.h-clamp((s-frame.h*1.04)*.45,0,s*.4)}
   else{s=Math.max(H*(q.top<=.5?1.02:narrow?.63:W/H<1.25?.74:.84),W/A*1.04);y=0;if(s>H*1.02)y=-clamp((q.hz+.16)*s-H*.46,0,s-H)}
-  const w=s*A,mid=W/2-(q.fx+cam.pan)*w;x=clamp(mid,W-w,0);return{s,x,y,w};
+  const w=s*A,mid=W/2-(q.fx+cam.pan)*w;x=clamp(mid,l+fw-w,l);return{s,x,y,w};
 }
 /* 正前方是哪個方位：從使用者的位置看向這個景點。就在附近或不知道位置時朝南 */
 const heading=q=>where&&q.lat!=null&&!q.generic&&!(q.distance<.35)?(Math.atan2((q.lon-where[1])*Math.cos(where[0]*Math.PI/180),q.lat-where[0])*180/Math.PI+360)%360:180;
@@ -189,6 +199,7 @@ let lastBolt=null,boltSaid=-2e4;function bolt(f){
 function starInfo(v){const[n,az,el]=v.split('|');figuresOn=!figuresOn;namesAt=0;say(zh()?`${n}：${toward(+az)}方，仰角 ${el}°${figuresOn?'　已畫出星座':''}`:`${n}: ${toward(+az)}, tinggi ${el}°`)}
 /* 今天頁的「在地之窗」在畫面裡時，讓景點正好落在窗框內 */
 let framed=false,winEl=null;function windowFrame(W,H){
+  const D=root.MyShiftDiorama;if(D&&D.live&&D.frame)return D.frame();
   if(!winEl||!winEl.isConnected)winEl=document.querySelector('[data-vista-window]');if(!winEl)return null;const r=winEl.getBoundingClientRect();if(!r.height)return null;
   const seenH=Math.min(H,r.bottom)-Math.max(0,r.top);return seenH>r.height*.34?{y:r.top,h:r.height}:null;
 }
@@ -201,9 +212,9 @@ const I={play:'M8 5.5v13l11-6.5z',pause:'M8.5 5.5v13M15.5 5.5v13',x:'M6 6l12 12M
 const ico=(n,s=22)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${I[n]}"/></svg>`;
 const obj=(n,s)=>root.UI3D?UI3D.icon(n,s):'';
 /* 頁首的小圓窗：目前背景是哪裡，點了就進去 */
-function chip(){const s=shown&&!shown.generic?shown:sites[at];return s?`<button type="button" class="x-site" data-vista-open aria-label="${esc((zh()?'進入全景：':'Buka panorama: ')+name(s))}"><i style="background-image:url('${esc(small(s))}')"></i><b>${esc(name(s))}</b><small>${esc(dist(s))}</small>${ico('wide',15)}</button>`:`<button type="button" class="x-site" data-vista-open><b>${zh()?'全景':'Panorama'}</b>${ico('wide',15)}</button>`}
+function chip(){const h=lent||shown,s=h&&!h.generic?h:sites[at];return s?`<button type="button" class="x-site" data-vista-open aria-label="${esc((zh()?'進入全景：':'Buka panorama: ')+name(s))}"><i style="background-image:url('${esc(small(s))}')"></i><b>${esc(name(s))}</b><small>${esc(dist(s))}</small>${ico('wide',15)}</button>`:`<button type="button" class="x-site" data-vista-open><b>${zh()?'全景':'Panorama'}</b>${ico('wide',15)}</button>`}
 /* 給別的頁面用的小圖：目前背景的地方，或離你最近的一個 */
-function thumb(){const s=shown&&!shown.generic?shown:sites[at]||sites[0];return s?{url:small(s),name:name(s)}:null}
+function thumb(){const h=lent||shown,s=h&&!h.generic?h:sites[at]||sites[0];return s?{url:small(s),name:name(s)}:null}
 function caption(){const s=shown;if(!s)return`<p class="wait">${zh()?'正在找你附近的風景':'Mencari pemandangan di sekitar'}</p>`;return`<h3>${esc(name(s))}</h3><p>${esc(far(s)||(zh()?'還不知道你的位置，先看台南北門':'Lokasi belum diketahui: Beimen, Tainan'))}${sites.length>1?`　${at+1}／${sites.length}`:''}</p>`}
 /* 今天頁：沒有任何東西擋住中央的窗 */
 function windowHtml(extra=''){return`<section class="v4-root x-window" data-vista-window aria-label="${zh()?'在地風景':'Pemandangan lokal'}"><div class="t">${extra}</div><div class="b"><div data-vista-cap>${caption()}</div><button type="button" class="enter" data-vista-open>${ico('wide',19)}${zh()?'進入全景':'Panorama'}</button></div></section>`}
@@ -290,5 +301,5 @@ if(typeof document!=='undefined'&&document.addEventListener){
   let sw=null;document.addEventListener('pointerdown',e=>{const w=e.target.closest&&e.target.closest('[data-vista-window]');sw=w&&!e.target.closest('button,a')?{x:e.clientX,y:e.clientY}:null},{passive:true});
   document.addEventListener('pointerup',e=>{if(!sw)return;const dx=e.clientX-sw.x,dy=e.clientY-sw.y;sw=null;if(Math.abs(dx)>44&&Math.abs(dx)>Math.abs(dy)*1.6)step(dx<0?1:-1);else if(Math.abs(dx)<8&&Math.abs(dy)<8)enter()},{passive:true});
 }
-root.MyShiftVista={skyUrl:k=>BASE+'sky/'+k+'.webp?v='+V,locate,camera,sky,stars,birds,bolt,choose,anywhere,start,row,first,photoUrl,enter,step,go:i=>go(i),chip,thumb,scenes:SCENES,get scene(){return scene},get playing(){return!!show},windowHtml,paint,fit:(q,W,H,f)=>fit(q,W,H,f),LIC,licenseUrl:LICURL,home:HOME,get isOpen(){return!!ui},get shown(){return shown},get sites(){return sites},get index(){return at},get framed(){return framed},get ready(){return!!(shown&&skyHave)},_cam:cam};
+root.MyShiftVista={skyUrl:k=>BASE+'sky/'+k+'.webp?v='+V,locate,camera,sky,stars,birds,bolt,seaside,back,now,choose,anywhere,start,row,first,photoUrl,enter,step,go:i=>go(i),chip,thumb,scenes:SCENES,get scene(){return scene},get playing(){return!!show},windowHtml,paint,fit:(q,W,H,f)=>fit(q,W,H,f),LIC,licenseUrl:LICURL,home:HOME,get isOpen(){return!!ui},get shown(){return shown},get sites(){return sites},get index(){return at},get framed(){return framed},get ready(){return!!(shown&&skyHave)},_cam:cam};
 })(typeof window!=='undefined'?window:globalThis);

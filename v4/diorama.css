@@ -1,9 +1,9 @@
-/* My Shift 444 — 立體長廊（逐時天氣、潮汐）與其他面板的版面。新名稱一律 x- 開頭。 */
+/* 逐時天氣、潮汐的大圖（v475：真的地方＋資料曲線，v4/diorama.js）與其他面板的版面。新名稱一律 x- 開頭。 */
 html body.v4 .wx-detail .v4-wxsheet .x-dio{margin:0 -16px;position:relative}
-html body.v4 .x-dio-stage{position:relative;height:386px;overflow:hidden;background:linear-gradient(#17326b,#7fa6cf 56%,#0b1a38)}
-html body.v4 .x-dio-cv{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;transition:opacity .5s}
+html body.v4 .x-dio-stage{position:relative;height:clamp(348px,calc(100dvh - 330px),440px);overflow:hidden;background:linear-gradient(#122a50,#0b1a38 78%)}
+html body.v4 .x-dio-cv{position:absolute;inset:0 0 auto;width:100%;height:calc(100% - 92px);pointer-events:none;opacity:0;transition:opacity .5s}
 html body.v4 .x-dio.ready .x-dio-cv{opacity:1}
-html body.v4 .x-dio-stage::before{content:"";position:absolute;z-index:1;inset:0 0 auto;height:170px;background:radial-gradient(150px 120px at 16% 38%,#04102a80,#04102a40 50%,transparent 82%);pointer-events:none}
+html body.v4 .x-dio-stage::before{content:"";position:absolute;z-index:1;inset:0 0 92px;background:radial-gradient(250px 170px at 8% 12%,#04102ab8,#04102a5e 52%,transparent 86%),linear-gradient(transparent 62%,#04102a8c);pointer-events:none}
 html body.v4 .x-dio-stage::after{content:"";position:absolute;z-index:1;left:0;right:0;bottom:0;height:92px;background:linear-gradient(#0a1836,#071127);box-shadow:inset 0 1px 0 #ffffff4d,0 -10px 22px -8px #000a;pointer-events:none}
 html body.v4 .x-dio-read{position:absolute;z-index:2;left:18px;top:12px;color:#fff;text-shadow:0 1px 3px #020a1ecc,0 2px 14px #020a1e99;pointer-events:none}
 html body.v4 .x-dio-read p{display:flex;align-items:center;gap:8px;margin:0;font:800 1.02rem/1.2 var(--v4-num);letter-spacing:.01em;color:#fff}
@@ -14,17 +14,20 @@ html body.v4 .x-dio-tide .x-dio-read strong small{vertical-align:baseline;font-s
 html body.v4 .x-dio-read>span{display:flex;align-items:center;flex-wrap:wrap;gap:2px 7px;font-size:.92rem;font-weight:700;line-height:1.4;color:#f2f8ff}
 html body.v4 .x-dio-read>span small{font-size:.86rem;font-weight:600;color:#dbeaff}
 html body.v4 .x-dio-read>span i{width:0;height:0;border:5.5px solid transparent}html body.v4 .x-dio-read>span i.up{border-bottom:9px solid #ffd483;margin-top:-6px}html body.v4 .x-dio-read>span i.dn{border-top:9px solid #8fdcff;margin-bottom:-6px}
-html body.v4 .x-dio-icon{position:absolute;z-index:2;right:14px;top:10px;pointer-events:none;filter:drop-shadow(0 8px 12px #02081a8c)}
 /* 中央的指針固定不動，時間從底下滑過 */
 html body.v4 .x-dio-pin{position:absolute;z-index:3;left:50%;bottom:92px;width:0;height:calc(var(--y,150px) - 92px);pointer-events:none}
 html body.v4 .x-dio-pin::before{content:"";position:absolute;left:-1px;bottom:0;top:0;width:2px;background:linear-gradient(#fff,#ffffff59);box-shadow:0 0 8px #fff9}
 html body.v4 .x-dio-pin i{position:absolute;left:-8px;top:-8px;width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 38% 32%,#fff,#ffd27a 46%,#f08a2c);border:2px solid #fff;box-shadow:0 0 0 4px #ffffff3d,0 3px 10px #000a}
-html body.v4 .x-dio-tide .x-dio-pin{display:none}
+html body.v4 .x-dio-tide .x-dio-pin i{background:radial-gradient(circle at 38% 32%,#fff,#a9e6ff 46%,#2f8fe0)}html body.v4 .x-dio-pin[hidden]{display:none}
+html body.v4 .x-dio-line{width:1920px;max-width:none;height:240px;position:absolute;left:calc(var(--sw,100vw)/2 - 240px);bottom:92px;pointer-events:none;overflow:visible}html body.v4 .x-dio-line .sh{fill:var(--s);opacity:.13}html body.v4 .x-dio-line .sb{fill:var(--s);opacity:.95}
+html body.v4 .x-dio-line .rn{fill:url(#dioR);opacity:.66}html body.v4 .x-dio-line .rn.est{opacity:.42}html body.v4 .x-dio-line .ar{fill:url(#dioF)}html body.v4 .x-dio-line .l0{fill:none;stroke:#04102a;stroke-opacity:.5;stroke-width:8;stroke-linecap:round;stroke-linejoin:round}html body.v4 .x-dio-line .l1{fill:none;stroke:url(#dioT);stroke-width:3.6;stroke-linecap:round;stroke-linejoin:round}html body.v4 .x-dio-line circle{fill:#fff;stroke:#04102a;stroke-opacity:.55;stroke-width:1.5}
+html body.v4 .x-dio-line.tide .sea{fill:url(#dioS)}html body.v4 .x-dio-line.tide .l1{stroke:#dff6ff;stroke-width:3}
+html body.v4 .x-dio-by{margin:9px 16px 0;font-size:.8rem;line-height:1.5;color:#b9cdea}html body.v4 .x-dio-by:empty{display:none}
 html body.v4 .x-dio-track{position:absolute;z-index:4;inset:0;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;outline:none;cursor:grab;-webkit-tap-highlight-color:transparent}
 html body.v4 .x-dio-tide .x-dio-track{scroll-snap-type:none}
 html body.v4 .x-dio-track::-webkit-scrollbar{display:none}
 html body.v4 .x-dio-track:focus-visible{box-shadow:inset 0 0 0 3px #ffd48c}
-html body.v4 .x-dio-rail{position:relative;display:flex;width:max-content;height:100%;padding:0 calc(var(--sw,100vw)/2 - 30px)}
+html body.v4 .x-dio-rail{position:relative;overflow-x:clip;display:flex;width:max-content;height:100%;padding:0 calc(var(--sw,100vw)/2 - 30px)}
 html body.v4 .x-slot{position:relative;flex:none;width:60px;height:100%;scroll-snap-align:center;scroll-snap-stop:normal;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:1px;padding-bottom:7px;color:#e4eefc;text-align:center}
 html body.v4 .x-slot>b{position:absolute;left:0;right:0;font:800 1.02rem/1 var(--v4-num);color:#fff;text-shadow:0 0 5px #031027,0 1px 2px #031027,0 0 12px #031027b3}
 html body.v4 .x-slot>span{height:35px;display:grid;place-items:center}
@@ -41,7 +44,7 @@ html body.v4 .x-flag{transform:translate(-50%,calc(100% + 9px));display:grid;jus
 html body.v4 .x-flag::after{content:"";position:absolute;left:50%;top:-6px;width:10px;height:10px;margin-left:-5px;transform:rotate(45deg);background:#081a3a;border:solid #ffffff52;border-width:1px 0 0 1px}
 html body.v4 .x-flag b{font:800 .98rem/1.1 var(--v4-num)}html body.v4 .x-flag small{font:700 .72rem/1.3 "Noto Sans TC",sans-serif;color:#ffd98f}html body.v4 .x-flag.lo small{color:#9fe0ff}
 /* 全天縮圖：點或拖就跳過去 */
-html body.v4 .x-dio-map{position:relative;display:grid;grid-template-columns:repeat(24,1fr);height:40px;padding:0;background:#071127;touch-action:pan-y;cursor:pointer;border-top:1px solid #ffffff1f}
+html body.v4 .x-dio-map{position:relative;overflow-x:clip;display:grid;grid-template-columns:repeat(24,1fr);height:40px;padding:0;background:#071127;touch-action:pan-y;cursor:pointer;border-top:1px solid #ffffff1f}
 html body.v4 .x-dio-map i{position:relative;margin:0 0 17px;background:var(--k)}
 html body.v4 .x-dio-map i::before{content:"";position:absolute;left:.5px;right:.5px;bottom:0;height:calc(var(--p)*1%);background:linear-gradient(#c5e8ff,#3f8dff);opacity:.92}
 html body.v4 .x-dio-map i.on::after{content:"";position:absolute;left:0;right:0;bottom:-4px;height:4px;background:var(--s)}

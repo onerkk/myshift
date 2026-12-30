@@ -10,7 +10,8 @@
   /* 頁面被面板或對話框蓋住時，背景、特效、地球、月曆台都不必再畫；全站共用這一個判斷，關閉時送出同一個事件讓大家接著動 */
   const COVER='#mr .modal-bg,.wx-detail,dialog[open]';
   /* 全景開著時介面退場，只有背景與前景特效繼續動；其他畫布一律停 */
-  const inVista=()=>!!(root.MyShiftVista&&root.MyShiftVista.isOpen),bare=()=>inVista()||document.body.classList.contains('scene-theatre');
+  const inStage=()=>!!(root.MyShiftDiorama&&root.MyShiftDiorama.live); // 逐時天氣／潮汐面板：那一塊看得到景，引擎要繼續畫
+  const inVista=()=>!!(root.MyShiftVista&&root.MyShiftVista.isOpen),bare=()=>inVista()||inStage()||document.body.classList.contains('scene-theatre');
   root.MyShiftCovered=()=>typeof document!=='undefined'&&!!(document.querySelector&&document.querySelector(COVER));
   if(typeof document!=='undefined'&&document.addEventListener&&root.MutationObserver){
     let was=false,held=[];const check=()=>{const now=root.MyShiftCovered();
@@ -94,7 +95,7 @@
     let code=null,temp=0,wind=0,mode='none',preview=null,previewUntil=0,quiet=[],glMask=null,glMaskCtx=null,ledges=[],layoutDirty=true,scrollDirty=true,maskTick=-1,maskScale=.25;
     let signatureMode='',signatureStart=0,theatre=true,sceneCaption=null,returnFocus=null,hud=null,previewStarted=0,hudTimer=0,sceneLighting='auto';
     let previewTimer=0,previewToken=0,holdPreview=false,seasonPreview=null,lastIceStrike=-1;
-    let cloudX=0,cloudZ=0,gust=0,cloudBlend=.3,lightning=0,strike=null,interactionWind=0,lastLightUpdate=-1,failures=0;
+    let cloudX=0,cloudZ=0,gust=0,cloudBlend=.3,lightning=0,strike=null,star=null,starAt=-9,interactionWind=0,lastLightUpdate=-1,failures=0;
     const tilt={x:0,y:0,tx:0,ty:0};let elNow=null,rainNow=0,lastView=null,skipped=false;let pill=null,chromeTick=-10,realFrame={ema:33,slow:0};
     let plateKey='',plateFrom='',plateFade=1,gradeKey='',gradeCanvas=null,budget={ema:12,low:0,high:0},sessionLevel='';
     const previewModes=['clear','cloud','drizzle','rain','heavy','storm','typhoon','hail','snow','wind','fog','heat','cold','earthquake'];
@@ -504,9 +505,9 @@
       // 背景是使用者所在地的實景（v4/vista.js 取景、sky-gl.js 繪圖）；沒有 WebGL 的裝置才用下面的靜態底圖。
       const want=sceneElevation(phase,hour),wet=weather&&rainModes.includes(m)?rainIntensity(m):0,ease=reduced.matches||elNow===null?1:1-Math.exp(-dt*2.1);
       elNow=elNow===null?want:elNow+(want-elNow)*ease;rainNow+=(wet-rainNow)*ease;if(!wet&&rainNow<.004)rainNow=0; // 停雨後要真的歸零，玻璃層才會收起來
-      let glSky=false;const V=root.MyShiftVista,GL=root.SkyGL;
+      let glSky=false,fresh=false;const V=root.MyShiftVista,GL=root.SkyGL;
       if(GL&&GL.ok&&V){
-        const az=solar?solar.azimuth:fallbackAzimuth(hour),st={time,still:reduced.matches,humidity:weather?hum:null,cloudX,cloudZ,elevation:elNow,azimuth:az,cover:weather?cloudBlend:.15,wind:weather?gust*3.6:8,mode:weather?m:'clear',season:name,level:effLevel(),rain:rainNow,slant:rainSlope(m),flash:0,glass:!reduced.matches&&allowed('weather'),heat:weather&&m==='heat'?1:0,fog:weather&&m!=='fog'&&known(hum)&&hum>=92&&!rainModes.includes(m)?.25:0};
+        const az=solar?solar.azimuth:fallbackAzimuth(hour),st={time,still:reduced.matches,humidity:weather?hum:null,cloudX,cloudZ,elevation:elNow,azimuth:az,cover:weather?cloudBlend:.15,wind:weather?gust*3.6:8,mode:weather?m:'clear',season:name,level:effLevel(),rain:rainNow,slant:rainSlope(m),flash:0,lift:inStage()?1.7:1,glass:!reduced.matches&&allowed('weather'),heat:weather&&m==='heat'?1:0,fog:weather&&m!=='fog'&&known(hum)&&hum>=92&&!rainModes.includes(m)?.25:0};
         V.sky(GL.skyFor({...st,elevation:want,cover:weather?cover:.15}),inVista()&&effLevel()!=='subtle');
         const camera=V.camera({w,h,dt,time,tilt,azimuth:az,still:reduced.matches});
         // 沒有雨、沒有人在動它的時候，景只是極慢地漂移：隔一格畫一次就好，省一半電。
@@ -515,10 +516,12 @@
           flashStep(m,camera);if(strike){if(strike.real&&inVista()&&V.bolt)V.bolt(strike.real);st.flash=lightning;st.boltX=strike.x;st.boltY=strike.y;if(strike.bolt){const im=root.MyShiftBolt.image();if(im)st.bolt={...strike.bolt,image:im}}}
           // 夜空照此刻、此地、看向景點的方位計算；鳥只在全景或今天頁的窗看得到時才飛（其他時候都被面板蓋住）
           const X=root.MyShiftHeaven,W=root.MyShiftWings,B=root.MyShiftWild,seen=inVista()||V.framed,lat=details.lat!=null?+details.lat:23.7,lon=details.lon!=null?+details.lon:121;
-          if(X&&elNow<-1.5){let ms=stageView&&stageView.at||Date.now();if(stageView&&!stageView.at&&solar&&want<-1.5){const d=new Date();if(d.getHours()>=5&&d.getHours()<18)d.setHours(21,0,0,0);ms=d.getTime()}st.heaven=X.chart({ms,lat,lon,head:camera.head,level:inVista()?effLevel():effLevel()==='rich'?'balanced':effLevel(),keep:inVista()?2e4:45e3})}if(inVista()&&V.stars)V.stars(st.heaven||null,camera,weather?cover:.15);
+          if(X&&elNow<-1.5){let ms=stageView&&stageView.at||Date.now();if(stageView&&!stageView.at&&solar&&want<-1.5){const d=new Date();if(d.getHours()>=5&&d.getHours()<18)d.setHours(21,0,0,0);ms=d.getTime()}
+            // 拖著時間走的時候星圖每 0.18 秒最多重畫一次，手才不會頓
+            if(inStage()&&star&&time-starAt<.18)st.heaven=star;else{starAt=time;st.heaven=star=X.chart({ms,lat,lon,head:camera.head,level:inVista()?effLevel():effLevel()==='rich'?'balanced':effLevel(),keep:inVista()?2e4:inStage()?6e5:45e3})}}if(inVista()&&V.stars)V.stars(st.heaven||null,camera,weather?cover:.15);
           const wr=windDir()*Math.max(0,gust)*.7;if(W&&!reduced.matches&&seen&&allowed('animals')&&!(navigator.connection&&navigator.connection.saveData)&&B&&B.kinds)st.wings=W.step(dt,{camera,elevation:want,windX:wr,wind:weather?gust:2,mode:weather?m:'clear',kinds:B.kinds(),near:inVista()});if(inVista()&&V.birds&&st.wings)V.birds(st.wings,B.kinds(),camera);
           const v=camera.view,p=lastView,still_=p&&Math.abs(p[0]-v[0])+Math.abs(p[1]-v[1])+Math.abs(p[2]-v[2])<4e-4&&Math.abs(want-elNow)<.05;lastView=v;
-          if(sky.classList.contains('off')&&still_&&!inVista()&&!wet&&rainNow<.01&&lightning<.02&&!GL.busy()&&!(st.wings&&st.wings.length)&&(dt===0&&!reduced.matches||(skipped=!skipped)))glSky=true;else glSky=GL.render({...st,camera,hold:!!still_&&!inVista()&&!(st.wings&&st.wings.length)&&wet>0&&lightning<.02&&!GL.busy()&&dt>0&&(skipped=!skipped)})}
+          if(sky.classList.contains('off')&&still_&&!inVista()&&!wet&&rainNow<.01&&lightning<.02&&!GL.busy()&&!(st.wings&&st.wings.length)&&(dt===0&&!reduced.matches||(skipped=!skipped)))glSky=true;else{glSky=fresh=GL.render({...st,camera,hold:!!still_&&!inVista()&&!(st.wings&&st.wings.length)&&wet>0&&lightning<.02&&!GL.busy()&&dt>0&&(skipped=!skipped)})}}
         sky.classList.toggle('off',glSky);
         if(!glSky){const g=bg.createLinearGradient(0,0,0,h),c=phase==='night'?['#0a1628','#1c2c42']:phase==='day'?(cover>.7?['#8a97a3','#b9c3ca']:['#4f8fc6','#c3ddec']):['#6d6f98','#e2a884'];g.addColorStop(0,c[0]);g.addColorStop(1,c[1]);bg.fillStyle=g;bg.fillRect(0,0,w,h)}
       }
@@ -530,6 +533,7 @@
       drawSignature(weather?m:'none',phase,name,glSky);
       if(!reduced.matches)drawBeads(dt,m);
       if(!bare()){ctx.globalCompositeOperation='destination-out';ctx.drawImage(mask,0,0,w,h);ctx.globalCompositeOperation='source-over'}
+      if(fresh&&inStage())root.MyShiftDiorama.paint(canvas); // 逐時與潮汐面板：把剛畫好的那一塊拿過去
     }
     // Sliding glass pill under the active dock item.
     function syncDock(){
@@ -556,7 +560,7 @@
     function tick(now){
       raf=0;const on=['weather','animals','seasonal'].some(allowed);
       if(!on&&canvas&&canvas.style.display!=='none')try{draw(0)}catch(e){} // switched off between two frames: take the last picture down, do not just stop
-      if(document.hidden||root.MyShiftCovered()&&!preview&&!inVista()||reduced.matches||!on)return;
+      if(document.hidden||root.MyShiftCovered()&&!preview&&!inVista()&&!inStage()||reduced.matches||!on)return;
       // Compositor cost (backdrop blur, GPU) is invisible to script timing; watch the real frame interval too.
       if(last){const gap=now-last;if(gap<1000){realFrame.ema+=(gap-realFrame.ema)*.05;if(realFrame.ema>48){if(++realFrame.slow>90){realFrame.slow=0;realFrame.ema=33;const order=['subtle','balanced','rich'],idx=order.indexOf(effLevel());if(idx>0){sessionLevel=order[idx-1];resize()}}}else realFrame.slow=Math.max(0,realFrame.slow-2)}}
       const elapsed=last?Math.min((now-last)/1000,.08):0;last=now;accum+=elapsed;
@@ -566,7 +570,7 @@
     }
     function resume(){
       if(raf)cancelAnimationFrame(raf);raf=0;last=0;if(!canvas)return;
-      if(document.hidden||root.MyShiftCovered()&&!preview&&!inVista()){
+      if(document.hidden||root.MyShiftCovered()&&!preview&&!inVista()&&!inStage()){
         if(root.WxSfx&&root.WxSfx.refresh)root.WxSfx.refresh();
         return;
       }
@@ -590,7 +594,7 @@
     /* 全景的光線：{mode,cover,elevation,azimuth,rain,wind,humidity}；拖動時間：{at,code,wind,cover,hum}；null 恢復現在 */
     function stage(o){
       if(!o){if(!stageView)return;stageView=null}
-      else if(o.at){const w0=known(o.wind)?Number(o.wind):8,s0=visualState(o.code,{cloud:o.cover});stageView={at:o.at,mode:classify(o.code,temp,w0),cover:known(o.cover)?clamp(Number(o.cover)/100,0,1):s0.cloud,rain:s0.intensity,wind:w0,humidity:known(o.hum)?Number(o.hum):60,solar:solarPosition(o.at,details.lat,details.lon)}}
+      else if(o.at){const w0=known(o.wind)?Number(o.wind):8,s0=visualState(o.code,{cloud:o.cover});stageView={at:o.at,mode:classify(o.code,temp,w0),cover:known(o.cover)?clamp(Number(o.cover)/100,0,1):s0.cloud,rain:s0.intensity,wind:w0,humidity:known(o.hum)?Number(o.hum):60,solar:solarPosition(o.at,known(details.lat)?details.lat:23.7,known(details.lon)?details.lon:121)}}
       else stageView={mode:o.mode,cover:o.cover,rain:o.rain||0,wind:o.wind||9,humidity:o.humidity||60,solar:{elevation:o.elevation,azimuth:o.azimuth,hourAngle:(o.azimuth-180)/15*Math.PI/12*(o.elevation<0?1.35:1)}};
       if(stageView&&!stageView.solar)stageView.solar={elevation:30,azimuth:180,hourAngle:0};
       syncSound();if(!raf||reduced.matches)resume();

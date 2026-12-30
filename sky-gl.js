@@ -338,7 +338,8 @@ void main(){
     g.uniform1i(U.uAir,1);g.activeTexture(g.TEXTURE0);
   }
   /* Texture slots: 0/2 photographs, 3/4 maps, 5/6 skies. Slot pairs swap roles; nothing is uploaded twice. */
-  let quality='rich',theatre=false;
+  let quality='rich',theatre=false,part=null; // part：只畫螢幕上的這一塊（CSS px），逐時與潮汐面板用
+  const scissor=(g,c)=>{if(!part){g.disable(g.SCISSOR_TEST);return}const k=c.width/w;g.enable(g.SCISSOR_TEST);g.scissor(Math.floor(part.x*k)-1,Math.floor(c.height-(part.y+part.h)*k)-1,Math.ceil(part.w*k)+2,Math.ceil(part.h*k)+2)};
   const slots={photo:[null,null],map:[null,null],sky:[null,null]},have={sky:'',swapAt:-9,sceneAt:-9};
   const UNIT={photo:[0,2],map:[3,4],sky:[5,6]},NAMES={photo:['uPhoto','uPhotoB'],map:['uMap','uMapB'],sky:['uSky','uSkyB']};
   const bindings={photo:0,map:0,sky:0};
@@ -505,8 +506,8 @@ void main(){
     if(!now||!skyNow)return false;
     // 下雨時每格都要畫的是玻璃上的雨；後面的景幾乎不動，隔一格重畫就好（s.hold）。
     if(s.hold&&drawn&&glassOn){renderGlass(s,clamp(s.rain||0,0,1),clamp(s.slant||0,-1.6,1.6),true);return true}
-    const C=s.camera,H=s.heaven,mo=H&&H.moon,L=light({...s,moonUp:mo?mo.lit*ramp(1,14,mo.el)*(1-.8*clamp(s.cover||0,0,1)):0}),fade=(at,len)=>s.still?1:clamp((clock-at)/len,0,1),swap=before?fade(have.sceneAt,1.5):1,sk=fade(have.swapAt,2.6);
-    if(before&&swap>=1)before=null;
+    scissor(gl,canvas);const C=s.camera,H=s.heaven,mo=H&&H.moon,L=light({...s,moonUp:mo?mo.lit*ramp(1,14,mo.el)*(1-.8*clamp(s.cover||0,0,1)):0}),fade=(at,len)=>s.still?1:clamp((clock-at)/len,0,1),swap=before?fade(have.sceneAt,1.5):1,sk=fade(have.swapAt,2.6);
+    if(before&&swap>=1)before=null;if(s.lift>1&&L.night>0){const k=1+(s.lift-1)*L.night;L.amb=L.amb.map(v=>v*k);L.key=L.key.map(v=>v*k)} // 小畫面的夜景亮一點，像眼睛適應以後
     const f3=(n,v)=>gl.uniform3f(U[n],v[0],v[1],v[2]),f4=(n,v)=>gl.uniform4f(U[n],v[0],v[1],v[2],v[3]);
     gl.uniform2f(U.uRes,canvas.width,canvas.height);gl.uniform1f(U.uTime,clock);
     f4('uView',C.view);f4('uViewB',C.viewB||C.view);f4('uGaze',C.gaze);const old=before||now;
@@ -538,8 +539,8 @@ void main(){
     ggl.uniform2f(GU.uRes,gcanvas.width,gcanvas.height);ggl.uniform1f(GU.uPx,gcanvas.width/w);ggl.uniform1f(GU.uTime,s.time||0);ggl.uniform1f(GU.uRain,rain);ggl.uniform1f(GU.uSlant,slant);
     ggl.uniform1f(GU.uLayers,s.level==='subtle'?1:s.level==='balanced'?2:3);ggl.uniform1f(GU.uFlash,flash);
     ggl.uniform1f(GU.uDay,Math.max(0,Math.min(1,(s.elevation+8)/20)));ggl.uniform1f(GU.uFog,fog);ggl.uniform1f(GU.uHeat,heat);ggl.uniform1f(GU.uCold,cold);
-    ggl.clearColor(0,0,0,0);ggl.clear(ggl.COLOR_BUFFER_BIT);ggl.drawArrays(ggl.TRIANGLES,0,3);
+    ggl.disable(ggl.SCISSOR_TEST);ggl.clearColor(0,0,0,0);ggl.clear(ggl.COLOR_BUFFER_BIT);scissor(ggl,gcanvas);ggl.drawArrays(ggl.TRIANGLES,0,3);
   }
-  const api={ok:false,init,resize,render,show,setMask,setScene,setSky,skyFor,light,theatre(on){if(theatre===!!on)return;theatre=!!on;resize(w,h,quality)},busy:()=>!!before||clock-have.swapAt<2.6,scene:()=>now,glassActive:()=>glassOn,canvas:()=>canvas,glassCanvas:()=>gcanvas,_debug:()=>({ok:api.ok,lost,failed,scale,size:canvas?[canvas.width,canvas.height]:null,glass:{on:glassOn,failed:gfailed,size:gcanvas?[gcanvas.width,gcanvas.height]:null}})};
+  const api={ok:false,crop(a){part=a||null;drawn=false},init,resize,render,show,setMask,setScene,setSky,skyFor,light,theatre(on){if(theatre===!!on)return;theatre=!!on;resize(w,h,quality)},busy:()=>!!before||clock-have.swapAt<2.6,scene:()=>now,glassActive:()=>glassOn,canvas:()=>canvas,glassCanvas:()=>gcanvas,_debug:()=>({ok:api.ok,lost,failed,scale,size:canvas?[canvas.width,canvas.height]:null,glass:{on:glassOn,failed:gfailed,size:gcanvas?[gcanvas.width,gcanvas.height]:null}})};
   root.SkyGL=api;
 })(window);
