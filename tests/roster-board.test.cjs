@@ -92,3 +92,10 @@ test('past items are folded behind a counted control instead of disappearing',()
   assert.match(h,/data-past="2026-09"[^>]*>含已過 \d+ 天</);
   assert.match(h,/class="tl-row[^"]*" data-a="open" data-d="20"/);assert.doesNotMatch(h,/class="tl-row[^"]*" data-a="open" data-d="3"/);
 });
+
+test('the globe reading stays a small label: the new style takes back every edge the old one set (v479)',()=>{
+  const css=read('v4/pages-studio.css'),rule=/\.x-readout\{([^}]*)\}/.exec(css)[1];
+  assert.match(rule,/(^|;)top:66px/);assert.match(rule,/(^|;)bottom:auto/);assert.match(rule,/(^|;)height:auto/);assert.match(rule,/(^|;)right:auto/);
+  // skin.css still carries the older position; if it ever goes, this test can go with it
+  assert.match(read('v4/skin.css'),/\.v4-orbit-readout\{[^}]*bottom:30px/);
+});

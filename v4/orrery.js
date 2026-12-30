@@ -149,7 +149,7 @@ function readout(now){
     if(el.dataset.minute===String(minute))return;
     el.dataset.minute=minute;
     var projected=new Date(minute*60000);
-    var txt=(document.documentElement.lang==='id'?'Pratinjau · ':'預覽 · ')+api.scrubText(projected);
+    var txt=api.scrubText(projected);
     if(el.textContent!==txt)el.textContent=txt;
     previewSky(projected)}
 }
