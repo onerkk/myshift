@@ -37,6 +37,23 @@ test('the tide line passes through every official high and low water',()=>{
   const p=nums(/class="l1" d="([^"]+)"/.exec(svg)[1]),k=.92/146;assert.doesNotMatch(svg,/NaN/);
   for(const e of ev.filter(e=>e.date==='2026-12-31')){const x=((e.ms-h0)/36e5+4)*60,y=240-(.92+(e.h+46)*k)*60;let best=1e9;for(let i=0;i<p.length;i+=2)if(Math.abs(p[i]-x)<=5.1)best=Math.min(best,Math.abs(p[i+1]-y));assert.ok(best<.6,e.time+' '+best)}
 });
+/* After midnight the official list starts with today's first tide; the one before it belongs to yesterday. */
+function tideRun(store){const c={Math,Number,Date,JSON,Array,Object,String,Set,Map,_normalPop:v=>v};c.window=c;const m=new Map(Object.entries(store||{}));c.localStorage={getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,String(v))};c._m=m;vm.createContext(c);vm.runInContext(src,c);return c}
+const lunar=(from,n,o={})=>Array.from({length:n},(_,i)=>{const ms=Date.parse(from)+i*6.2103*36e5,iso=new Date(ms+288e5).toISOString();return{ms,date:iso.slice(0,10),time:iso.slice(0,16)+':00+08:00',type:i%2?'滿潮':'乾潮',height:Math.round((i%2?90:-40)+(i%4>1?6:0)+i*(o.trend||0))}});
+test('between midnight and the first tide of the day the present level is known',()=>{
+  const all=lunar('2026-12-30T21:20:00+08:00',14,{trend:.5}),today=all.filter(t=>t.date>='2026-12-31'),c=tideRun(),D=c.MyShiftDiorama,ev=D.tideEvents({station:'布袋漁港',tides:today});
+  assert.equal(ev.length,today.length+1);assert.equal(ev[0].est,true);assert.equal(ev[0].hi,false);assert.equal(ev[0].date,'2026-12-30','it belongs to yesterday, so today\'s list is unchanged');
+  assert.ok(Math.abs(ev[0].ms-all[0].ms)<6e5,String((ev[0].ms-all[0].ms)/6e4));assert.ok(Math.abs(ev[0].h-all[0].height)<=2,ev[0].h+' '+all[0].height);assert.notEqual(D.tideAt(ev,Date.parse('2026-12-31T02:30:00+08:00')),null);
+  assert.equal(D.tideEvents({station:'布袋漁港',tides:today.slice(0,6)}).some(e=>e.est),false,'too short a list is not guessed from');
+  const odd=today.map((t,i)=>i===2?{...t,type:t.type==='滿潮'?'乾潮':'滿潮'}:t);assert.equal(tideRun().MyShiftDiorama.tideEvents({station:'x',tides:odd}).some(e=>e.est),false,'nor an irregular one');
+});
+test('yesterday\'s official tide is remembered on the phone and preferred to working it out, per station',()=>{
+  const all=lunar('2026-12-29T09:00:00+08:00',22),y=all.filter(t=>t.date>='2026-12-30'),today=all.filter(t=>t.date>='2026-12-31'),a=tideRun();a.MyShiftDiorama.tideEvents({station:'布袋漁港',tides:y});
+  const kept={'myshift.tide.log':a._m.get('myshift.tide.log')},b=tideRun(kept),ev=b.MyShiftDiorama.tideEvents({station:'布袋漁港',tides:today}),real=all.filter(t=>t.date<'2026-12-31').pop();
+  assert.equal(ev[0].est,undefined);assert.equal(ev[0].h,real.height);assert.equal(ev[0].time,real.time.slice(11,16));
+  const again=tideRun({'myshift.tide.log':b._m.get('myshift.tide.log')}).MyShiftDiorama.tideEvents({station:'布袋漁港',tides:today});assert.equal(again[0].h,real.height,'still there after opening the app again');assert.equal(again[0].est,undefined);
+  assert.equal(tideRun(kept).MyShiftDiorama.tideEvents({station:'安平',tides:today})[0].est,true,'another harbour does not use it');assert.equal(tideRun({'myshift.tide.log':'{broken'}).MyShiftDiorama.tideEvents({station:'布袋漁港',tides:today}).length,today.length+1);
+});
 test('nothing drawn or modelled is left: the picture comes from the photographed scene',()=>{
   assert.doesNotMatch(src,/getContext\('webgl|drawArrays|createShader|#version/);assert.match(src,/SkyGL/);const sheets=read('v4/wxsheets.js');assert.equal((sheets.match(/data-dio-by/g)||[]).length,2,'both sheets name the place and the photographer');assert.doesNotMatch(sheets,/示意|x-dio-icon/);
   const fx=read('nature-effects.js');assert.match(fx,/MyShiftDiorama\.paint\(canvas\)/);assert.match(read('v4/vista.js'),/o!==shown&&o!==lent/,'a borrowed place never closes the photo it has to go back to');

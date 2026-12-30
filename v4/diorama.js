@@ -21,7 +21,24 @@ function hoursOf(d,date){
 function scaleOf(list){const v=list.map(p=>p.temp).filter(x=>x!==null);if(!v.length)return{lo:0,hi:1,y0:.95,k:.2};const lo=Math.min(...v),hi=Math.max(...v),k=Math.min(.24,1.16/Math.max(1,hi-lo));return{lo,hi,y0:.66+(1.16-(hi-lo)*k)/2,k}}
 const yOf=(s,t)=>s.y0+(t-s.lo)*s.k;
 /* 潮位：相鄰滿乾潮之間用餘弦（潮汐常用的十二分法即其近似），只在兩個官方值之間成立 */
-function tideEvents(d){return !d||!Array.isArray(d.tides)?[]:d.tides.map(x=>({ms:typeof _tideEventTs==='function'?_tideEventTs(x):Date.parse(x.time),h:num(x.height),hi:x.type==='滿潮',time:String(x.time).slice(11,16),date:x.date})).filter(x=>Number.isFinite(x.ms)&&x.h!==null).sort((a,b)=>a.ms-b.ms)}
+let tideSrc=null,tideSeen=[];
+function tideEvents(d){
+  if(!d||!Array.isArray(d.tides))return[];if(d.tides===tideSrc)return tideSeen;
+  const list=tideList(d),first=earlier(d,list);tideSrc=d.tides;return tideSeen=first?[first,...list]:list;
+}
+/* 氣象署的檔案從「今天」開始：過了午夜到今天第一次滿乾潮之間，前一次潮在昨天，檔案裡沒有，畫面就只剩「沒有資料」。
+   先用這支手機昨天存下的官方預報；沒有的話，用同一個潮在之後兩天的時間和高度往回推（滿乾潮有規律輪流的測站才推；結果標「約」）。
+   2026-12-31 拿 14 個測站的 81 個午夜和官方對照：71 個推得出來，畫面上的水位平均差 1.3 公分，九成在 3.3 公分內，最大 10.7 公分 */
+function earlier(d,list){
+  const a=list[0];if(!a)return null;const LOG='myshift.tide.log',name=d.station+(d.msl?'|m':''),day0=Date.parse(a.date+'T00:00:00+08:00');let past=null;
+  try{const g=JSON.parse(localStorage.getItem(LOG)||'{}'),q=(Array.isArray(g[name])?g[name]:[]).filter(e=>e[0]<a.ms-2*H).pop();if(q&&a.ms-q[0]<10*H&&q[2]!==a.hi)past={ms:q[0],h:q[1],hi:q[2]};
+    delete g[name];const keep=Object.entries(g).slice(-3);keep.push([name,[...(past?[[past.ms,past.h,past.hi]]:[]),...list.filter(e=>e.ms<day0+60*H).map(e=>[e.ms,e.h,e.hi])]]);localStorage.setItem(LOG,JSON.stringify(Object.fromEntries(keep)))}catch(e){}
+  if(!past&&list.length>7&&list.slice(0,7).every((e,i)=>{const n=list[i+1];return n.hi!==e.hi&&n.ms-e.ms>2.5*H&&n.ms-e.ms<10.5*H})){
+    const p=list[3],q=list[7],ms=Math.min(2*p.ms-q.ms,day0-6e4);if(a.ms-ms>2.5*H&&a.ms-ms<10.5*H)past={ms,h:Math.round(2*p.h-q.h),hi:p.hi,est:true};
+  }
+  if(!past)return null;const iso=new Date(past.ms+8*H).toISOString();return{...past,time:iso.slice(11,16),date:iso.slice(0,10)};
+}
+function tideList(d){return d.tides.map(x=>({ms:typeof _tideEventTs==='function'?_tideEventTs(x):Date.parse(x.time),h:num(x.height),hi:x.type==='滿潮',time:String(x.time).slice(11,16),date:x.date})).filter(x=>Number.isFinite(x.ms)&&x.h!==null).sort((a,b)=>a.ms-b.ms)}
 function tideAt(ev,ms){for(let i=1;i<ev.length;i++){const a=ev[i-1],b=ev[i];if(ms>=a.ms&&ms<=b.ms){if(b.ms-a.ms>10*H)return null;return(a.h+b.h)/2+(a.h-b.h)/2*Math.cos(Math.PI*(ms-a.ms)/(b.ms-a.ms))}}return null}
 /* ── 資料曲線（SVG）── 0 點那一格的中央是 x=240，左右各多畫 4 小時 */
 const X=h=>(h+4)*S,f1=v=>v.toFixed(1),SK={'早':'early','中':'mid','晚':'night'};
@@ -99,8 +116,8 @@ function tell(force){
     set('wind',g===null?'—':Math.round(g)+'<small>km/h</small>');set('windt',(p.gust!==null?(zh?'陣風':'Angin'):(zh?'風速':'Angin'))+(p.dir!==null?` · ${dirs[Math.round(p.dir/45)%8]}${zh?'風':''}`:''));set('hum',p.hum===null?'—':Math.round(p.hum)+'<small>%</small>');
     track.setAttribute('aria-valuetext',`${two(h)}:00 ${p.temp===null?'':Math.round(p.temp)+'°'} ${p.code===null?'':desc[p.code]||''} ${p.pop===null?'':(zh?'降雨 ':'hujan ')+p.pop+'%'}`);
   }else{
-    const ms=from+clamp(c,0,23.98)*H,ev=tideEvents(tideData),v=tideAt(ev,ms),nx=ev.find(e=>e.ms>ms),d=new Date(Math.round(ms/6e5)*6e5),mins=nx?Math.round((nx.ms-ms)/6e4):0;
-    set('when',two(d.getHours())+':'+two(d.getMinutes())+tag(shiftAt(ms)));set('temp',v===null?'—':Math.round(v)+'<small>cm</small>');set('desc',!nx||v===null?(zh?'這個時刻沒有資料':'Tidak ada data'):`<i class="${nx.hi?'up':'dn'}"></i>${nx.hi?(zh?'漲潮':'Naik'):(zh?'退潮':'Surut')} · ${zh?(nx.hi?'滿潮':'乾潮'):(nx.hi?'pasang':'surut')} ${nx.time}${mins>0?`<small>${zh?'還有 ':''}${mins>=60?Math.floor(mins/60)+(zh?' 小時 ':'j '):''}${mins%60}${zh?' 分':'m'}</small>`:''}`);
+    const ms=from+clamp(c,0,23.98)*H,ev=tideEvents(tideData),v=tideAt(ev,ms),nx=ev.find(e=>e.ms>ms),pv=ev.filter(e=>e.ms<=ms).pop(),d=new Date(Math.round(ms/6e5)*6e5),mins=nx?Math.round((nx.ms-ms)/6e4):0;
+    set('when',two(d.getHours())+':'+two(d.getMinutes())+tag(shiftAt(ms)));set('temp',v===null?'—':(pv&&pv.est?`<small>${zh?'約':'±'} </small>`:'')+Math.round(v)+'<small>cm</small>');set('desc',!nx||v===null?(zh?'這個時刻沒有資料':'Tidak ada data'):`<i class="${nx.hi?'up':'dn'}"></i>${nx.hi?(zh?'漲潮':'Naik'):(zh?'退潮':'Surut')} · ${zh?(nx.hi?'滿潮':'乾潮'):(nx.hi?'pasang':'surut')} ${nx.time}${mins>0?`<small>${zh?'還有 ':''}${mins>=60?Math.floor(mins/60)+(zh?' 小時 ':'j '):''}${mins%60}${zh?' 分':'m'}</small>`:''}`);
     track.setAttribute('aria-valuetext',`${two(d.getHours())}:${two(d.getMinutes())} ${v===null?'':Math.round(v)+' cm'}`);
   }
   track.setAttribute('aria-valuenow',String(h));

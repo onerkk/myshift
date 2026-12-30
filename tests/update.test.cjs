@@ -2,7 +2,7 @@
 /* A new version arrives by itself, says so, and never costs the user what they were typing. */
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const root=path.join(__dirname,'..'),read=f=>fs.readFileSync(path.join(root,f),'utf8');
-function page({worker=true,online=true,installing=null,open=false,typing=false}={}){
+function page({worker=true,online=true,installing=null,open=false,typing=false,first=false}={}){
   const on={},win={},timers=[],store=new Map(),session=new Map(),calls={update:0,reload:0};
   const reg={installing,waiting:null,active:{},addEventListener(){},update:async()=>{calls.update++}};
   const el=()=>({style:{setProperty(){}},classList:{add(){},remove(){},contains:()=>false},setAttribute(){},append(){},remove(){},querySelector:()=>({textContent:'',hidden:false}),querySelectorAll:()=>[],addEventListener(){},showModal(){},isConnected:true,innerHTML:''});
@@ -10,13 +10,13 @@ function page({worker=true,online=true,installing=null,open=false,typing=false}=
     document:{hidden:false,readyState:'loading',body:{append(){}},activeElement:typing?{tagName:'INPUT',type:'number'}:null,querySelector:()=>open?{}:null,querySelectorAll:()=>[],createElement:el,addEventListener:(k,f)=>(on[k]=on[k]||[]).push(f)},
     addEventListener:(k,f)=>(win[k]=win[k]||[]).push(f),localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v)},sessionStorage:{getItem:k=>session.get(k)||null,setItem:(k,v)=>session.set(k,v),removeItem:k=>session.delete(k)},
     navigator:{onLine:online},location:{reload:()=>calls.reload++},fetch:async()=>({ok:true,text:async()=>"const CACHE_NAME = 'myshift-v9999';"})};
-  if(worker)c.navigator.serviceWorker={getRegistration:async()=>reg,addEventListener(){}};
+  if(worker)c.navigator.serviceWorker={controller:first?null:{},getRegistration:async()=>reg,addEventListener(){}};
   c.window=c;vm.createContext(c);vm.runInContext(read('v4/update.js'),c,{filename:'v4/update.js'});return{c,U:c.MyShiftUpdate,on,win,timers,reg,calls,store,session};
 }
 const flush=()=>new Promise(r=>setImmediate(r));
 test('the version in the page, the worker and the release list agree',()=>{
   const v=/VERSION='(\d+)'/.exec(read('v4/update.js'))[1];assert.match(read('sw.js'),new RegExp("^const CACHE_NAME = 'myshift-v"+v+"';"));assert.ok(read('index.html').includes('./v4/update.js?v='+v+'"'));
-  const {U}=page();for(const n of U.NEWS){assert.ok(+n[0]<=+v,'nothing is announced before it is out');assert.ok(fs.existsSync(path.join(root,n[1])),n[1]);assert.ok(n[2]&&n[3]&&n[4]&&n[5]);assert.doesNotMatch(n[4]+n[5],/[\u4e00-\u9fff]/);assert.ok(['','wild','day','night','storm','ical','hour','share'].includes(n[6]))}
+  const {U}=page();for(const n of U.NEWS){assert.ok(+n[0]<=+v,'nothing is announced before it is out');assert.ok(fs.existsSync(path.join(root,n[1])),n[1]);assert.ok(n[2]&&n[3]&&n[4]&&n[5]);assert.doesNotMatch(n[4]+n[5],/[\u4e00-\u9fff]/);assert.ok(['','wild','day','night','storm','ical','hour','share','tide'].includes(n[6]))}
 });
 test('coming back to the app looks for a new version, but not more than once a minute',async()=>{
   const p=page();for(const f of p.on.visibilitychange)f();await flush();await flush();assert.equal(p.calls.update,1);
@@ -36,6 +36,10 @@ test('a failed download is reported and tried again sooner than the five-minute 
   const w={state:'installing',addEventListener(k,f){this.f=f}},p=page({installing:w});await p.U.check(true);assert.equal(p.U.state.phase,'down');
   p.U._message({data:{type:'SW_PROGRESS',version:'myshift-v9999',done:41,total:82}});assert.match(p.U.footer(),/v9999 50%/);
   w.state='redundant';w.f();assert.equal(p.U.state.phase,'failed');assert.ok(p.timers.some(t=>t.ms===15e3));
+});
+test('the very first visit is not announced as a new version: the files for offline use are fetched quietly',async()=>{
+  const w={state:'installing',addEventListener(k,f){this.f=f}},p=page({installing:w,first:true});await p.U.check();assert.equal(p.U.state.phase,'idle');await p.U.check(true);assert.equal(p.U.state.phase,'latest','asked by hand: it is the latest');
+  w.state='redundant';w.f();assert.notEqual(p.U.state.phase,'down');
 });
 test('messages about the version already running are ignored',()=>{
   const p=page();p.U._message({data:{type:'SW_PROGRESS',version:'myshift-v'+p.U.VERSION,done:3,total:82}});assert.equal(p.U.state.phase,'idle');p.U._message({data:null});p.U._message({});
