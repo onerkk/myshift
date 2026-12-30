@@ -163,10 +163,12 @@ function openSky(q,C,x,y){ // 這個畫面位置（0–1，y 向下）是不是�
   if(!matteOf.d)return true;const X=Math.round(clamp(u,0,1)*71),Y=Math.round((1-(.3346+v*.664))*107);return matteOf.d[(Y*72+X)*4]>150;
 }
 const COMPASS=[['北','utara'],['東北','timur laut'],['東','timur'],['東南','tenggara'],['南','selatan'],['西南','barat daya'],['西','barat'],['西北','barat laut']],toward=az=>COMPASS[Math.round(az/45)%8][zh()?0:1];
+/* 越低，空氣越厚、星越暗：看不出來的就不標名字 */
+const haze=el=>.24/(Math.sin(el*Math.PI/180)+.15*Math.pow(el+3.885,-1.253))-.24;
 function stars(h,C,cover){
   if(!ui)return;const box=ui.querySelector('.stars'),t=performance.now();if(!h||!h.sky||cover>.62){if(box.firstChild)box.textContent='';return}
   if(t-namesAt<420)return;namesAt=t;const W=innerWidth,H=innerHeight,q=shown,sx=az=>(C.center+((az-h.head+540)%360-180)-C.gaze[0])/C.gaze[2],sy=el=>1-(el-C.gaze[1])/C.gaze[3];
-  const list=[{k:'moon',zh:'月亮',id:'Bulan',az:h.moon.az,el:h.moon.el,mag:-9},...h.sky.planets.filter(p=>p.mag<2.4),...h.sky.names.filter(p=>p.mag<2.2)].sort((a,b)=>a.mag-b.mag),put=[];
+  const list=[{k:'moon',zh:'月亮',id:'Bulan',az:h.moon.az,el:h.moon.el,mag:-9},...[...h.sky.planets,...h.sky.names].filter(p=>p.el>4&&p.mag+haze(p.el)<2.7)].sort((a,b)=>a.mag-b.mag),put=[];
   for(const p of list){const x=sx(p.az),y=sy(p.el);if(p.el<4||x<.03||x>.97||y<.10||y>.92||!openSky(q,C,x,y))continue;const px=x*W,py=y*H;if(put.some(o=>Math.abs(o.px-px)<62&&Math.abs(o.py-py)<30))continue;put.push({...p,px,py});if(put.length>8)break}
   let lines='';if(figuresOn&&root.MyShiftHeaven){let d='',names='';for(const f of MyShiftHeaven.figures(h.sky.ms,h.sky.lat,h.sky.lon)){let n=0,cx=0,cy=0;for(const l of f.lines){let pen=false;for(const[az,el]of l){const x=sx(az),y=sy(el),ok=el>2&&x>-.25&&x<1.25&&y>-.2&&y<1.1&&openSky(q,C,clamp(x,0,1),clamp(y,0,1));if(!ok){pen=false;continue}d+=(pen?'L':'M')+(x*W).toFixed(1)+' '+(y*H).toFixed(1);pen=true;n++;cx+=x;cy+=y}}
     if(n>3){cx/=n;cy/=n;if(cx>.08&&cx<.92&&cy>.12&&cy<.88)names+=`<text x="${(cx*W).toFixed(0)}" y="${(cy*H).toFixed(0)}">${esc(zh()?f.zh:f.id)}</text>`}}lines=`<svg width="${W}" height="${H}" aria-hidden="true"><path d="${d}"/>${names}</svg>`}

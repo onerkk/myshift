@@ -75,7 +75,10 @@ function moonFace(m,N){
   g.setTransform(1,0,0,1,0,0);g.putImageData(d,0,0);return moonCv;
 }
 /* o：{ms,lat,lon,head,level}。看得到幾等星取決於高度：越低，空氣越厚、光害越重 */
+let drawn=null;
 function chart(o){
+  // 天空每秒只轉 0.004 度：同一個畫面隔 o.keep 毫秒才重畫、重傳一次，不必每 12 秒
+  const same=[Math.round(o.lat*100),Math.round(o.lon*100),Math.round(o.head),o.level,moonImg&&moonImg.complete?1:0].join();if(done&&drawn&&drawn.same===same&&Math.abs(o.ms-drawn.sky.ms)<(o.keep||0))return drawn;
   const k=sky(o.ms,o.lat,o.lon);if(!k||typeof document==='undefined')return null;const px=o.level==='subtle'?15:o.level==='balanced'?19:24,key=[k.key,Math.round(o.head),px,moonImg&&moonImg.complete?1:0].join();
   if(key!==done){
     const W=BOX.w*px,H=BOX.h*px;if(!cv||cv.width!==W){cv=document.createElement('canvas');cv.width=W;cv.height=H;cg=cv.getContext('2d')}cg.globalCompositeOperation='source-over';cg.fillStyle='#000';cg.fillRect(0,0,W,H);cg.globalCompositeOperation='lighter';
@@ -86,7 +89,7 @@ function chart(o){
     const m=k.moon,[x,y]=at(m.az,m.el),r=m.size*px*.9;if(m.el>-.6&&x>-r&&x<W+r){const f=moonFace(m,Math.max(20,Math.ceil(r*2)));if(f){cg.globalCompositeOperation='source-over';cg.drawImage(f,x-r,y-r,r*2,r*2)}}
     done=key;
   }
-  return{canvas:cv,key,w:BOX.w,h:BOX.h,el0:BOX.el0,head:o.head,moon:k.moon,sky:k};
+  return drawn={canvas:cv,key,w:BOX.w,h:BOX.h,el0:BOX.el0,head:o.head,moon:k.moon,sky:k,same};
 }
 root.MyShiftHeaven={ready,sky,chart,transits,face,tint,figures,bodies,horizon,sidereal,unpack,_load:s=>{S=s;last=null}};
 })(typeof window!=='undefined'?window:globalThis);
