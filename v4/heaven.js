@@ -3,7 +3,7 @@
    方位：全景以「你 → 那個景點」的方向為正前方。只在這裡計算，不送出任何資料。星圖檔 images/scene/stars.json 由 scripts/scene/README.md 記載的步驟產生。 */
 (function(root){
 'use strict';
-const V='469',R=Math.PI/180,sin=x=>Math.sin(x*R),cos=x=>Math.cos(x*R),tan=x=>Math.tan(x*R),at2=(y,x)=>Math.atan2(y,x)/R,asin=x=>Math.asin(Math.max(-1,Math.min(1,x)))/R,rev=x=>(x%360+360)%360;
+const V='470',R=Math.PI/180,sin=x=>Math.sin(x*R),cos=x=>Math.cos(x*R),tan=x=>Math.tan(x*R),at2=(y,x)=>Math.atan2(y,x)/R,asin=x=>Math.asin(Math.max(-1,Math.min(1,x)))/R,rev=x=>(x%360+360)%360;
 const jd=ms=>ms/864e5+2440587.5,sidereal=(ms,lon)=>rev(280.46061837+360.98564736629*(jd(ms)-2451545)+lon);
 /* 赤道座標 → 地平座標：方位（北 0、東 90）與仰角 */
 function horizon(ra,dec,lat,lst){const H=lst-ra,el=asin(sin(lat)*sin(dec)+cos(lat)*cos(dec)*cos(H));return{az:rev(at2(-cos(dec)*sin(H),sin(dec)*cos(lat)-cos(dec)*cos(H)*sin(lat))),el,H}}
@@ -53,6 +53,13 @@ function sky(ms,lat,lon){
   const b=bodies(ms,lat,lon),names=S.names.filter(q=>at[q[0]]>=0).map(q=>({zh:q[1],id:q[2],az:a[at[q[0]]*4],el:a[at[q[0]]*4+1],mag:a[at[q[0]]*4+2]}));
   return last={ms,lat,lon,key:Math.round(ms/12000)+'|'+lat+'|'+lon,n,data:a.subarray(0,n*4),moon:b.moon,planets:b.list,names,lst};
 }
+/* 這段時間裡，每顆星經過正南方的那一刻與當時的仰角（天氣頁 24 小時天空帶用：橫向是時間，直向是仰角） */
+function transits(from,to,lat,lon){
+  if(!S){ready();return null}const l0=sidereal(from,lon),out=[];for(let i=0;i<S.n;i++){const el=90-lat+S.dec[i];if(el<6||el>90)continue;const ms=from+rev(S.ra[i]-l0)/360.98564736629*864e5;if(ms<=to)out.push({ms,el:refract(el),mag:S.mag[i],ci:S.ci[i]})}
+  return out;
+}
+/* 月亮此刻的樣子：{canvas,el,az,lit}；在地平線下回傳 null */
+function face(ms,lat,lon,N){const m=bodies(ms,lat,lon).moon;if(m.el<0)return null;const c=moonFace(m,N);return c?{canvas:c,...m}:{canvas:null,...m}}
 /* 星座連線（地平座標，度） */
 function figures(ms,lat,lon){if(!S)return[];const lst=sidereal(ms,lon);return S.con.map(([zh,id,lines])=>({zh,id,lines:lines.map(l=>{const o=[];for(let i=0;i<l.length;i+=2){const h=horizon(l[i],l[i+1],lat,lst);o.push([h.az,refract(h.el)])}return o})}))}
 /* ── 畫成一張貼圖，交給 sky-gl.js 合成：雲會遮住它、景物會擋住它 ── 寬 64 度、高 62 度，中央是景點的方向 */
@@ -61,7 +68,7 @@ const tint=c=>{const t=Math.max(-.3,Math.min(1.7,c)),u=(t+.3)/2;return[Math.roun
 function dot(x,y,r,a,c){const g=cg.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,`rgba(255,255,255,${a})`);g.addColorStop(.28,`rgba(${c},${a*.82})`);g.addColorStop(.6,`rgba(${c},${a*.17})`);g.addColorStop(1,`rgba(${c},0)`);cg.fillStyle=g;cg.fillRect(x-r,y-r,r*2,r*2)}
 /* 月面是 NASA 月球勘測軌道飛行器的影像；亮面、暗面和傾斜角都照此刻的太陽方向算 */
 function moonFace(m,N){
-  if(!moonImg){moonImg=new Image();moonImg.onload=()=>{done=''};moonImg.src='images/scene/moon.webp?v='+V;return null}if(!moonImg.complete||!moonImg.naturalWidth)return null;
+  if(!moonImg){moonImg=new Image();moonImg.onload=()=>{done='';if(typeof document!=='undefined'&&document.dispatchEvent)document.dispatchEvent(new Event('myshift:moon'))};moonImg.src='images/scene/moon.webp?v='+V;return null}if(!moonImg.complete||!moonImg.naturalWidth)return null;
   const key=[Math.round(m.elong*4),Math.round(m.limb),Math.round(m.up),N].join();if(key===moonKey)return moonCv;moonKey=key;moonCv=document.createElement('canvas');moonCv.width=moonCv.height=N;const g=moonCv.getContext('2d');
   g.translate(N/2,N/2);g.rotate(-m.up*R);g.drawImage(moonImg,-N/2,-N/2,N,N);const d=g.getImageData(0,0,N,N),q=d.data,sx=-sin(m.elong)*sin(m.limb),sy=sin(m.elong)*cos(m.limb),sz=-cos(m.elong);
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){const j=(y*N+x)*4;if(!q[j+3])continue;const X=(x+.5)/N*2-1,Y=1-(y+.5)/N*2,Z=Math.sqrt(Math.max(0,1-X*X-Y*Y)),n=X*sx+Y*sy+Z*sz,l=.022+Math.pow(Math.max(0,Math.min(1,(n+.012)*3.2)),.8)*1.28;for(let c=0;c<3;c++)q[j+c]=Math.min(255,q[j+c]*l)}
@@ -81,5 +88,5 @@ function chart(o){
   }
   return{canvas:cv,key,w:BOX.w,h:BOX.h,el0:BOX.el0,head:o.head,moon:k.moon,sky:k};
 }
-root.MyShiftHeaven={ready,sky,chart,figures,bodies,horizon,sidereal,unpack,_load:s=>{S=s;last=null}};
+root.MyShiftHeaven={ready,sky,chart,transits,face,tint,figures,bodies,horizon,sidereal,unpack,_load:s=>{S=s;last=null}};
 })(typeof window!=='undefined'?window:globalThis);

@@ -52,3 +52,7 @@ test('a place is sent rounded to about one kilometre, never the exact position, 
   d.wxData={lat:23.3,lon:120.2};await d.MyShiftWild.load('a').catch(()=>{});assert.ok(far.some(u=>/locale=id&preferred_place_id=6966/.test(u)),'Indonesian readers get Indonesian names');assert.equal(d.MyShiftWild.data.a.list[0].name,'Pied Avocet');
   for(const [u,o] of out){assert.match(u,/^https:\/\/api\.inaturalist\.org\/v2\//);assert.match(u,/lat=23\.32&lng=120\.26&/);assert.doesNotMatch(u,/23\.321|120\.258/);assert.equal(o.credentials,'omit')}
 });
+test('on mobile data the rotating card fetches two films by itself, then only what is asked for; at home there is no limit',async()=>{
+  const run=async type=>{let n=0;const c=page('zh',{fetch:async()=>{n++;return{ok:true,clone(){return this},blob:async()=>({})}}});c.navigator={connection:{type}};for(let i=0;i<6;i++)await c.MyShiftWild.grab('wild/f/x'+i+'.mp4').catch(()=>{});return n};
+  assert.equal(await run('cellular'),2);assert.equal(await run('wifi'),6);assert.equal(await run(undefined),6);
+});

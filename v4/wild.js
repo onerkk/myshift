@@ -5,7 +5,7 @@
    4. 沒有紀錄就不顯示；不畫、不生成、不拿別的物種代替。 */
 (function(root){
 'use strict';
-const API='https://api.inaturalist.org/v2/',BOX='myshift-wild-v1',BASE='wild/',V='469',HOUR=36e5,DAY=864e5,LANDS={zh:7887,id:6966}; // iNaturalist 的地區編號：臺灣、印尼（決定用哪裡的俗名）
+const API='https://api.inaturalist.org/v2/',BOX='myshift-wild-v1',BASE='wild/',V='470',HOUR=36e5,DAY=864e5,LANDS={zh:7887,id:6966}; // iNaturalist 的地區編號：臺灣、印尼（決定用哪裡的俗名）
 const zh=()=>typeof lang==='undefined'||lang==='zh',tr=(a,b)=>zh()?a:b,esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]),two=n=>String(n).padStart(2,'0'),clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const KINDS='Aves,Mammalia,Reptilia,Amphibia,Insecta,Arachnida',FREE='cc0,cc-by,cc-by-sa,cc-by-nc,cc-by-nc-sa';
 const NAME={cc0:'CC0','cc-by':'CC BY','cc-by-sa':'CC BY-SA','cc-by-nc':'CC BY-NC','cc-by-nc-sa':'CC BY-NC-SA'};
@@ -42,7 +42,9 @@ async function ask(path,q,ttl,key){
   catch(e){if(old)return{...await old.json(),at,stale:true};throw e}
 }
 /* 影片整支抓下來存著：看過的不再用流量，也不受跳播影響 */
-async function grab(url){const box=await store(),hit=box&&await box.match(url).catch(()=>null);if(hit)return hit.blob();const r=await fetch(url);if(!r.ok)throw Error('film '+r.status);if(box)box.put(url,r.clone()).catch(()=>{});return r.blob()}
+/* 用行動網路時，自己輪播最多下載兩支影片（每支約 1 MB），其他先看照片；自己點的一律照放。存過的不算 */
+let allow=2;const paid=()=>{const c=typeof navigator!=='undefined'&&navigator.connection;return!!c&&c.type==='cellular'},asked=()=>{allow=Math.min(4,allow+1)};
+async function grab(url){const box=await store(),hit=box&&await box.match(url).catch(()=>null);if(hit)return hit.blob();if(paid()&&allow--<=0){allow=0;throw Error('save data')}const r=await fetch(url);if(!r.ok)throw Error('film '+r.status);if(box)box.put(url,r.clone()).catch(()=>{});return r.blob()}
 async function tidy(){const box=await store();if(!box)return;try{const ks=await box.keys(),films=[];for(const k of ks){if(/\.mp4/.test(k.url)){films.push(k);continue}const r=await box.match(k);if(!r||Date.now()-(+r.headers.get('x-at')||0)>45*DAY)box.delete(k)}films.slice(0,Math.max(0,films.length-45)).forEach(k=>box.delete(k))}catch(e){}}
 
 /* ── 這裡、這時候有誰 ── */
@@ -117,15 +119,17 @@ const still=()=>typeof matchMedia==='function'&&matchMedia('(prefers-reduced-mot
 function stage(){
   const el=document.createElement('div');el.className='wl-stage';let top=null,want='',active=true;
   const drop=n=>{const v=n.querySelector('video');if(v){v.pause();if(v.src)URL.revokeObjectURL(v.src);v.removeAttribute('src')}n.remove()};
+  // 有些 App 內建的瀏覽器要先碰過畫面才准播放：第一次碰到就開始
+  function start(v){v.play().catch(()=>{const f=()=>{removeEventListener('pointerup',f,true);if(active&&v.isConnected&&v.paused)v.play().catch(()=>{})};addEventListener('pointerup',f,true)})}
   function rise(n){const old=top;top=n;requestAnimationFrame(()=>requestAnimationFrame(()=>n.classList.add('on')));if(old)setTimeout(()=>drop(old),900)}
   function picture(url,low,tag){const n=document.createElement('div'),g=new Image();n.className='wl-slot';g.crossOrigin='anonymous';g.alt='';g.decoding='async';g.src=low||url;
     const ready=()=>{if(want!==tag)return;if(!n.isConnected){n.append(g);el.append(n);rise(n)}aim(g,g.naturalWidth,g.naturalHeight,focus(g));if(low){const b=new Image();b.crossOrigin='anonymous';b.onload=()=>{if(want===tag&&n.isConnected){g.onload=null;g.src=url}};b.src=url;low=''}};
     g.onload=ready;g.onerror=()=>{if(want===tag&&!n.isConnected&&low){low='';g.src=url}}}
   function film(key,tag){const n=document.createElement('div'),v=document.createElement('video');n.className='wl-slot film';v.muted=true;v.defaultMuted=true;v.loop=true;v.playsInline=true;v.setAttribute('playsinline','');v.setAttribute('muted','');v.disablePictureInPicture=true;v.poster=BASE+'f/'+key+'.webp?v='+V;n.append(v);el.append(n);
     const p=new Image();p.onload=()=>{if(want===tag&&!n.classList.contains('on'))rise(n)};p.src=v.poster;
-    if(still()||light())return;grab(BASE+'f/'+key+'.mp4?v='+V).then(b=>{if(want!==tag||!n.parentNode)return;v.src=URL.createObjectURL(b);if(active)v.play().catch(()=>{})}).catch(()=>{})}
+    if(still()||light())return;grab(BASE+'f/'+key+'.mp4?v='+V).then(b=>{if(want!==tag||!n.parentNode)return;v.src=URL.createObjectURL(b);if(active)start(v)}).catch(()=>{})}
   return{el,set(s){const tag=s?(s.film||s.url):'';if(tag===want)return;want=tag;el.querySelectorAll('.wl-slot:not(.on)').forEach(n=>{if(n!==top)drop(n)});if(!s){if(top){drop(top);top=null}return}s.film?film(s.film,tag):picture(s.url,s.low,tag)},
-    run(on){active=on;const v=top&&top.querySelector('video');if(v&&v.src)on&&!still()?v.play().catch(()=>{}):v.pause()},get key(){return want}};
+    run(on){active=on;const v=top&&top.querySelector('video');if(v&&v.src)on&&!still()?start(v):v.pause()},get key(){return want}};
 }
 const shot=(x,size='large')=>({url:big(x.p.url,size),low:big(x.p.url,'medium')});
 const face=r=>r.film?BASE+'f/'+r.film.k+'-s.webp?v='+V:r.pics[0]?big(r.pics[0].p.url,'square'):r.def?r.def.url:'';
@@ -146,8 +150,8 @@ const current=()=>{const l=mix();if(i>=l.length)i=0;return l[i]||null};
 function build(){
   const s=stage(),d=document.createElement('div');d.className='wl-live';d.innerHTML='<div class="wl-shade" aria-hidden="true"></div><div class="wl-head"></div><div class="wl-foot"></div>';d.prepend(s.el);
   let x0=0,y0=0;d.addEventListener('pointerdown',e=>{x0=e.clientX;y0=e.clientY},{passive:true});
-  d.addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(b){e.stopPropagation();const k=b.dataset.w;if(k==='go'){i=+b.dataset.i;hold();paint()}else if(k==='call')call(current());else if(k==='retry')loadAll();else if(k==='open')open();return}if(e.target.closest('a'))return;const r=current();if(Math.abs(e.clientX-x0)<10&&Math.abs(e.clientY-y0)<10&&r)open({tab:r.set==='b'?'bloom':'now',id:r.id})});
-  d.addEventListener('pointerup',e=>{const dx=e.clientX-x0,dy=e.clientY-y0,l=mix();if(l.length>1&&Math.abs(dx)>42&&Math.abs(dx)>Math.abs(dy)*1.5&&!e.target.closest('.wl-reel')){i=(i+(dx<0?1:-1)+l.length)%l.length;hold();paint()}},{passive:true});
+  d.addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(b){e.stopPropagation();const k=b.dataset.w;if(k==='go'){asked();i=+b.dataset.i;hold();paint()}else if(k==='call')call(current());else if(k==='retry')loadAll();else if(k==='open')open();return}if(e.target.closest('a'))return;const r=current();if(Math.abs(e.clientX-x0)<10&&Math.abs(e.clientY-y0)<10&&r)open({tab:r.set==='b'?'bloom':'now',id:r.id})});
+  d.addEventListener('pointerup',e=>{const dx=e.clientX-x0,dy=e.clientY-y0,l=mix();if(l.length>1&&Math.abs(dx)>42&&Math.abs(dx)>Math.abs(dy)*1.5&&!e.target.closest('.wl-reel')){asked();i=(i+(dx<0?1:-1)+l.length)%l.length;hold();paint()}},{passive:true});
   const io=typeof IntersectionObserver==='function'?new IntersectionObserver(q=>{seen=q[0].isIntersecting;s.run(seen&&!document.hidden&&!ui);seen?cycle():clearTimeout(turn)},{threshold:.35}):null;
   card={d,s,io,head:'',foot:''};return card;
 }
@@ -197,7 +201,7 @@ const idx={now:0,bloom:0,new:0};
 /* o：{tab,id,month}；month 是「換一個季節」用的，先看那個月白天附近有什麼 */
 function open(o={}){
   if(ui||!P&&!here())return;const d=document.createElement('dialog');if(!d.showModal)return;
-  if(o.month)W={m:+o.month,s:'day'};tab=o.tab||(want('a')||!want('b')?'now':'bloom');idx.now=idx.bloom=0;const D=data[tab==='bloom'?'b':'a'];if(o.id&&D){const j=D.list.findIndex(r=>r.id===o.id);if(j>=0)idx[tab]=j}
+  asked();if(o.month)W={m:+o.month,s:'day'};tab=o.tab||(want('a')||!want('b')?'now':'bloom');idx.now=idx.bloom=0;const D=data[tab==='bloom'?'b':'a'];if(o.id&&D){const j=D.list.findIndex(r=>r.id===o.id);if(j>=0)idx[tab]=j}
   ui=d;d.className='wl-view';d.setAttribute('aria-label',tr('身邊的生命','Satwa di sekitar'));view=stage();pic=-1;infoFor='';
   d.innerHTML=`<div class="wl-back" aria-hidden="true"></div><div class="wl-shade" aria-hidden="true"></div><div class="wl-scroll" tabindex="-1"><div class="wl-gap"></div><div class="wl-body"></div></div>
    <header><button type="button" class="wl-r" data-w="close" aria-label="${tr('關閉','Tutup')}">${ico('x')}</button><div class="wl-tabs" role="tablist">${[['now','動物','Satwa'],['bloom','開花','Bunga'],['new','新拍到','Terbaru'],['live','直播','Live']].map(([k,z,e])=>`<button type="button" role="tab" data-tab="${k}">${tr(z,e)}</button>`).join('')}</div></header>
@@ -215,7 +219,7 @@ function open(o={}){
 const set=()=>tab==='bloom'?'b':'a',listNow=()=>tab==='new'?feed&&feed.list||[]:data[set()]&&data[set()].list||[];
 /* 切到哪一頁才讀哪一頁的資料 */
 function need(){if(tab==='new'){if(!feed||Date.now()-feed.at>20*6e4)recent().then(()=>paint())}else if(tab==='live')loadFilms().then(()=>paint());else load(set())}
-const at=()=>Math.min(idx[tab]||0,Math.max(0,listNow().length-1)),pick=n=>{idx[tab]=n;pic=-1;hush();const s=ui&&ui.querySelector('.wl-scroll');if(s)s.scrollTo({top:0,behavior:'smooth'});paint()};
+const at=()=>Math.min(idx[tab]||0,Math.max(0,listNow().length-1)),pick=n=>{asked();idx[tab]=n;pic=-1;hush();const s=ui&&ui.querySelector('.wl-scroll');if(s)s.scrollTo({top:0,behavior:'smooth'});paint()};
 function step(n){const l=listNow();if(l.length>1)pick((at()+n+l.length)%l.length)}
 function tap(e){
   const b=e.target.closest('button');if(!b){return}const k=b.dataset.w;
@@ -283,5 +287,5 @@ if(typeof document!=='undefined'&&document.addEventListener&&typeof fetch==='fun
   document.addEventListener('visibilitychange',()=>{if(document.hidden){hush();if(card)card.s.run(false);if(view)view.run(false)}else{if(any()&&P)loadAll();if(card)card.s.run(seen&&!ui);if(view)view.run(true);cycle()}});
   root.addEventListener&&root.addEventListener('load',()=>{setTimeout(()=>{if(any())loadAll()},2600);setTimeout(tidy,20000);setInterval(()=>{if(any()&&!document.hidden&&P&&!ui)loadAll()},10*6e4)},{once:true});
 }
-root.MyShiftWild={card:cardHtml,chip,paint,open,load,recent,tile:tileInner,hero,kinds,voices,hush,focus,hoursOf,segOf,around,dayText,worth,km,bearing,mix,get data(){return data},get isOpen(){return!!ui},_set(p,a,b){P=p;data.a=a;data.b=b||null;paint()}};
+root.MyShiftWild={card:cardHtml,chip,paint,open,load,recent,tile:tileInner,hero,kinds,voices,hush,focus,hoursOf,segOf,around,dayText,worth,km,bearing,mix,grab,get data(){return data},get isOpen(){return!!ui},_set(p,a,b){P=p;data.a=a;data.b=b||null;paint()}};
 })(typeof window!=='undefined'?window:globalThis);

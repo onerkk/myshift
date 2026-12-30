@@ -30,14 +30,33 @@ function setup(){
 const TOP=30,temps=()=>{const v=P.map(p=>p.temp).filter(x=>x!==null);return v.length?[Math.min(...v),Math.max(...v)]:[0,1]};
 const base0=()=>Ht-38,Y=(v,lo,hi)=>hi===lo?TOP+34:base0()-34-(v-lo)/(hi-lo)*(base0()-34-TOP-20);
 function curve(g,lo,hi){let on=false;const q=P.filter(p=>p.temp!==null);g.beginPath();q.forEach((p,i)=>{const x=X(p.ms),y=Y(p.temp,lo,hi);if(!on){g.moveTo(x,y);on=true}else{const a=q[i-1],ax=X(a.ms),ay=Y(a.temp,lo,hi);if(p.ms-a.ms>H*1.5)g.moveTo(x,y);else g.bezierCurveTo(ax+(x-ax)/2,ay,x-(x-ax)/2,y,x,y)}})}
+/* 夜：每顆星畫在它今晚經過正南方的那一刻，高度就是當時的仰角；雲多就看不到 */
+const place=()=>typeof wxData!=='undefined'&&wxData&&Number.isFinite(+wxData.lat)&&wxData.lat!=null?[+wxData.lat,+wxData.lon]:[23.7,121],high=(el,B)=>B-(el-6)/84*(B-7);
+function realNight(g,B){
+  const Q=root.MyShiftHeaven;if(!Q||!Q.transits)return;const[la,lo]=place(),list=Q.transits(t0,t0+span,la,lo);if(!list){if(!asked){asked=true;Q.ready().then(again)}return}
+  for(const s of list){const e=lerpAt(s.ms,'sun'),dark=clamp((-e-6)/7,0,1),k=dark*(1-(lerpAt(s.ms,'cloud')??20)/100*.92)*clamp((4.9-s.mag)/3.4,0,1);if(k<.05)continue;const x=X(s.ms),y=high(s.el,B),r=.42+.30*Math.max(0,3.3-s.mag);g.fillStyle=`rgba(${Q.tint(s.ci).join()},${k.toFixed(2)})`;g.beginPath();g.arc(x,y,Math.min(1.9,r),0,7);g.fill()}
+}
+/* 日：把那一小時的天氣和太陽高度對到實拍天空，從同一段天空依序接過去。圖檔和背景共用，不會另外下載 */
+const pics={};let asked=false;const again=()=>{if(el&&el.isConnected&&setup())kick()};
+function pic(k){const U=root.MyShiftVista&&MyShiftVista.skyUrl;if(!U)return null;const o=pics[k]||(pics[k]={im:new Image(),ok:false});if(!o.im.src){o.im.onload=()=>{o.ok=true;again()};o.im.onerror=()=>{delete pics[k]};o.im.src=U(k)}return o.ok?o.im:null}
+function keyOf(p){const G=root.SkyGL,N=typeof NatureEffects!=='undefined'?NatureEffects:null;return G&&G.skyFor?G.skyFor({mode:N&&p.code!==null?N.classify(p.code,p.temp,p.wind):'clear',cover:(p.cloud??30)/100,elevation:p.sun}):null}
+function realDay(g,B){
+  const K=P.map(p=>p.sun>-15?keyOf(p.sun<-7?{...p,sun:-7}:p):null),keys=[...new Set(K.filter(Boolean))].filter(pic);if(!keys.length)return;
+  const cv2=()=>{const t=document.createElement('canvas');t.width=g.canvas.width;t.height=Math.max(1,Math.round(B*dpr));return t},N=64,all=cv2(),A=all.getContext('2d'),sum=new Float32Array(N+1);
+  // 相鄰的天空用前後一個半小時慢慢融接，看不出接縫
+  const share=k=>Array.from({length:N+1},(_,n)=>{const ms=MS(n/N*W);let a=0,b=0;P.forEach((p,i)=>{if(!K[i])return;const q=Math.max(0,1-Math.abs(p.ms-ms)/(1.7*H)),w=q*q*(3-2*q);b+=w;if(K[i]===k)a+=w});return b?a/b:0});
+  const cut=(m,f)=>{m.globalCompositeOperation='destination-in';const a=m.createLinearGradient(0,0,all.width,0);for(let n=0;n<=N;n++)a.addColorStop(n/N,`rgba(0,0,0,${f(n).toFixed(3)})`);m.fillStyle=a;m.fillRect(0,0,all.width,all.height)};
+  for(const k of keys){const im=pic(k),t=cv2(),m=t.getContext('2d'),w=im.naturalWidth,h=im.naturalHeight,sh=w*B/W,q=share(k);m.drawImage(im,0,Math.max(0,h*.90-sh),w,Math.min(sh,h*.90),0,0,t.width,t.height);
+    cut(m,n=>{sum[n]+=q[n];return sum[n]>0?q[n]/sum[n]:0});A.drawImage(t,0,0)}
+  cut(A,n=>{const e=lerpAt(MS(n/N*W),'sun');if(e===null)return 0;const q=clamp((e+15)/21,0,1);return q*q*(3-2*q)});g.drawImage(all,0,0,W,B);
+  const v=g.createLinearGradient(0,B*.2,0,B);v.addColorStop(0,'rgba(8,22,50,0)');v.addColorStop(1,'rgba(8,22,50,.44)');g.fillStyle=v;g.fillRect(0,0,W,B);
+}
 function paintStatic(g){
   g.setTransform(dpr,0,0,dpr,0,0);const B=base0();
   // 天色：橫向是時間，直向是天頂到地平線
   const top=g.createLinearGradient(0,0,W,0),low=g.createLinearGradient(0,0,W,0);P.forEach((p,i)=>{const s=clamp(X(p.ms)/W,0,1),k=(p.cloud??30)/100,[a,b]=sky(p.sun),dim=v=>v.map(q=>Math.round(mix(q,q*.62+34,k*.55)));top.addColorStop(s,`rgb(${dim(a)})`);low.addColorStop(s,`rgb(${dim(b)})`)});
   g.fillStyle=low;g.fillRect(0,0,W,B);const tmp=document.createElement('canvas');tmp.width=g.canvas.width;tmp.height=g.canvas.height;const m=tmp.getContext('2d');m.setTransform(dpr,0,0,dpr,0,0);m.fillStyle=top;m.fillRect(0,0,W,B);m.globalCompositeOperation='destination-in';const v=m.createLinearGradient(0,0,0,B);v.addColorStop(0,'#000');v.addColorStop(.35,'#000c');v.addColorStop(1,'#0000');m.fillStyle=v;m.fillRect(0,0,W,B);g.drawImage(tmp,0,0,W,Ht);
-  // 星星與雲
-  for(let i=0;i<70;i++){const x=(i*61.8)%W,p=near(MS(x)),y=6+(i*37.7)%(B*.6);if(p.sun<-6){g.fillStyle=`rgba(255,255,255,${(.25+((i*13)%7)/12)*(1-(p.cloud??0)/140)})`;g.beginPath();g.arc(x,y,.5+(i%3)*.32,0,7);g.fill()}}
-  P.forEach((p,i)=>{const k=(p.cloud??0)/100;if(k<.15)return;const night=p.sun<-4,x=X(p.ms);for(let j=0;j<3;j++){const r=9+((i*7+j*5)%8)+k*8,y=16+((i*11+j*17)%26),q=g.createRadialGradient(x+j*7-7,y,0,x+j*7-7,y,r);q.addColorStop(0,night?`rgba(120,138,178,${k*.42})`:`rgba(255,255,255,${k*.55})`);q.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=q;g.fillRect(x-28,0,56,60)}});
+  realNight(g,B);realDay(g,B);
   // 地面
   const gr=g.createLinearGradient(0,B,0,Ht);gr.addColorStop(0,'#0c1c3c');gr.addColorStop(1,'#081226');g.fillStyle=gr;g.fillRect(0,B,W,Ht-B);
   // 降雨機率水位
@@ -54,7 +73,8 @@ function draw(now){
   if(!bg)return;c.setTransform(1,0,0,1,0,0);c.drawImage(bg,0,0);c.setTransform(dpr,0,0,dpr,0,0);const B=base0(),t=calm()?0:now/1000,ms=sel??Date.now(),x=X(clamp(ms,t0,t0+span)),[lo,hi]=temps();
   c.lineWidth=1;for(const d of drops){const y=((d.y+t*d.v)%1)*(B-26)+22,dx=X(d.x);c.strokeStyle=`rgba(206,232,255,${d.a})`;c.beginPath();c.moveTo(dx,y);c.lineTo(dx-1.6,y+8);c.stroke()}
   // 太陽或月亮在那一刻的位置
-  const e=lerpAt(clamp(ms,t0,t0+span),'sun'),day=e>-2,sy=clamp(46-e*.55,12,60),r=day?9:7,q=c.createRadialGradient(x,sy,0,x,sy,r*3.4);q.addColorStop(0,day?'rgba(255,232,160,.95)':'rgba(214,224,255,.75)');q.addColorStop(.34,day?'rgba(255,200,92,.50)':'rgba(180,196,255,.26)');q.addColorStop(1,'rgba(255,200,92,0)');c.fillStyle=q;c.fillRect(x-34,0,68,sy+34);c.fillStyle=day?'#fff3c4':'#eef2ff';c.beginPath();c.arc(x,sy,r,0,7);c.fill();if(!day){c.fillStyle='rgba(60,72,128,.88)';c.beginPath();c.arc(x+3.6,sy-1.6,r*.86,0,7);c.fill()}
+  const e=lerpAt(clamp(ms,t0,t0+span),'sun'),day=e>-2,sy=clamp(46-e*.55,12,60),r=day?9:7,q=c.createRadialGradient(x,sy,0,x,sy,r*3.4);q.addColorStop(0,day?'rgba(255,232,160,.95)':'rgba(214,224,255,.75)');q.addColorStop(.34,day?'rgba(255,200,92,.50)':'rgba(180,196,255,.26)');q.addColorStop(1,'rgba(255,200,92,0)');c.fillStyle=q;c.fillRect(x-34,0,68,sy+34);if(day){c.fillStyle='#fff3c4';c.beginPath();c.arc(x,sy,r,0,7);c.fill()}else{ // 月亮照那一刻真正的圓缺；還沒出來就只留一個小圈
+    const Q=root.MyShiftHeaven,[la,lo]=place(),f=Q&&Q.face?Q.face(clamp(ms,t0,t0+span),la,lo,Math.round(20*dpr)):null;if(f&&f.canvas)c.drawImage(f.canvas,x-10,sy-10,20,20);else{c.strokeStyle='#eef2ff';c.lineWidth=2;c.beginPath();c.arc(x,sy,4.5,0,7);c.stroke()}}
   // 玻璃游標
   c.fillStyle='rgba(255,255,255,.92)';c.fillRect(x-1,sy+r+3,2,B-sy-r-3);const tv=lerpAt(clamp(ms,t0,t0+span),'temp');if(tv!==null){const y=Y(tv,lo,hi);c.shadowColor='rgba(0,8,30,.6)';c.shadowBlur=6;c.fillStyle='#fff';c.beginPath();c.arc(x,y,6.5,0,7);c.fill();c.shadowBlur=0;c.fillStyle='#ff9f3d';c.beginPath();c.arc(x,y,3.4,0,7);c.fill()}
   c.fillStyle='#fff';c.beginPath();c.roundRect(x-15,B+1,30,12,6);c.fill();c.fillStyle='#5c7299';for(const k of[-4,0,4])c.fillRect(x+k-.5,B+4,1,6);
@@ -89,5 +109,5 @@ root.MyShiftRibbon={points,attach,to:ms=>go(ms),home:()=>go(Date.now(),true)};
 if(typeof document==='undefined'||!document.getElementById||typeof requestAnimationFrame!=='function')return;
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-hour]');if(b&&el){const ms=Number(b.dataset.hour);if(!Number.isFinite(ms))return;const h=el.closest('[data-sky]')||el;if(h.getBoundingClientRect().top<-60)h.scrollIntoView({block:'start',behavior:calm()?'auto':'smooth'});go(ms)}});
 const app=document.getElementById('app');if(app&&root.MutationObserver)new MutationObserver(attach).observe(app,{childList:true,subtree:true});
-root.addEventListener('resize',()=>{if(el&&setup()){draw(performance.now());kick()}});document.addEventListener('visibilitychange',kick);document.addEventListener('myshift:panorama-end',kick);attach();
+root.addEventListener('resize',()=>{if(el&&setup()){draw(performance.now());kick()}});document.addEventListener('visibilitychange',kick);document.addEventListener('myshift:panorama-end',kick);document.addEventListener('myshift:moon',kick);attach();
 })(typeof window!=='undefined'?window:globalThis);

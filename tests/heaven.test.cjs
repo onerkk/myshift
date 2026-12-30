@@ -34,3 +34,8 @@ test('the star list is complete and named in both languages; constellation lines
   const f=H.figures(Date.parse('2026-12-30T13:00:00Z'),LAT,LON);assert.equal(f.length,S.con.length);for(const c of f)for(const l of c.lines)for(const [az,el] of l)assert.ok(az>=0&&az<=360&&el>=-90&&el<=90.5,c.zh);
   const orion=f.find(c=>c.zh==='獵戶座');assert.ok(orion.lines.flat().every(([az,el])=>el>5&&az>80&&az<200),'Orion stands in the east-south at 21:00 on 30 December');
 });
+test('the 24-hour strip: each star is drawn when it crosses due south, at the height it then has',()=>{
+  const from=Date.parse('2026-12-30T10:00:00Z'),L=H.transits(from,from+864e5,LAT,LON);assert.ok(L.length>600);
+  for(const s of L.filter((_,i)=>i%37===0)){assert.ok(s.ms>=from&&s.ms<=from+864e5);const k=H.sky(s.ms,LAT,LON);let best=9;for(let i=0;i<k.n;i++)best=Math.min(best,apart([k.data[i*4],k.data[i*4+1]],[180,s.el]));assert.ok(best<.35,'a star really stands due south then: '+best.toFixed(2))}
+  const sirius=L.reduce((a,b)=>b.mag<a.mag?b:a);assert.ok(Math.abs(sirius.el-(90-LAT-16.75))<.2);const h=new Date(sirius.ms+8*36e5).getUTCHours();assert.ok(h===0||h===23,'Sirius is due south around midnight at the end of December: '+h);
+});
