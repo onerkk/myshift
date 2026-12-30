@@ -32,7 +32,7 @@ uniform vec4 uLook,uLookB;      // horizon, focus x, subject disparity, water am
 uniform vec3 uOwn,uOwnB;        // mean colour of the photograph's own sky, for clean edges
 uniform vec2 uGain;             // exposure correction of each photograph
 uniform vec2 uShift;            // camera offset
-uniform float uZoom,uSwap,uSkySwap,uSteps,uTop,uTopB,uFlip;
+uniform float uZoom,uSwap,uSkySwap,uSteps,uTop,uTopB,uFlip;uniform vec3 uAirL,uAirR;
 uniform vec3 uKey,uAmb,uSide;   // light on the scene: key colour, sky fill, direction of the key (x,y) and strength
 uniform float uSat,uNight,uDusk,uCover,uWet,uRain,uFog,uHaze,uSnow,uWind,uFlash,uDust;uniform vec2 uBolt;
 uniform vec2 uCloudOffset;uniform float uHumidity;
@@ -80,13 +80,17 @@ vec3 skyAt(vec2 g){ // g: azimuth, elevation
  return c;
 }
 // the colour of the air near the horizon: one lookup instead of a whole sky
-vec3 airAt(float x){
- vec3 c=lin(skyTex(vec2(.5+x*uFlip/120.,.0956)));c*=mix(mix(vec3(.93,1.02,1.03),vec3(1.),smoothstep(.55,.9,uCover)),vec3(1.16,.90,.70),uDusk*.97*(1.-.75*smoothstep(.66,.95,uCover)));
+// (measured once per sky in horizon() below, at both sides of the screen: read here for every column, each cloud near the horizon drew
+// its own stripe down the hills)
+vec3 airAt(float t){
+ vec3 c=mix(uAirL,uAirR,clamp(t,0.,1.));c*=mix(mix(vec3(.93,1.02,1.03),vec3(1.),smoothstep(.55,.9,uCover)),vec3(1.16,.90,.70),uDusk*.97*(1.-.75*smoothstep(.66,.95,uCover)));
  vec3 n=mix(vec3(.030,.057,.123)+vec3(.048,.033,.019)*(1.+1.6*uCover),vec3(.055,.050,.050),smoothstep(.72,.95,uCover)*.7);
  return mix(c,n,uNight)+vec3(.62,.72,1.)*uFlash*.10;}
 /* ── photograph ── stacked map: matte on top (2/3), disparity below left */
 float matte(sampler2D m,vec2 p){return texture2D(m,vec2(clamp(p.x,.001,.999),.3346+clamp(p.y,.001,.999)*.6640)).r;}
 float disp(sampler2D m,vec2 p){return texture2D(m,vec2(clamp(p.x,.003,.997)*.5,.0015+clamp(p.y,.003,.997)*.3300)).r;}
+// what the ground is, looked up in the free corner of the map (scripts/scene/water.py): 1 = water, a third = paving, 0 = anything else
+float land(sampler2D m,vec2 p){return texture2D(m,vec2(.5+clamp(p.x,.003,.997)*.5,.0325+clamp(p.y,.003,.985)*.3)).r;}
 vec2 hit(sampler2D m,vec2 p,float zero,out float d){
  vec2 c=uShift;float h=1.,last=1.,dl=1.;float n=uSteps;d=0.;vec2 q=p;
  for(int i=0;i<16;i++){
@@ -101,26 +105,53 @@ vec4 scene(sampler2D ph,sampler2D mp,vec2 p,vec4 look,vec3 own,float gain,float 
  vec2 raw=p;float under=max(0.,-p.y);
  // below the photograph the foreground continues as a wet, darkening reflection
  if(p.y<0.)p.y=-p.y*.55;
+ // above the photograph the foliage that its upper edge cuts off carries on, bent a little (see the crown below)
+ float over=max(0.,p.y-1.);if(over>0.){float lean=texture2D(mp,vec2(.5+clamp(raw.x,.004,.996)*.5,.0104)).g*2.-1.;
+  p.x+=over*(lean<0.?-.62:.62)+(noise(raw*vec2(19.,17.))-.5)*.016*smoothstep(0.,.03,over);p.y=1.-over*1.12;}
  vec2 q=hit(mp,p,look.z,d);
  float gy=disp(mp,q+vec2(0.,.012))-disp(mp,q-vec2(0.,.012)),gx=disp(mp,q+vec2(.012,0.))-disp(mp,q-vec2(.012,0.));
- float flat_=smoothstep(.004,.020,-gy)*(1.-smoothstep(.006,.030,abs(gx)))*(1.-smoothstep(look.x-.02,look.x+.10,q.y));
- float water=look.w*max(flat_,smoothstep(.0012,.0070,-gy)*(1.-smoothstep(.010,.040,abs(gx)))*(1.-smoothstep(look.x-.03,look.x-.004,q.y)));
- float persp=1./max(.06,look.x+.04-q.y);
- float rip=noise(vec2(q.x*60.*min(persp*.12,1.6),q.y*260.)+vec2(uCloudOffset.x*60.,uTime*1.1))-.5;
- float rip2=noise(vec2(q.x*130.,q.y*520.)-vec2(uTime*.7,uTime*1.7))-.5;
- q+=vec2(rip*.0040+rip2*.0016,rip*.0025)*water*(.5+min(uWind,3.));
+ // grass, rocks and hillsides are neither: only real water takes the colour of the sky, only paving shines in the rain
+ float flat_,water=0.;
+ if(look.w>.5){float z=land(mp,q);water=smoothstep(.50,.84,z);flat_=smoothstep(.13,.28,z)*(1.-smoothstep(.40,.55,z));}
+ else flat_=smoothstep(.004,.020,-gy)*(1.-smoothstep(.006,.030,abs(gx)))*(1.-smoothstep(look.x-.02,look.x+.10,q.y));
+ float rip=0.,rip2=0.;
+ if(water>.01||uWet>.01||under>0.){
+  float persp=1./max(.06,look.x+.04-q.y);
+  rip=noise(vec2(q.x*60.*min(persp*.12,1.6),q.y*260.)+vec2(uCloudOffset.x*60.,uTime*1.1))-.5;
+  rip2=noise(vec2(q.x*130.,q.y*520.)-vec2(uTime*.7,uTime*1.7))-.5;
+  q+=vec2(rip*.0040+rip2*.0016,rip*.0025)*water*(.5+min(uWind,3.));
+ }
  vec3 a=texture2D(ph,q).rgb;
  float green=clamp((a.g-max(a.r,a.b))*9.,0.,1.);
- if(green>.05){float gust=noise(q*vec2(9.,5.)-uCloudOffset*22.+uTime*.35)-.5;q+=vec2(gust*.0050,rip2*.0012)*green*(.25+min(uWind,3.5));a=mix(a,texture2D(ph,q).rgb,.9);}
- float sky=matte(mp,q);
- // no sky at the very top of the picture: dissolve the canopy into the real sky
- float up=smoothstep(mix(.80,.985,top),1.0,raw.y);sky=max(sky,up);
- a=lin(a);vec3 o=lin(own);
- a=max(a-o*sky*.92,0.)/max(.12,1.-sky*.92);a=mix(a,min(a,vec3(1.2)),.5);
+ if(green>.05){float gust=noise(q*vec2(9.,5.)-uCloudOffset*22.+uTime*.35)-.5;q+=vec2(gust*.0050,gust*.0011)*green*(.25+min(uWind,3.5));a=mix(a,texture2D(ph,q).rgb,.9);}
+ float cutout=matte(mp,q),sky=cutout;
+ // the photograph ends here and the real sky goes on
+ float up=smoothstep(.985,1.0,raw.y);
+ // its upper edge often cuts through a tree or a hillside: a ruler-straight end in mid-air gives the photograph away. The cut
+ // part grows into a crown instead: its height for every column lies in the free corner of the map (v4/vista.js), clumps and
+ // single leaves make the outline
+ if(top>.5&&raw.y>.9){
+  float crown=texture2D(mp,vec2(.5+clamp(raw.x,.004,.996)*.5,.0104)).r*.30;
+  if(crown>.006)up=smoothstep(-.007,.007,raw.y+((fbm(vec2(q.x*30.,raw.y*22.))-.5)*.15+(noise(vec2(q.x*170.,raw.y*128.))-.5)*.036)*smoothstep(0.,.07,crown)-.995-crown);
+ }
+ sky=max(sky,up);
+ vec3 pix=a;a=lin(a);vec3 o=lin(own);
+ a=max(a-o*cutout*.92,0.)/max(.12,1.-cutout*.92);a=mix(a,min(a,vec3(1.2)),.5);
  float L=dot(a,vec3(.24,.66,.10));
  // relight
- vec3 c=mix(vec3(L),a,uSat)*gain;
- float facing=clamp(-(gx*uSide.x*uFlip*26.+gy*uSide.y*9.),-1.,1.);
+ // depth for the air: near an outline the map is wider than the thing itself. Where a neighbour of the same colour is farther away,
+ // this is background too, so nothing near wears a halo of clear air, while a thin blade or pole keeps its own depth. Equal
+ // neighbours are averaged, so the compressed blocks of the map do not show as bands on a distant hill
+ vec2 o1=vec2(.026,.022),dn=vec2(disp(mp,q+o1),disp(mp,q-o1));
+ dn=mix(vec2(d),dn,1.-smoothstep(.07,.22,vec2(distance(texture2D(ph,q+o1).rgb,pix),distance(texture2D(ph,q-o1).rgb,pix))));
+ float dl=min(d,min(dn.x,dn.y));vec2 wn=1.-smoothstep(.02,.07,dn-dl);float wd=1.-smoothstep(.02,.07,d-dl),dh=(dot(wn,dn)+wd*d)/(wn.x+wn.y+wd);
+ // far hills are blue from the air of the day the photograph was taken; today's air is added below, so most of that blue goes
+ float blue=(1.-smoothstep(.04,.16,dh))*clamp((a.b-a.r)*3.2,0.,1.)*(1.-water);
+ vec3 c=mix(vec3(L),a,uSat*(1.-.45*blue))*gain;
+ // slopes catch the light. Two things in the map are not slopes: the small steps between its compressed blocks (they showed as
+ // bands on distant hills) and the jump from a thing to what lies behind it (it drew a bright ring around islands and trees)
+ vec2 slope=vec2(gx,gy);slope=(slope-clamp(slope,-.010,.010))*(1.-smoothstep(vec2(.05,.10),vec2(.12,.22),abs(slope)));
+ float facing=clamp(-(slope.x*uSide.x*uFlip*26.+slope.y*uSide.y*9.),-1.,1.);
  float sidelong=(p.x-.5)*uSide.x*uFlip;
  vec3 key=uKey*(1.+uSide.z*(facing*.55+sidelong*.5));
  // hills, lakes and shores have no lamps: at night they are lit by the sky alone, as the eye sees them once it is used to the dark
@@ -128,7 +159,10 @@ vec4 scene(sampler2D ph,sampler2D mp,vec2 p,vec4 look,vec3 own,float gain,float 
  // water has no colour of its own from far away: whatever light the photograph was taken in, it shows the sky of now
  vec3 mirror=vec3(0.);
  if(water>.02){mirror=skyAt(vec2(g.x+rip*2.,abs(g.y)*1.35+8.+rip*7.));float ml=dot(mirror,vec3(.24,.66,.10));
-  c=mix(c,mirror/max(ml,.012)*dot(c,vec3(.24,.66,.10))*1.05,water*.88);}
+  
+  // (foam and falling water are white by themselves)
+  float foam=smoothstep(.42,.80,L)*(1.-smoothstep(.06,.24,max(a.r,max(a.g,a.b))-min(a.r,min(a.g,a.b))));
+  c=mix(c,mirror/max(ml,.012)*dot(c,vec3(.24,.66,.10))*1.05,water*(.88-.55*foam));}
  // night: lamps at the foot of the subject, lanterns and signs, far windows
  if(uNight>0.){
   float near=exp(-abs(d-look.z)*7.);
@@ -138,7 +172,7 @@ vec4 scene(sampler2D ph,sampler2D mp,vec2 p,vec4 look,vec3 own,float gain,float 
   c+=a*vec3(1.75,.98,.44)*pools*foot*near*uNight*1.05*dry;
   float hot=clamp((a.r-a.b)*2.6-.75,0.,1.)*smoothstep(.30,.66,a.r); // lanterns and signs, not brick or red paint
   c+=a*vec3(1.5,.82,.42)*hot*uNight*.62*dry;
-  float white=smoothstep(.52,.92,L)*(1.-flat_);c+=a*vec3(1.,.86,.64)*white*uNight*.16*near*lamp;
+  float white=smoothstep(.52,.92,L)*(1.-flat_)*(1.-water);c+=a*vec3(1.,.86,.64)*white*uNight*.16*near*lamp;
   vec2 cell=vec2(q.x*150.,q.y*170.);float w=hash(floor(cell)+3.);vec2 fc=fract(cell)-.5;
   float town=step(.93,w)*exp(-dot(fc,fc)*26.)*(1.-smoothstep(.05,.12,d))*smoothstep(.004,.02,d)*(1.-green)*(1.-sky)*(1.-smoothstep(look.x+.05,look.x+.22,q.y));
   c+=vec3(1.5,.93,.45)*town*lamp*uNight*(.55+.45*sin(uTime*.7+w*90.));
@@ -158,11 +192,13 @@ vec4 scene(sampler2D ph,sampler2D mp,vec2 p,vec4 look,vec3 own,float gain,float 
  // wet stone, tiles and leaves are darker and deeper in colour
  if(uWet>0.)c=mix(c,pow(max(c,0.),vec3(1.22))*.90,uWet*.62*(1.-sky*.6));
  // air between the camera and the place takes the colour of the horizon
- vec3 hz=airAt(g.x*.4);
- float far=1.-d;float f=1.-exp(-far*far*uHaze);c=mix(c,hz,f*(1.-.35*uNight));
- vec3 mist=mix(vec3(.62,.66,.70),vec3(.045,.055,.075),uNight);
- float bank=.72+.56*fbm(vec2(q.x*3.-uTime*.03,q.y*4.+uTime*.01));
- float fg=1.-exp(-uFog*bank*(.10+far*far*2.7));c=mix(c,mist,fg);
+ vec3 hz=airAt((g.x-uGaze.x)/uGaze.z);
+ float far=1.-dh;float f=1.-exp(-far*far*uHaze);c=mix(c,hz,f*(1.-.35*uNight));
+ if(uFog>.002){
+  vec3 mist=mix(vec3(.62,.66,.70),vec3(.045,.055,.075),uNight);
+  float bank=.72+.56*fbm(vec2(q.x*3.-uTime*.03,q.y*4.+uTime*.01));
+  float fg=1.-exp(-uFog*bank*(.10+far*far*2.7));c=mix(c,mist,fg);
+ }
  c+=vec3(.66,.76,1.)*uFlash*a*.9;
  // snow lies on what faces the sky. The depth map is compressed in blocks, so it is read through a wide soft kernel here;
  // the narrow gradient used for relighting would print those blocks on the roof. It looks far up and barely down, so the
@@ -343,7 +379,7 @@ void main(){
   const slots={photo:[null,null],map:[null,null],sky:[null,null]},have={sky:'',swapAt:-9,sceneAt:-9};
   const UNIT={photo:[0,2],map:[3,4],sky:[5,6]},NAMES={photo:['uPhoto','uPhotoB'],map:['uMap','uMapB'],sky:['uSky','uSkyB']};
   const bindings={photo:0,map:0,sky:0};
-  let now=null,before=null,skyNow='',clock=0,starTex=null,starKey='';
+  let now=null,before=null,skyNow='',airOld=null,clock=0,starTex=null,starKey='';
   /* v469 真的鳥：去背的實拍振翅，畫在天空與景物之間。每隻有自己的方位、仰角、距離；飛到建築後面會被擋住，顏色跟著當下的光。 */
   const WING_V=`attribute vec2 p;uniform vec4 uBox;uniform vec2 uRot;uniform float uAsp;varying vec2 vT,vS;
 void main(){vec2 q=(p-.5)*uBox.zw;q=vec2(q.x*uRot.x-q.y*uRot.y,q.x*uRot.y+q.y*uRot.x);q.y*=uAsp;vS=uBox.xy+q;vT=p;gl_Position=vec4(vS*2.-1.,0.,1.);}`;
@@ -418,7 +454,7 @@ void main(){
     const opts={alpha:false,antialias:false,depth:false,stencil:false,premultipliedAlpha:false,powerPreference:'low-power',preserveDrawingBuffer:true};
     gl=canvas.getContext('webgl',{...opts,failIfMajorPerformanceCaveat:true})||canvas.getContext('webgl',opts);
     if(!gl)throw Error('no webgl');
-    const r=program(gl,FRAG,['uRes','uTime','uPhoto','uPhotoB','uMap','uMapB','uSky','uSkyB','uAir','uView','uViewB','uGaze','uLook','uLookB','uOwn','uOwnB','uGain','uShift','uZoom','uSwap','uSkySwap','uSteps','uTop','uTopB','uFlip','uKey','uAmb','uSide','uSat','uNight','uDusk','uCover','uWet','uRain','uFog','uHaze','uSnow','uWind','uFlash','uBolt','uDust','uCloudOffset','uHumidity','uMoon','uStars','uStarBox','uStarOn','uLamp']);prog=r.p;U=r.u;
+    const r=program(gl,FRAG,['uRes','uTime','uPhoto','uPhotoB','uMap','uMapB','uSky','uSkyB','uAir','uView','uViewB','uGaze','uLook','uLookB','uOwn','uOwnB','uGain','uShift','uZoom','uSwap','uSkySwap','uSteps','uTop','uTopB','uFlip','uAirL','uAirR','uKey','uAmb','uSide','uSat','uNight','uDusk','uCover','uWet','uRain','uFog','uHaze','uSnow','uWind','uFlash','uBolt','uDust','uCloudOffset','uHumidity','uMoon','uStars','uStarBox','uStarOn','uLamp']);prog=r.p;U=r.u;
     createLattice(gl);const blank=new Uint8Array([0,0,0,255]);
     for(const kind in slots)for(let i=0;i<2;i++){slots[kind][i]=texture(gl,UNIT[kind][i]);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,blank);gl.uniform1i(U[NAMES[kind][i]],UNIT[kind][i])}
     starTex=texture(gl,7);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,blank);gl.uniform1i(U.uStars,7);starKey='';setupWings();gl.useProgram(prog);
@@ -431,8 +467,16 @@ void main(){
     if(!gl||lost){now=scene;return}
     put('photo',scene.photo);put('map',scene.map);before=now&&!instant?now:null;now=scene;have.sceneAt=instant||!before?-9:clock;
   }
+  /* the colour of the sky just above the horizon, nine soft samples from one side of the picture to the other (linear light) */
+  function horizon(image){
+    const N=9,out=[];try{const c=document.createElement('canvas');c.width=96;c.height=1;const x=c.getContext('2d',{willReadFrequently:true}),w=image.width,h=image.height;x.drawImage(image,0,Math.round(h*.89),w,Math.max(1,Math.round(h*.03)),0,0,96,1);
+      const p=x.getImageData(0,0,96,1).data,l=v=>Math.pow(v/255,2.2);
+      for(let k=0;k<N;k++){let W=0;const s=[0,0,0];for(let i=0;i<96;i++){const d=(i/95-k/(N-1))/.13,g=Math.exp(-d*d);W+=g;for(let j=0;j<3;j++)s[j]+=g*l(p[i*4+j])}out.push(s.map(v=>v/W))}
+      if(out.every(q=>q.every(v=>v>=0)))return out}catch(e){}return Array.from({length:N},()=>[.30,.38,.48]);
+  }
+  function airAt(list,u){const v=clamp(u,0,1)*(list.length-1),i=Math.min(list.length-2,Math.floor(v)),f=v-i;return list[i].map((q,j)=>q+(list[i+1][j]-q)*f)}
   function setSky(key,image,instant){
-    if(skyNow&&skyNow.key===key)return;skyNow={key,image};if(!gl||lost)return;
+    if(skyNow&&skyNow.key===key)return;airOld=skyNow&&skyNow.air;skyNow={key,image,air:horizon(image)};if(!gl||lost)return;
     const first=!have.sky;put('sky',image);have.sky=key;have.swapAt=instant||first?-9:clock;
   }
   function setupGlass(){
@@ -502,7 +546,7 @@ void main(){
   }
   // s: {time, elevation, azimuth, hourAngle, moonPhase, cover, wind, mode, season, level, fog, camera}
   function render(s){
-    if(!gl||lost||!api.ok)return false;clock=s.time||0;
+    if(!gl||lost||!api.ok)return false;clock=s.time||0;lastState=s;
     if(!now||!skyNow)return false;
     // 下雨時每格都要畫的是玻璃上的雨；後面的景幾乎不動，隔一格重畫就好（s.hold）。
     if(s.hold&&drawn&&glassOn){renderGlass(s,clamp(s.rain||0,0,1),clamp(s.slant||0,-1.6,1.6),true);return true}
@@ -514,6 +558,7 @@ void main(){
     f4('uLook',now.look);f4('uLookB',old.look);f3('uOwn',now.own);f3('uOwnB',old.own);gl.uniform2f(U.uGain,now.gain,old.gain);gl.uniform1f(U.uTop,now.top);gl.uniform1f(U.uTopB,old.top);gl.uniform2f(U.uLamp,now.lamp==null?1:now.lamp,old.lamp==null?1:old.lamp);
     gl.uniform2f(U.uShift,C.shift[0],C.shift[1]);gl.uniform1f(U.uZoom,C.zoom);
     gl.uniform1f(U.uSwap,before?swap*swap*(3-2*swap):1);gl.uniform1f(U.uSkySwap,sk*sk*(3-2*sk));
+    if(skyNow){const k=sk*sk*(3-2*sk),at=x=>{const u=.5+x*.4*C.flip/120,a=airAt(skyNow.air,u);return k<1&&airOld?airAt(airOld,u).map((q,j)=>q+(a[j]-q)*k):a};f3('uAirL',at(C.gaze[0]));f3('uAirR',at(C.gaze[0]+C.gaze[2]))}
     gl.uniform1f(U.uSteps,s.level==='subtle'?5:theatre?(s.level==='balanced'?10:15):7);gl.uniform1f(U.uFlip,C.flip);
     f3('uKey',L.key);f3('uAmb',L.amb);gl.uniform3f(U.uSide,1,.55,L.side);
     gl.uniform1f(U.uSat,L.sat);gl.uniform1f(U.uNight,L.night);gl.uniform1f(U.uDusk,L.dusk);gl.uniform1f(U.uCover,clamp(s.cover||0,0,1));
@@ -526,6 +571,16 @@ void main(){
     gl.drawArrays(gl.TRIANGLES,0,3);drawBolt(s.bolt,C);drawWings(s.wings,L,C,s);drawn=true;
     renderGlass(s,rain,slant);
     return true;
+  }
+  /* v476 一張靜態大圖（分享用的桌布和海報）：換上指定的景、天空和大小畫一格，複製出來，再把畫面還原成原本那一格。全部在同一個工作裡，螢幕上看不到變化 */
+  let lastState=null;
+  function still(W,H,o){
+    if(!gl||lost||!api.ok||!now||!skyNow||Math.max(W,H)>gl.getParameter(gl.MAX_RENDERBUFFER_SIZE))return null;const cw=canvas.width,ch=canvas.height,k={now,sky:skyNow,part,theatre,state:lastState};let out=null;
+    try{part=null;theatre=true;canvas.width=W;canvas.height=H;if(gl.drawingBufferWidth!==W||gl.drawingBufferHeight!==H)throw Error('size');gl.viewport(0,0,W,H);if(o.scene!==now)setScene(o.scene,true);setSky(o.key,o.sky,true);before=null;
+      if(render({time:40,elevation:30,azimuth:200,cover:.25,wind:4,mode:'clear',season:'spring',level:'rich',rain:0,slant:0,flash:0,humidity:55,cloudX:0,cloudZ:0,...o.state,camera:o.camera,still:true,hold:false,glass:false})){out=document.createElement('canvas');out.width=W;out.height=H;out.getContext('2d').drawImage(canvas,0,0)}
+    }catch(e){out=null}
+    part=k.part;theatre=k.theatre;canvas.width=cw;canvas.height=ch;gl.viewport(0,0,cw,ch);if(now!==k.now)setScene(k.now,true);setSky(k.sky.key,k.sky.image,true);before=null;drawn=false;starKey='';lastState=k.state;if(k.state)try{render({...k.state,hold:false})}catch(e){}
+    return out;
   }
   // Drops on the front glass, refracting the sky frame just rendered. Off (and hidden) when dry.
   function renderGlass(s,rain,slant,held){
@@ -541,6 +596,6 @@ void main(){
     ggl.uniform1f(GU.uDay,Math.max(0,Math.min(1,(s.elevation+8)/20)));ggl.uniform1f(GU.uFog,fog);ggl.uniform1f(GU.uHeat,heat);ggl.uniform1f(GU.uCold,cold);
     ggl.disable(ggl.SCISSOR_TEST);ggl.clearColor(0,0,0,0);ggl.clear(ggl.COLOR_BUFFER_BIT);scissor(ggl,gcanvas);ggl.drawArrays(ggl.TRIANGLES,0,3);
   }
-  const api={ok:false,crop(a){part=a||null;drawn=false},init,resize,render,show,setMask,setScene,setSky,skyFor,light,theatre(on){if(theatre===!!on)return;theatre=!!on;resize(w,h,quality)},busy:()=>!!before||clock-have.swapAt<2.6,scene:()=>now,glassActive:()=>glassOn,canvas:()=>canvas,glassCanvas:()=>gcanvas,_debug:()=>({ok:api.ok,lost,failed,scale,size:canvas?[canvas.width,canvas.height]:null,glass:{on:glassOn,failed:gfailed,size:gcanvas?[gcanvas.width,gcanvas.height]:null}})};
+  const api={ok:false,still,crop(a){part=a||null;drawn=false},init,resize,render,show,setMask,setScene,setSky,skyFor,light,theatre(on){if(theatre===!!on)return;theatre=!!on;resize(w,h,quality)},busy:()=>!!before||clock-have.swapAt<2.6,scene:()=>now,glassActive:()=>glassOn,canvas:()=>canvas,glassCanvas:()=>gcanvas,_debug:()=>({ok:api.ok,lost,failed,scale,size:canvas?[canvas.width,canvas.height]:null,glass:{on:glassOn,failed:gfailed,size:gcanvas?[gcanvas.width,gcanvas.height]:null}})};
   root.SkyGL=api;
 })(window);

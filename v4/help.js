@@ -44,7 +44,7 @@ const HELP=[
  ['wave','看滿潮、乾潮','天氣頁往下有最近海岸測站的潮汐，點進去可以滑動看一整天的水位和七天預報。','Melihat pasang surut','Di halaman Cuaca ada stasiun pantai terdekat dengan prakiraan 7 hari.','tab:weather','打開天氣','Buka cuaca','潮汐 釣魚 海邊'],
 ]],
 ['分享、手機與帳號','Berbagi & akun',[
- ['plane','把班表傳給家人','分享班表有兩種：月曆海報含你的假別與事項；手機桌布只有班別和節日，適合放鎖定畫面。都有三種風格。','Mengirim jadwal ke keluarga','Dua jenis: poster bulanan (termasuk cuti Anda) dan wallpaper ponsel (hanya shift dan hari libur). Tiga gaya warna.','a:share','分享班表','Bagikan','桌布 海報 圖片 PNG'],
+ ['plane','把班表傳給家人','分享班表有兩種：月曆海報含你的假別與事項；手機桌布只有班別和節日，適合放鎖定畫面。背景是你附近的實景，白天、夕陽、夜晚可選，按「換地方」換一個；也有三種圖案風格。','Mengirim jadwal ke keluarga','Dua jenis: poster bulanan (termasuk cuti Anda) dan wallpaper ponsel (hanya shift dan hari libur). Latarnya foto asli tempat di sekitar Anda: siang, senja, atau malam; tekan Ganti tempat untuk tempat lain. Ada juga tiga gaya gambar.','a:share','分享班表','Bagikan','桌布 海報 圖片 PNG 實景 照片 夕陽 夜晚 換地方'],
  ['compass','把 App 放到手機桌面','用 Chrome 打開，選單裡選「加到主畫面」；iPhone 用 Safari 的分享選單。裝好後長按桌面圖示，會出現「今日顯示」和「立體雷達」兩個捷徑。','Memasang di layar utama','Chrome: menu → Tambahkan ke layar utama. iPhone: Safari → Bagikan. Tekan lama ikon untuk pintasan "Layar hari ini" dan "Radar 3D".','','','','安裝 捷徑 主畫面'],
  ['user','換手機，資料會不見嗎','用同一個 Google 帳號登入就會回來：輪班、請假、備註、特休、警報設定都有。薪資也會同步，但只有你本人讀得到。','Ganti ponsel, data hilang?','Masuk dengan akun Google yang sama dan data kembali. Data gaji hanya bisa dibaca oleh Anda.','tab:more','打開更多','Buka lainnya','備份 同步 登入'],
  ['gear','太亮、太吵，或想省電','「更多 → 畫面與聲音」可以固定日間或夜間、開關聲音；「天氣警報」最下面可以關掉動畫與音效。','Terlalu terang, berisik, atau ingin hemat baterai','Lainnya → Tampilan & suara untuk mode siang/malam dan suara; matikan animasi di bagian bawah Peringatan cuaca.','tab:more','打開更多','Buka lainnya','夜間 音效 動畫 耗電'],

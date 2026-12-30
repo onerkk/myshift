@@ -75,6 +75,10 @@ test('the atlas is complete: ids are unique, every place has its depth map, cred
   // The built-in scene is a real, credited photograph too.
   const h=V.home;assert.ok(fs.existsSync(path.join(root,h.local))&&fs.existsSync(path.join(root,h.map)));assert.ok(h.by&&h.lic&&h.file);assert.equal(atlas.items.find(r=>h.map.endsWith(r[0]+'.webp'))[8],h.by);
 });
+test('trees and hillsides cut off by the upper edge of a photograph are listed as ordered spans inside the picture',()=>{
+  const {V}=page();let n=0;for(const r of atlas.items){if(!r[23])continue;n++;const q=r[23],name=r[1];assert.ok(r[18]===1&&q.length%2===0&&q.length>1,name);q.forEach((v,i)=>assert.ok(Number.isInteger(v)&&v>=0&&v<=191&&(!i||v>q[i-1]),name));assert.deepEqual(V.row(r).cuts,q)}
+  assert.ok(n>100,String(n));
+});
 test('opening the app at a place shows a real nearby scene; the same place is never asked for twice',async()=>{
   const {V,scenes,requests}=page();await V.locate(23.319,120.266);await settle();
   assert.equal(scenes.length,1);assert.ok(V.shown.distance<60);assert.ok(V.sites.length>=2);
@@ -100,6 +104,9 @@ test('the photograph always covers the whole screen, whatever the phone and wher
     V._cam.pan=0;const f=V.fit({asp,hz,fx,top},W,H,null);
     assert.ok(f.x<=.01&&f.x+f.w>=W-.01,`side gap ${W}x${H} ${asp}`);assert.ok(f.y<=.01,`gap below ${W}x${H}`);
     if(!top)assert.ok(f.y+f.s>=H-.01,`a photo without sky must reach the top ${W}x${H} ${asp} ${hz}`);
+    if(!top)for(const frame of[{y:96,h:250},{y:240,h:180}]){const g=V.fit({asp,hz,fx,top},W,H,frame);assert.ok(g.y+g.s>=H-.01,'also behind the header of a page');assert.ok(H-g.y>=frame.y+frame.h,'and down to the lower edge of the window')}
+    // pictures for sharing: the roof line lands where it was asked for, the sides and the lower part are always covered
+    const p=V.posed({asp,hz,fx,top,roof:.8},W,H,{roof:H*.15,floor:H*.44});assert.ok(p.x<=.01&&p.x+p.w>=W-.01&&H-p.y>=Math.min(H,H*.44)-.01||p.s>=W/asp*1.8);if(top)assert.ok(Math.abs(H-p.y-.8*p.s-H*.15)<.01);else assert.ok(p.y+p.s>=H-.01);
   }
 });
 test('the weather theatre offers every scene the effects engine can play, with a drawn icon and both languages',()=>{

@@ -5,7 +5,7 @@
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const root=path.resolve(__dirname,'..');
 const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
-const scene=/V='(\w+)'/.exec(fs.readFileSync(path.join(root,'v4/vista.js'),'utf8'))[1];
+const vista=fs.readFileSync(path.join(root,'v4/vista.js'),'utf8'),scene=/V='(\w+)'/.exec(vista)[1],atlas=/ATLAS='(\w+)'/.exec(vista)[1];
 const version=f=>/V='(\w+)'/.exec(fs.readFileSync(path.join(root,f),'utf8'))[1],heaven=version('v4/heaven.js'),wild=version('v4/wild.js'),bolt=version('v4/bolt.js');
 const paths=['index.html',
   ...[...html.matchAll(/<link rel="stylesheet" href="\.\/([^"]+)"/g)].map(m=>m[1]),
@@ -13,7 +13,7 @@ const paths=['index.html',
   ...['day','night','overcast','storm'].map(key=>'images/scene/plate-'+key+'.webp'),
   ...['atlas','spin-sun','spin-moon','spin-mug','spin-sunset'].map(key=>'images/ui3d/'+key+'.webp'),
   // The index of real places, the photographed skies and the offline scene; photos of places are kept by v4/vista.js.
-  'images/scene/index.json?v='+scene,'images/scene/home.webp','images/scene/m/Q10904046.webp',
+  'images/scene/index.json?v='+atlas,'images/scene/home.webp','images/scene/m/Q10904046.webp',
   ...['clear','fair','cloud','gray','storm','gold','glow','dusk'].map(key=>'images/scene/sky/'+key+'.webp?v='+scene),
   // Real stars, the moon and the list of films and calls.
   'images/scene/stars.json?v='+heaven,'images/scene/moon.webp?v='+heaven,'wild/index.json?v='+wild,'images/scene/bolts.webp?v='+bolt,

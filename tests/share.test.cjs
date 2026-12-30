@@ -53,3 +53,28 @@ test('the lock-screen wallpaper shows shifts and public holidays only, never lea
   const all=text.join('|');assert.match(all,/9月/);assert.match(all,/晚班/);assert.match(all,/教師節/);for(let d=1;d<=30;d++)assert.ok(text.includes(String(d)),'day '+d);
   assert.doesNotMatch(all,/病假|私人備註|調班|請假|今天|\b7\b.*人/);
 });
+/* v476：背景是附近真的地方 */
+function drawn(c,photo){
+  const text=[],pictures=[],grad={addColorStop(){}},ctx=new Proxy({},{get:(o,k)=>k in o?o[k]:k==='measureText'?s=>({width:String(s).length*12}):k==='fillText'?s=>text.push(String(s)):k==='drawImage'?i=>pictures.push(i):/^create/.test(String(k))?()=>grad:()=>{},set:(o,k,v)=>{o[k]=v;return true}});
+  const asked=[],V={still:async(w,h,light,pose)=>{asked.push([w,h,light,pose]);if(photo instanceof Error)throw photo;return photo},now:()=>({name:'義竹翁清江宅'}),places:4};
+  c.document={body:{classList:{contains:()=>true}},createElement:()=>({getContext:()=>ctx,attributes:{},setAttribute(k,v){this.attributes[k]=v},getAttribute(k){return this.attributes[k]}})};
+  c.MyShiftVista=V;c.SkyGL={ok:true};c.window.MyShiftVista=V;c.window.SkyGL=c.SkyGL;return{text,pictures,asked};
+}
+const place={canvas:{real:true},name:'義竹翁清江宅',by:'LLTT',lic:'CC BY-SA 4.0'};
+test('the real-place poster and wallpaper show the photograph and always name the place, the photographer and the licence',async()=>{
+  const c=env(),d=drawn(c,place),m=c.share.buildModel(2026,9);
+  for(const draw of[c.share.renderCanvas,c.share.renderWall]){
+    d.text.length=d.pictures.length=0;const cv=await draw(m,'real');assert.ok(d.pictures.includes(place.canvas));assert.equal(cv.getAttribute('data-share-photo'),'1','saved as a photograph');
+    assert.ok(d.text.includes('實景 義竹翁清江宅 · 照片 LLTT · CC BY-SA 4.0'),d.text.join('|'));for(let k=1;k<=30;k++)assert.ok(d.text.includes(String(k)),'day '+k);
+  }
+  assert.ok(d.asked.every(q=>q[2]==='gold'&&q[3].roof>0&&q[3].floor<q[1]),'evening light unless another is chosen');
+  c.S.shareLight='night';await c.share.renderWall(m,'real');assert.equal(d.asked.at(-1)[2],'night');c.S.shareLight='x';await c.share.renderWall(m,'real');assert.equal(d.asked.at(-1)[2],'gold');
+});
+test('without a picture of the place the calendar is still drawn, and nothing claims to be a photograph',async()=>{
+  for(const nothing of[null,Error('offline')]){const c=env(),d=drawn(c,nothing),m=c.share.buildModel(2026,9);
+    for(const draw of[c.share.renderCanvas,c.share.renderWall]){d.text.length=0;const cv=await draw(m,'real');assert.equal(cv.getAttribute('data-share-photo'),undefined);assert.doesNotMatch(d.text.join('|'),/實景|照片/);assert.ok(d.text.includes('30'))}}
+});
+test('the real-place wallpaper keeps private matters off the lock screen too',async()=>{
+  const c=env(),d=drawn(c,place);c.calendarDayInfo=(y,m,d)=>({shift:'晚',leaveCount:7,adjusted:d===6,events:d===6?[{id:'own-sick',own:true,hours:8,label:'本人 病假 8h',short:'病假 8h',tone:'own-leave'}]:[]});
+  await c.share.renderWall(c.share.buildModel(2026,9),'real');assert.doesNotMatch(d.text.join('|'),/病假|調班|請假|今天/);
+});

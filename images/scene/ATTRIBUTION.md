@@ -1,14 +1,15 @@
 # 在地實景的來源與授權
 
 - **景點照片**：全部來自維基共享資源（Wikimedia Commons），不存放在這個專案裡，由使用者的手機直接讀取。App 的全景畫面會顯示每張照片的作者與授權。畫面中的天空、光線、雨霧是模擬，不是拍攝當時的樣子。
-- **`m/*.webp`**：由對應照片計算出的天空遮罩與景深圖，屬於衍生作品，沿用下表中該照片的授權。景深使用 Depth Anything V2 Small（Apache-2.0），天空分割使用 skyseg（MIT）。
+- **`m/*.webp`**：由對應照片計算出的天空遮罩與景深圖，屬於衍生作品，沿用下表中該照片的授權。景深使用 Depth Anything V2 Small（Apache-2.0），天空分割使用 skyseg（MIT），水面與鋪面使用 EoMT-L（ADE20K 語意分割，MIT）。照片上緣切斷的樹，樹冠是用同一張照片裡同一棵樹的葉子往上補的。
 - **`sky/*.webp`**：Poly Haven 的天空全景，CC0：rustig_koppie、kloofendal_48d_partly_cloudy、sunflowers、mud_road、overcast_soil、kloppenheim_06、citrus_orchard_road、qwantani_dusk_2（puresky 版本；從 16K 原圖裁切、調整色調並壓縮，`-hd` 是全景用的 3072 像素版）。
 - **`home.webp`、`plate-*.webp`**：北門井仔腳瓦盤鹽田，攝影 RJ Hsiao，[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)，[原始頁面](https://commons.wikimedia.org/wiki/File:%E5%8C%97%E9%96%80%E4%BA%95%E4%BB%94%E8%85%B3%E7%93%A6%E7%9B%A4%E9%B9%BD%E7%94%B0_4_2018-04-21.jpg)。還不知道位置時的底圖；`plate-*` 是同一張照片接上 Poly Haven 天空、調整光線後的樣子，給不支援 WebGL 的瀏覽器用。衍生圖沿用 CC BY-SA 4.0。
 - **`bolts.webp`**：真的落雷。NASA 甘迺迪太空中心 39B 發射台監測攝影機拍到的四次閃電（2022-06-10 的 KSC-20220610-PH-NAS01_0005、_0007、_0009，2022-09-12 的 KSC-20220912-PH-NAS01_0004），公有領域，[NASA 影像庫](https://images.nasa.gov/details/KSC-20220610-PH-NAS01_0005)。只扣掉背景天空並裁到地平線（`scripts/scene/bolts.py`），形狀沒有重畫。
 - **`t/*.webp`**：「更多」裡天氣與時段的小預覽，是 App 自己的全景畫面縮小而成，底圖同上（北門井仔腳瓦盤鹽田，攝影 RJ Hsiao，CC BY-SA 4.0）；天空為 Poly Haven（CC0），`storm.webp` 的閃電是 NASA 的落雷照片，雨、雪、霧由程式繪製；`day.webp` 裡飛過的紅隼取自 `wild/a/`，作者見 `wild/CREDITS.md`。衍生圖沿用 CC BY-SA 4.0。
+- **分享的海報與桌布**：底圖是使用者附近那個景點的照片（下表），天空為 Poly Haven（CC0），圖上印出地名、攝影者與授權；衍生圖沿用該照片的授權。
 - **`stars.json`**：恆星取自 [HYG 星表](https://github.com/astronexus/HYG-Database)（David Nash，CC BY-SA 4.0；依巴谷、耶魯亮星、格利澤三份星表的整合），只留 4.75 等以上並壓縮，沿用同一授權。星座連線取自 [d3-celestial](https://github.com/ofrohn/d3-celestial)（Olaf Frohn，BSD-3-Clause）。
 - **`moon.webp`**：NASA 月球勘測軌道飛行器（LROC）的月面影像，投影成從地球看到的正面。
-- **`images/news/*.webp`**：「換了什麼」的小圖，是 App 自己的畫面。`birds.webp` 裡的鹽水大眾廟由 Outlookxp 拍攝（CC BY-SA 4.0，見下表），大白鷺取自 LiCheng Shih 的影片（CC BY 2.0），天空為 Poly Haven（CC0）；衍生圖沿用 CC BY-SA 4.0。`sky.webp` 的月面為 NASA 影像。`bolt.webp` 為北門井仔腳瓦盤鹽田（RJ Hsiao，CC BY-SA 4.0）加上 NASA 的落雷照片。`hour.webp` 為鹽水大眾廟（Outlookxp，CC BY-SA 4.0），天空為 Poly Haven（CC0）。
+- **`images/news/*.webp`**：「換了什麼」的小圖，是 App 自己的畫面。`share.webp` 的底圖是義竹翁清江宅（LLTT，CC BY-SA 4.0），衍生圖沿用 CC BY-SA 4.0；`place.webp` 是大屯山（Peellden，CC BY-SA 3.0），衍生圖沿用 CC BY-SA 3.0；兩張的天空為 Poly Haven（CC0）。`birds.webp` 裡的鹽水大眾廟由 Outlookxp 拍攝（CC BY-SA 4.0，見下表），大白鷺取自 LiCheng Shih 的影片（CC BY 2.0），天空為 Poly Haven（CC0）；衍生圖沿用 CC BY-SA 4.0。`sky.webp` 的月面為 NASA 影像。`bolt.webp` 為北門井仔腳瓦盤鹽田（RJ Hsiao，CC BY-SA 4.0）加上 NASA 的落雷照片。`hour.webp` 為鹽水大眾廟（Outlookxp，CC BY-SA 4.0），天空為 Poly Haven（CC0）。
 - **景點名稱與座標**：Wikidata（CC0）。介紹文字開啟時才從維基百科讀取（CC BY-SA）。
 - 授權條款全文：CC BY 與 CC BY-SA 見 https://creativecommons.org/licenses/ ；CC0 見 https://creativecommons.org/publicdomain/zero/1.0/ 。
 

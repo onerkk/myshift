@@ -3,10 +3,12 @@
    檔案由 sw.js 下載並逐一核對，全部正確才會換上（app.js 的 controllerchange 重新載入，載入前先問這裡的 ready()）。 */
 (function(root){
 'use strict';
-const VERSION='475',KEY='myshift.ver',MIN=60*1000;
+const VERSION='476',KEY='myshift.ver',MIN=60*1000;
 const zh=()=>typeof lang==='undefined'||lang==='zh',tr=(a,b)=>zh()?a:b,esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 /* 換了什麼：[版本, 圖, 標題, 說明, 標題（印尼文）, 說明（印尼文）, 動作]。最新的放最前面，看過的版本不再提 */
 const NEWS=[
+ ['476','images/news/share.webp','班表海報和桌布換成實景','背景是你附近真的地方，白天、夕陽、夜晚自己選，也可以換地方；攝影者會寫在圖上。','Poster dan wallpaper dengan foto asli','Latar memakai tempat nyata di sekitar Anda: siang, senja, atau malam. Nama fotografer tercantum di gambar.','share'],
+ ['476','images/news/place.webp','景點照片更像真的','草地、山和石頭不再被染成藍色，只有真的水才映出天空；被照片切斷的樹，樹冠長完整了。','Foto tempat lebih alami','Rumput, gunung, dan batu tidak lagi kebiruan; hanya air sungguhan yang memantulkan langit. Pohon yang terpotong kini utuh.','day'],
  ['475','images/news/hour.webp','逐時天氣和潮汐換成實景','左右滑，看你附近的地方在那一小時的樣子：光線、雲、雨和星星都照預報。潮汐換成離測站最近的漁港或海邊。','Cuaca per jam dan pasang surut kini nyata','Geser untuk melihat tempat di sekitar Anda pada jam itu: cahaya, awan, hujan, dan bintang mengikuti prakiraan. Pasang surut memakai pelabuhan terdekat.','hour'],
  ['474','images/news/bolt.webp','真的雷','附近真的打雷，畫面才會閃：方向、遠近、雷聲都照氣象署的觀測，閃電是 NASA 拍的實景。10 公里內會提醒你先進室內。','Petir sungguhan','Layar berkilat hanya bila petir tercatat di sekitar Anda. Arah, jarak, dan guntur mengikuti data CWA; gambarnya foto NASA.','storm'],
  ['474','icons/icon-192x192.png','放進手機行事曆','把接下來的班存成檔案，匯入手機的日曆，上班前會提醒你。之後只要再存改過的日子。','Masukkan ke kalender HP','Simpan jadwal sebagai berkas, impor ke Kalender, dan dapatkan pengingat sebelum masuk kerja.','ical'],
@@ -86,7 +88,7 @@ function act(e){
   const b=e.target.closest&&e.target.closest('[data-update]');if(!b)return;const k=b.dataset.update;
   if(k==='check'){if(S.phase==='ready'&&S.now)S.now();else if(S.phase==='failed'&&S.fails>2)repair();else check(true)}else if(k==='now'){if(S.now)S.now()}
   else if(k==='news'){const u=b.closest('.x-upd');if(u)u.remove();news(!u)}else if(k==='drop')b.closest('.x-upd').remove();else if(k==='close')b.closest('dialog').close();
-  else if(k==='go'){const g=b.dataset.go;b.closest('dialog').close();setTimeout(()=>{if(g==='wild'){if(root.MyShiftWild)MyShiftWild.open()}else if(g==='ical'){if(root.MyShiftCal)MyShiftCal.open()}else if(g==='hour'){if(typeof showWxDetail==='function'&&typeof wxData!=='undefined'&&wxData)showWxDetail()}else if(root.MyShiftVista)MyShiftVista.enter(g)},120)}
+  else if(k==='go'){const g=b.dataset.go;b.closest('dialog').close();setTimeout(()=>{if(g==='wild'){if(root.MyShiftWild)MyShiftWild.open()}else if(g==='ical'){if(root.MyShiftCal)MyShiftCal.open()}else if(g==='share'){const d=new Date();if(typeof MyShiftShare!=='undefined')MyShiftShare.open(d.getFullYear(),d.getMonth()+1)}else if(g==='hour'){if(typeof showWxDetail==='function'&&typeof wxData!=='undefined'&&wxData)showWxDetail()}else if(root.MyShiftVista)MyShiftVista.enter(g)},120)}
 }
 root.MyShiftUpdate={VERSION,NEWS,ready,check,footer,news,busy,repair,get state(){return{...S}},_message:onMessage};
 if(typeof document==='undefined'||!document.addEventListener)return;

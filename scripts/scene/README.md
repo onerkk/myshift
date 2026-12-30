@@ -10,7 +10,10 @@
 6. `build.py`：產生 `images/scene/index.json`、`m/*.webp`、`ATTRIBUTION.md`。
 7. `qa.py`：把每張換上新天空，依可疑程度排序，再人工看過一次。
 
-加景點：把照片與座標加進清單後重跑 5～7，再執行 `node --test tests/vista.test.cjs`（檢查遮罩、作者、授權、檔案位址）與 `node scripts/update-shell.cjs`。
+8. `crown.py 照片資料夾`：找出被照片上緣切斷的樹和山坡（人工改判在 `crown-hand.json`），寫進 `index.json` 第 24 欄。
+9. `segment.py`（EoMT-L，MIT）→ `water.py`：每張照片哪裡是水、哪裡是鋪面，寫進遮罩圖右下角與 `index.json` 第 20 欄。`water.py` 要從沒寫過的遮罩開始跑，才不會重複壓縮。
+
+加景點：把照片與座標加進清單後重跑 5～9，再執行 `node --test tests/vista.test.cjs`（檢查遮罩、作者、授權、檔案位址）與 `node scripts/update-shell.cjs`。
 
 ## 天空（v469）
 
