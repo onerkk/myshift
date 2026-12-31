@@ -21,7 +21,7 @@
 | 藥瓶 | 病假 | stfuaahil | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [Pill Bottle](https://sketchfab.com/3d-models/pill-bottle-c5bfdf003ead4c4793f4e9b93a9b1b79) |
 | 鑰匙 | 事假 | artemtem | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [door keys](https://sketchfab.com/3d-models/door-keys-30afb0dd7d714f6bbbcd4acc891214da) |
 | 皮面筆記本 | 課程、說明 | JF.Harlow_220 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [Leather journal](https://sketchfab.com/3d-models/leather-journal-18f2248f31e6497f8e8bd9fd517f0137) |
-| 安全帽（紅） | 人力 | jura | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [Safety Helmet](https://sketchfab.com/3d-models/none-17725e7ba38d4e4fadde777f4a9ba930) |
+| 安全帽（紅） | 人力；管理後台架子上的每一頂、頭像和後台的 App 圖示（`images/admin/hat-*.webp`、`admin/icon-*.png`，換過顏色） | jura | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [Safety Helmet](https://sketchfab.com/3d-models/none-17725e7ba38d4e4fadde777f4a9ba930) |
 | 安全帽（橘） | 人力、個人 | Hovo Muradyan | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [Safety Helmet](https://sketchfab.com/3d-models/none-f9c17905f17a45d885442ebace25a66f) |
 | 聖誕樹 | 平安夜 | SpatialNeglect | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [2.5k Followers Christmas Special](https://sketchfab.com/3d-models/25k-followers-christmas-special-1fd1cdc4c2d94ecfa8d80a25f1818e8c) |
 | 禮物 | 聖誕節 | Blender3D | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [Simple Present](https://sketchfab.com/3d-models/simple-present-b7abd8c78d3b4933b043115b2d4f82d5) |
@@ -48,3 +48,5 @@
 | 救生圈 | 安全提醒 | Poly Haven | CC0 | https://polyhaven.com/a/lifebuoy |
 
 金幣、紅包、燈籠、湯圓、粽子、日曆、齒輪、旗子、長條圖、風向袋、溫度計、地震儀、海浪、水滴、冰雹、放大鏡、調班箭頭：在這個專案裡建模（`scripts/ui3d/objects2.py`、`objects3.py`），表面材質是 ambientCG（https://ambientcg.com）的掃描材質，攝影棚燈光是 Poly Haven 的 HDRI，都是 CC0。煙火是依真實煙火的初速、阻力和重力計算的光跡。
+
+管理後台的鋼架（`images/admin/shelf.webp`）：鋼板紋路取自 ambientCG 的 [Metal034](https://ambientcg.com/a/Metal034)，CC0。

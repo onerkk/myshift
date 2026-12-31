@@ -67,7 +67,8 @@ test('no admin action writes settings outside the guarded path, and screens carr
   assert.doesNotMatch(v,/\bconfirm\(|\balert\(/);
 });
 test('admin page, script, cache and icons agree',()=>{
-  const h=read('admin/index.html'),v=read('admin/views.js').match(/VERSION='v(\d+)'/)[1],used=new Set([...h.matchAll(/\?v=(\d+)/g)].map(m=>m[1]));assert.deepEqual([...used],[v]);assert.match(read('admin/sw.js'),new RegExp(`myshift-admin-v${v}'`));
+  const h=read('admin/index.html'),v=read('admin/views.js').match(/VERSION='v(\d+)'/)[1],used=new Set([...h.matchAll(/([\w.-]+)\?v=(\d+)/g)].filter(m=>m[1]!=='type.css').map(m=>m[2]));assert.deepEqual([...used],[v]);
+  assert.equal(/type\.css\?v=(\d+)/.exec(h)[1],/serif-core\.woff2\?v=(\d+)/.exec(read('v4/type.css'))[1],'the type sheet keeps the version of its fonts');assert.match(read('admin/sw.js'),new RegExp(`myshift-admin-v${v}'`));
   for(const m of h.matchAll(/(?:src|href)="(\.\.?\/[^"?]+\.(?:js|css|webp|json|png))(?=["?])/g))assert.ok(fs.existsSync(path.join(__dirname,'../admin',m[1])),m[1]);
   const names=new Set(read('v4/icons3d.js').match(/const NAMES=\[([^\]]+)/)[1].match(/[a-z0-9]+/g)),src=read('admin/views.js');
   for(const m of src.matchAll(/obj\('(\w+)'/g))assert.ok(names.has(m[1]),m[1]);for(const m of src.matchAll(/\bi:'(\w+)'/g))assert.ok(names.has(m[1]),m[1]);

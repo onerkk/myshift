@@ -21,3 +21,12 @@ test('the single-file version is built from the same sources and needs no other 
   require('node:child_process').execFileSync(process.execPath,[path.join(root,'scripts/build-updater.cjs'),'--check']);
   const one=read('update.html');assert.doesNotMatch(one,/<script[^>]+src=|<link[^>]+stylesheet/);assert.match(one,/data-site-root="\.\/"/);assert.match(one,/UpdateScene/);
 });
+test('the picture follows the real progress: every state has its word, and sending brings it into focus step by step',()=>{
+  const props={},word={textContent:'選一個更新包',offsetWidth:0,classList:{add(){},remove(){}}},stage={style:{setProperty:(k,v)=>{props[k]=v}}};
+  const c={document:{getElementById:id=>id==='stage'?stage:word,documentElement:{dataset:{}}},location:{href:'https://x.test/update/'},Image:class{},URL,Math,String};c.window=c;vm.createContext(c);vm.runInContext(read('update/scene.js'),c);
+  const at=(s,o)=>{c.UpdateScene.set(s,o);return Number(props['--c'])};
+  for(const [,s] of js.matchAll(/mood\((?:changes\.length\?)?'([a-z]+)'/g)){at(s,{progress:0});assert.ok(word.textContent&&word.textContent!=='undefined',s);assert.ok(props['--c']!==undefined,s)}
+  assert.ok(at('sending',{progress:0})<at('sending',{progress:.5})&&at('sending',{progress:.5})<at('sending',{progress:1})&&at('sending',{progress:1})<at('deploying')&&at('deploying')<at('done'));
+  assert.equal(at('done'),1);assert.equal(word.textContent,'新版已上線');at('error');assert.equal(word.textContent,'沒有更新');
+  assert.doesNotMatch(read('update/scene.js'),/token|fetch\(/,'the picture knows nothing about the key');
+});

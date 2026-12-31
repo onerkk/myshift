@@ -4,26 +4,28 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="google" content="notranslate">
-<meta name="theme-color" content="#0a1a2c">
+<meta name="theme-color" content="#141c24">
 <link rel="manifest" href="./manifest.json">
 <link rel="apple-touch-icon" href="./icon-192.png">
-<title>班表管理後台</title><script>(function(){var mode='auto';try{mode=localStorage.getItem('_appearance')||'auto'}catch(e){}var hour=new Date().getHours();document.documentElement.dataset.theme=mode==='light'||mode==='auto'&&hour>=5&&hour<19?'light':'dark'})();</script>
-<link rel="preload" as="image" href="../images/ui3d/atlas.webp?v=478">
-<link rel="stylesheet" href="./admin.css?v=478">
+<title>班表管理後台</title>
+<script>/* 底圖和玻璃的顏色跟班表同一個地方：上次打開班表時存下的實景（同一個網站，只讀不寫） */
+(function(){var D=document.documentElement,S=D.style;D.dataset.theme='dark';try{var a=JSON.parse(localStorage.getItem('myshift.amb')||'null');if(a&&/^#[0-9a-f]{6}$/.test(a.sky)&&/^#[0-9a-f]{6}$/.test(a.land)){S.setProperty('--amb',a.sky);S.setProperty('--land',a.land)}var o=JSON.parse(localStorage.getItem('myshift.open')||'null');if(o&&/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(o.img||''))S.setProperty('--place','url('+o.img+')')}catch(e){}})();</script>
+<link rel="stylesheet" href="../v4/type.css?v=485">
+<link rel="stylesheet" href="./admin.css?v=486">
 <script src="../vendor/firebase/10.12.0/firebase-app-compat.js"></script>
 <script src="../vendor/firebase/10.12.0/firebase-auth-compat.js"></script>
 <script src="../vendor/firebase/10.12.0/firebase-firestore-compat.js"></script>
 </head>
 <body translate="no">
+<div id="bg" aria-hidden="true"></div>
 <div id="app"></div>
 <dialog id="sheet" aria-label="詳細資料"></dialog>
 <dialog id="ask" aria-label="確認"></dialog>
 <div id="toast" class="toast" role="status"></div>
-<script src="../v4/icons3d.js?v=478"></script>
-<script src="./roster.js?v=478"></script>
-<script src="./stage.js?v=478"></script>
-<script src="./scenes.js?v=478"></script>
-<script src="./admin.js?v=478"></script>
-<script src="./views.js?v=478"></script>
+<script src="../v4/icons3d.js?v=486"></script>
+<script src="./roster.js?v=486"></script>
+<script src="./real.js?v=486"></script>
+<script src="./admin.js?v=486"></script>
+<script src="./views.js?v=486"></script>
 </body>
 </html>

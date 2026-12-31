@@ -152,7 +152,7 @@ void main(){float L=(vSeg.y-vSeg.x)*.5,x=clamp(vQ.x,-L,L),d=length(vQ-vec2(x,0.)
   float a=body*vK.z;o=vec4(c*a+A*gl*vK.z*(1.-body),a);}`;
 
 const WX=root.MyShiftBoardWx;
-let cv=null,gl=null,wxp=null,live=0,pr={},vao={},buf={},failed=false,host=null,plane=null,cells=[],tiles=[],segs=[],dim=[7,5],grid=[0,0,1,1],cellHalf=[20,26];
+let cv=null,gl=null,wxp=null,live=0,falling=false,pr={},vao={},buf={},failed=false,host=null,plane=null,cells=[],tiles=[],segs=[],dim=[7,5],grid=[0,0,1,1],cellHalf=[20,26];
 let level=0,ema=16,slow=0,prevTick=0;
 let W=0,H=0,dpr=1,raf=0,last=0,t0=performance.now(),seen=true,moving=true,page='',pending=0,mode='';
 const cam={x:REST_X,y:0,tx:REST_X,ty:0,gx:0,gy:0,drag:0,vdrag:0},rip=Array.from({length:4},()=>({x:0,y:0,t:9,a:0}));let ripAt=0,flash=0,nextFlash=4;
@@ -228,7 +228,7 @@ function read(first){
     const o=old[i]||{half,z:-20,vz:0,lift:0,press:0,flip:0,wait:0},same=wx&&o.wx&&o.key===el.dataset.date;
     return {el,key:el.dataset.date,x:ex+cellHalf[0]-PW/2,y:ey+cellHalf[1]-PH/2,kind,prev:o.kind??kind,today,wasToday:o.today,adj,mark,dimmed,heat,chosen,want:half,half:o.half,z:o.z,vz:o.vz,lift:o.lift,press:0,flip:o.flip||0,wait:o.wait,css:null,wx,show:same?o.show:0,grow:same?o.grow:0,seed:h(i),i};
   });
-  live=tiles.reduce((n,x)=>n+(x.wx?1:0),0);if(wxp?.ready)host.dataset.panes='1';else host.removeAttribute('data-panes');
+  live=tiles.reduce((n,x)=>n+(x.wx?1:0),0);falling=tiles.some(x=>x.wx&&(x.wx.a[1]>0||x.wx.b[2]>0));if(wxp?.ready)host.dataset.panes='1';else host.removeAttribute('data-panes');
   // One glass-fibre rail per unbroken run of the same shift inside a week.
   segs=[];
   if(mode!=='people')for(let r=0;r<dim[1];r++){let s=0;for(let k=1;k<=7;k++){const A=tiles[r*7+s],B=tiles[r*7+k];if(k<7&&B&&A&&B.kind===A.kind&&B.kind)continue;
@@ -350,7 +350,7 @@ function loop(now){
   raf=0;if(!gl||!host||!host.isConnected||blocked())return;
   // A phone that cannot keep up loses resolution first, then the layers inside the glass, then idle motion.
   if(prevTick&&now-prevTick<400){ema+=(now-prevTick-ema)*.05;slow=ema>38?slow+1:0;if(slow>70&&level<3&&!root.MyShiftBoard?.hold){level++;slow=0;ema=20}}prevTick=now;
-  const dt=Math.min(.05,(now-last)/1000||.016),gap=moving?0:low()||level>1?64:live&&!level?15:32; // falling rain needs every frame it can get
+  const dt=Math.min(.05,(now-last)/1000||.016),gap=moving?0:low()||level>1?64:falling&&!level?15:32; // rain and snow fall at 60 a second, everything else is content with 30
   if(now-last>=gap-2){readSky(now);moving=step(dt,now);draw(now);last=now}
   if((still()||level>2)&&!moving)return;
   raf=requestAnimationFrame(loop);

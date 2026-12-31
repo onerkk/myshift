@@ -5,7 +5,7 @@ const siteHome=new URL(document.documentElement?.dataset.siteRoot||'../',locatio
 let plan=null,busy=false,deployed=null,inspection=0;
 const MAX_FILE=15*1024*1024,MAX_TOTAL=150*1024*1024;
 function status(message,error=false){$('status').textContent=message;$('status').className=error?'error':'';}
-/* 畫面狀態：idle picked checking ready same sending deploying done error；3D 出貨線跟著走 */
+/* 畫面狀態：idle picked checking ready same sending deploying done error；scene.js 的實景跟著對焦 */
 function mood(state,data){document.body.dataset.s=state;if(window.UpdateScene)UpdateScene.set(state,data);const send=data?.progress;$('percent').hidden=state!=='sending';if(send!==undefined){$('percent').textContent=Math.round(send*100)+'%';$('stepCommit').style.setProperty('--f',Math.round(send*100)+'%');}
  if(state==='deploying'||state==='done')$('stepCommit').style.setProperty('--f','100%');$('stepDeploy').style.setProperty('--f',state==='done'?'100%':state==='deploying'?'50%':'0%');}
 function badge(id,text,kind=''){$(id).textContent=text;$(id).className=kind;}
@@ -129,7 +129,3 @@ $('zip').addEventListener('change',()=>{const f=$('zip').files[0];$('zipName').t
 $('connect').addEventListener('click',async()=>{if(busy)return;lock(true);try{const t=await resolve(target());await head(t);badge('keyState','可用','on');status(`連得到 ${t.owner}/${t.repo}（${t.branch}）。\n能不能寫入，要到送出時才會知道。`);if($('zip').files[0]&&!plan){lock(false);return inspect();}}catch(e){badge('keyState','不能用','no');status(e.message,true);}finally{lock(false);}});
 $('retryDeploy').addEventListener('click',async()=>{if(busy)return;lock(true);try{await checkDeployment();}catch(e){status('檔案已送出；'+e.message,true);$('retryDeploy').hidden=false;}finally{lock(false);}});
 window.addEventListener('beforeunload',e=>{if(busy){e.preventDefault();e.returnValue='';}});
-
-// Appearance is local only; authorization tokens never enter storage.
-const appearanceButton=document.getElementById('appearance');
-if(appearanceButton)appearanceButton.addEventListener('click',()=>{const next=document.documentElement.dataset.theme==='light'?'dark':'light';document.documentElement.dataset.theme=next;try{localStorage.setItem('_appearance',next)}catch(e){}if(window.UpdateScene)UpdateScene.set();});
