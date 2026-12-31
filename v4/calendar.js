@@ -46,10 +46,32 @@ function forecastOf(day,rule){
   if(typeof wxData==='undefined'||!wxData||!Array.isArray(wxData.days)||_wxStale())return null;
   const f=wxData.days.find(x=>x.date===day.key);if(!f)return null;
   const from=new Date(day.y,day.m-1,day.d,0,rule&&rule.isWork?rule.startMinute:0).getTime(),to=from+(rule&&rule.isWork?rule.shiftHours:24)*36e5;
-  let pop=null;(wxData.hTime||[]).forEach((stamp,i)=>{const ms=Date.parse(stamp),v=_normalPop(wxData.hPrec?.[i]);if(ms>=from&&ms<to&&v!==null)pop=Math.max(pop??0,v)});
-  return {code:f.code,hi:f.hi,lo:f.lo,pop};
+  let pop=null,min=null,max=null;(wxData.hTime||[]).forEach((stamp,i)=>{const ms=Date.parse(stamp),v=_normalPop(wxData.hPrec?.[i]),t=Number(wxData.hTemp?.[i]??NaN);if(ms<from||ms>=to)return;
+    if(v!==null)pop=Math.max(pop??0,v);if(Number.isFinite(t)&&ms>Date.now()-36e5){min=Math.min(min??t,t);max=Math.max(max??t,t)}}); // cold and heat: only the hours still ahead
+  return {code:f.code,hi:f.hi,lo:f.lo,pop,min,max};
 }
-const wxKind=code=>{const c=Number(code);return !Number.isFinite(c)?0:c>=95?4:c===45||c===48||(c>=71&&c<=77)||c===85||c===86?5:c>=51?3:c>=2?2:1};
+/* The weather each block shows. Coming days take that day's forecast, today takes what is measured now, so the board answers
+   "what is it like, and what is coming" without opening anything. Wind and rain amounts come from the hourly series. */
+let hoursFor=null,hoursMap=null;
+function hoursOf(key){
+  if(hoursFor!==wxData){hoursFor=wxData;hoursMap=new Map();(wxData.hTime||[]).forEach((stamp,i)=>{
+    const k=String(stamp).slice(0,10),h=hoursMap.get(k)||{wind:0,gust:0,dir:null,rain:0},w=Number(wxData.hWind?.[i])||0;
+    if(w>=h.wind){h.wind=w;h.dir=wxData.hWindDir?.[i]??h.dir}h.gust=Math.max(h.gust,Number(wxData.hGust?.[i])||0);h.rain+=Number(wxData.hRain?.[i])||0;hoursMap.set(k,h)})}
+  return hoursMap.get(key)||{};
+}
+function blockWeather(day){
+  if(typeof wxData==='undefined'||!wxData||!Array.isArray(wxData.days)||_wxStale()||typeof NatureEffects==='undefined'||!NatureEffects.dayScene)return null;
+  const zh=lang==='zh',names=zh?WXZ:WXD,f=wxData.days.find(x=>x.date===day.key);
+  if(day.today){
+    const v=_wxCurrentView(wxData);if(!v||v.code===null||v.code===undefined)return null;
+    // The page behind counts 34° as hot right now; the block follows it (dayScene starts at a daily high of 36°).
+    const night=!!ui?.nightAt?.(Date.now()),scene=NatureEffects.dayScene({code:v.code,lo:v.temp,hi:v.temp+2,wind:v.wind,gust:v.gust,dir:v.windDirection,night});
+    return scene&&{...scene,code:v.code,night,label:(zh?'現在 ':'Sekarang ')+(names[v.code]||'')+(Number.isFinite(v.temp)?` ${Math.round(v.temp)}°`:'')};
+  }
+  if(!f)return null;
+  const scene=NatureEffects.dayScene({code:f.code,lo:f.lo,hi:f.hi,...hoursOf(day.key)});
+  return scene&&{...scene,code:f.code,night:false,label:(zh?'天氣 ':'Cuaca ')+(zh&&f.label||names[f.code]||'')+` ${f.lo}–${f.hi}°`+(scene.cold>1?(zh?'，寒冷':', dingin'):scene.heat?(zh?'，高溫':', panas'):scene.wind?(zh?'，風大':', angin kencang'):'')};
+}
 
 const head=(icon,title,sub,right)=>`<div class="v4-sec-head"><span class="sec-obj">${ico(icon,40)}</span><div><h2>${title}</h2>${sub?`<p>${sub}</p>`:''}</div>${right||''}</div>`;
 
@@ -143,27 +165,28 @@ function cellObjects(day){
   const room=lang==='zh'?2:1,show=list.length>room?list.slice(0,1):list; // Indonesian shift names need the second corner
   return `<span class="c-ico n${show.length}${list.length>room?' more':''}">${show.map(x=>ico(x.icon,19)).join('')}${list.length>room?`<b>+${list.length-1}</b>`:''}</span>`;
 }
+// Without the weather windows (no WebGL2) each block carries the small weather object instead.
+const panes=()=>typeof MyShiftBoard!=='undefined'&&!!MyShiftBoard.state?.().windows;
 function calendarWeekHtml(week,pick){
   const zh=lang==='zh',cells=[],people=UI_CAL_VIEW==='people';
   for(const [i,day] of week.entries()){
     const {y,m,d,shift,today,inMonth}=day;
     const dow=new Date(y,m-1,d).getDay(),weekend=dow===0||dow===6;
     const action=monthDateAction(day),hasNotes=day.events.length||day.adjusted||day.holiday||day.publicOff||day.breakLabel;
-    const lunar=S.showLunar?lunarCellText(y,m,d):'';
+    const lunar=S.showLunar?lunarCellText(y,m,d):'',wx=people?null:blockWeather(day);
     const fullShift=shift==='休'?(zh?'輪班休假':'Libur shift'):studioShiftLabel(shift);
     const shortShift=!shift?'—':zh?shift:shift==='休'?'Libur':uiShiftShort(shift);
     const aria=[`${y}/${m}/${d}`,weekday(y,m,d),today?(zh?'今天':'Hari ini'):'',fullShift,
       day.publicOff?(zh?'國定假日':'Libur nasional'):'',day.holiday,...day.events.map(e=>e.label),
-      day.adjusted?(zh?'已調班':'Shift diubah'):'',calendarLeaveLabel(day),day.breakLabel].filter(Boolean).join(', ');
+      day.adjusted?(zh?'已調班':'Shift diubah'):'',calendarLeaveLabel(day),day.breakLabel,wx?wx.label:''].filter(Boolean).join(', ');
     const classes=['v4-cell','v4-s-'+sk(shift),inMonth?'':'adj',inMonth&&markedShift===sk(shift)?'marked':'',today?'today':'',day.key===pick?'sel':'',weekend?'we':'',day.publicOff?'hol':'',day.breakLabel?'brk':'',hasNotes?'has-notes':''].filter(Boolean).join(' ');
     const ribbon=!people&&shift?' '+[week[i-1]?.shift===shift?'joins-prev':'',week[i+1]?.shift===shift?'joins-next':'','shift-run'].filter(Boolean).join(' '):'';
     const annotated=!inMonth&&(d===1||dow===0);
     const number=!annotated?d:zh?`<span class="c-tags">${m}/</span>${d}`:`${d}<span class="c-tags">/${m}</span>`;
     const countState=!people?'':day.leaveCount===null?' unknown':day.leaveCount>0?' with-leave':'';
-    const fc=!people&&typeof wxData!=='undefined'&&wxData&&wxData.days&&!_wxStale()?wxData.days.find(f=>f.date===day.key):null;
-    cells.push(`<button type="button" class="${classes}${ribbon}${countState}" ${action} aria-current="${today?'date':'false'}" aria-label="${esc(aria)}"${lunar?` aria-describedby="cal-lunar-${day.key}"`:''} id="cal-date-${day.key}" data-date="${day.key}" data-month-offset="${day.monthOffset}"${fc?` data-wx="${wxKind(fc.code)}"`:''}>
+    cells.push(`<button type="button" class="${classes}${ribbon}${countState}" ${action} aria-current="${today?'date':'false'}" aria-label="${esc(aria)}"${lunar?` aria-describedby="cal-lunar-${day.key}"`:''} id="cal-date-${day.key}" data-date="${day.key}" data-month-offset="${day.monthOffset}"${wx?` data-wx="${wx.kind}" data-wxp="${wx.v.join(',')}"`:''}>
       <b class="c-num${annotated?' dated':''}">${number}</b>${people?`<span class="c-leave${day.leaveCount>0?' has':''}"><b>${day.leaveCount??'—'}</b></span>`:`<span class="c-shift">${esc(shortShift)}</span>${cellObjects(day)}`}
-      ${lunar?`<span class="c-lunar" id="cal-lunar-${day.key}">${lunar}</span>`:''}
+      ${wx&&!panes()?`<span class="c-wx">${ico(wx.cold>1&&wx.kind==='cold'?'wcold':wx.kind==='heat'?'wheat':ui?ui.weather(wx.code,wx.night):'',17)}</span>`:''}${lunar?`<span class="c-lunar" id="cal-lunar-${day.key}">${lunar}</span>`:''}
     </button>`);
   }
   const first=week[0],last=week[week.length-1],range=`${first.m}/${first.d} – ${last.m}/${last.d}`;
@@ -193,6 +216,11 @@ function dayStageHtml(key){
   if(day.leaveCount>0)items.push({icon:'people',tone:'own',label:calendarLeaveLabel(day)});
   else if(day.leaveCount===null)items.push({icon:'',tone:'none',label:zh?'請假人數待確認':'Jumlah cuti belum tersedia'});
   if(fc&&rule.isWork&&fc.pop>=40)items.unshift({icon:'umbrella',tone:'wx',label:zh?`上班時段降雨 ${Math.round(fc.pop)}%，帶雨具`:`Hujan ${Math.round(fc.pop)}% saat kerja`});
+  if(fc){ // why the block carries ice or heat, in words
+    const own=rule.isWork||day.today,low=own?fc.min:fc.lo,high=own?fc.max:fc.hi,at=rule.isWork?(zh?'上班時段':' saat kerja'):'',cold=low!==null&&Math.round(low)<=12,hot=high!==null&&Math.round(high)>=36;
+    if(cold)items.unshift({icon:'wcold',tone:'wx',label:zh?`${at}最低 ${Math.round(low)}°，${low<=10?'很冷，穿厚一點':'注意保暖'}`:`Terendah ${Math.round(low)}°${at}, pakai baju hangat`});
+    if(hot)items.unshift({icon:'wheat',tone:'wx',label:zh?`${at}最高 ${Math.round(high)}°，多喝水、少曬太陽`:`Tertinggi ${Math.round(high)}°${at}, banyak minum`});
+  }
   const title=shift==='休'?(zh?'輪班休假':'Libur shift'):studioShiftLabel(shift);
   const runText=run&&run.n>1?(zh?`第 ${run.i} 天，共 ${run.n} 天`:`Hari ${run.i} dari ${run.n}`):'';
   const sub=rule.isWork?esc(studioShiftTime(rule).range):shift==='休'?(zh?'不用出勤':'Tidak bekerja'):(zh?'尚未排班':'Belum ada shift');
@@ -317,7 +345,11 @@ window.uiCalendarPageHtml=function(){
   for(const run of calendarHolidayRuns(y,m)){
     run.dates.forEach((key,i)=>breaks.set(key,zh?`連假第 ${i+1} 天，共 ${run.length} 天`:`Libur panjang hari ${i+1} dari ${run.length}`));
   }
-  const gridDays=experienceMonthDates(y,m).map(date=>{
+  const dates=experienceMonthDates(y,m),end=dates[dates.length-1];
+  // In the last days of this month the coming days would fall off the board, just when they are wanted. Add the week they are in.
+  if(y===TY&&m===TM&&dates.length<42&&dates.length-1-dates.findIndex(x=>x.inMonth&&x.d===TD)<5)
+    for(let i=1;i<=7;i++){const [yy,mm,d]=plus(end.y,end.m,end.d,i);dates.push({y:yy,m:mm,d,inMonth:false,monthOffset:(yy-y)*12+mm-m})}
+  const gridDays=dates.map(date=>{
     const day=calendarDayInfo(date.y,date.m,date.d);
     return {...day,...date,publicOff:isTWOff(day.y,day.m,day.d),breakLabel:breaks.get(day.key)||''};
   });

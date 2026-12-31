@@ -3,10 +3,11 @@
    檔案由 sw.js 下載並逐一核對，全部正確才會換上（app.js 的 controllerchange 重新載入，載入前先問這裡的 ready()）。 */
 (function(root){
 'use strict';
-const VERSION='484',KEY='myshift.ver',MIN=60*1000;
+const VERSION='485',KEY='myshift.ver',MIN=60*1000;
 const zh=()=>typeof lang==='undefined'||lang==='zh',tr=(a,b)=>zh()?a:b,esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 /* 換了什麼：[版本, 圖, 標題, 說明, 標題（印尼文）, 說明（印尼文）, 動作]。最新的放最前面，看過的版本不再提 */
 const NEWS=[
+ ['485','images/news/485-days.webp','每一天的格子就是那天的天氣','下雨會落雨，雷雨會打雷，冷的日子結冰，越冷冰越厚。今天那格是現在的實況，後面幾天是預報。月底會多排一週，接下來幾天一定看得到。','Cuaca langsung di setiap tanggal','Hujan turun di kotaknya, petir menyambar, dan hari dingin membeku: makin dingin, makin tebal esnya. Kotak hari ini menunjukkan cuaca sekarang. Di akhir bulan, minggu berikutnya ikut tampil.','cal'],
  ['484','images/news/484-open.webp','打開就是你附近的實景','開場不再是一張深藍底圖：先看到你附近的地方對焦，太陽走到現在的位置，標題再換成今天的班。立體雷達和野外頁也換成同一種玻璃，手機最上面那一條跟天空同色，App 圖示的白框拿掉了。','Dibuka langsung ke pemandangan di sekitar Anda','Layar pembuka kini foto asli tempat Anda: matahari bergerak ke posisi sekarang, lalu judul berganti menjadi shift hari ini. Radar 3D dan halaman satwa memakai kaca yang sama, dan bingkai putih pada ikon sudah hilang.',''],
  ['481','images/news/glass.webp','玻璃會跟著天色變','每一頁的卡片和面板不再是固定的藍色：起霧是銀灰，晴天透出藍天，夕陽變暖，晚上是深夜的藍。背景越亮，玻璃就壓得越暗，白天的字比以前清楚。','Kaca ikut warna langit','Kartu dan panel tidak lagi biru tetap: perak saat berkabut, biru saat cerah, hangat saat senja, dan gelap di malam hari. Makin terang latarnya, makin redup kacanya, jadi tulisan siang hari lebih jelas.',''],
  ['480','images/news/front.webp','整個介面重做：真的風景在前面','打開就是你附近的實景，字寫在天空裡。拖著太陽走，看今天任何一個鐘頭的天色和天氣；卡片換成看得透的玻璃，每一頁都換了字和材質。','Tampilan baru: pemandangan nyata di depan','Layar pertama kini pemandangan asli di sekitar Anda. Geser matahari untuk melihat langit dan cuaca pada jam lain; kartu memakai kaca tembus pandang, huruf dan bahan di semua halaman ikut baru.',''],
@@ -95,7 +96,7 @@ function act(e){
   const b=e.target.closest&&e.target.closest('[data-update]');if(!b)return;const k=b.dataset.update;
   if(k==='check'){if(S.phase==='ready'&&S.now)S.now();else if(S.phase==='failed'&&S.fails>2)repair();else check(true)}else if(k==='now'){if(S.now)S.now()}
   else if(k==='news'){const u=b.closest('.x-upd');if(u)u.remove();news(!u)}else if(k==='drop')b.closest('.x-upd').remove();else if(k==='close')b.closest('dialog').close();
-  else if(k==='go'){const g=b.dataset.go;b.closest('dialog').close();setTimeout(()=>{if(g==='wild'){if(root.MyShiftWild)MyShiftWild.open()}else if(g==='ical'){if(root.MyShiftCal)MyShiftCal.open()}else if(g==='share'){const d=new Date();if(typeof MyShiftShare!=='undefined')MyShiftShare.open(d.getFullYear(),d.getMonth()+1)}else if(g==='tide'){if(typeof showTideDetail==='function'&&typeof tideData!=='undefined'&&tideData)showTideDetail();else if(typeof UI_TAB!=='undefined'){UI_TAB='weather';render()}}else if(g==='hour'){if(typeof showWxDetail==='function'&&typeof wxData!=='undefined'&&wxData)showWxDetail()}else if(root.MyShiftVista)MyShiftVista.enter(g)},120)}
+  else if(k==='go'){const g=b.dataset.go;b.closest('dialog').close();setTimeout(()=>{if(g==='wild'){if(root.MyShiftWild)MyShiftWild.open()}else if(g==='cal'){if(typeof UI_TAB!=='undefined'){UI_TAB='calendar';UI_CAL_VIEW='month';render();scrollTo(0,0)}}else if(g==='ical'){if(root.MyShiftCal)MyShiftCal.open()}else if(g==='share'){const d=new Date();if(typeof MyShiftShare!=='undefined')MyShiftShare.open(d.getFullYear(),d.getMonth()+1)}else if(g==='tide'){if(typeof showTideDetail==='function'&&typeof tideData!=='undefined'&&tideData)showTideDetail();else if(typeof UI_TAB!=='undefined'){UI_TAB='weather';render()}}else if(g==='hour'){if(typeof showWxDetail==='function'&&typeof wxData!=='undefined'&&wxData)showWxDetail()}else if(root.MyShiftVista)MyShiftVista.enter(g)},120)}
 }
 root.MyShiftUpdate={VERSION,NEWS,ready,check,footer,news,busy,repair,get state(){return{...S}},_message:onMessage};
 if(typeof document==='undefined'||!document.addEventListener)return;

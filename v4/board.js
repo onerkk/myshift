@@ -3,7 +3,7 @@
    this canvas only draws the blocks behind them, with the same perspective, so text stays sharp and tappable.
    · light comes from the real sun (azimuth / height) or the moon at the chosen place
    · rain rings, wet gloss, snow caps, fog and lightning follow the same weather state as the page background
-   · the glass of the next seven days carries that day's forecast (streaks, mist, glint)
+   · every date with a forecast is a window onto that day's weather, today's onto what is measured now (v4/board-wx.js)
    · blocks rise when chosen, ripple when touched, and turn over one by one when the month changes
    If WebGL2 is missing or lost, the attribute data-gl is removed and the CSS blocks take over. */
 (function(root){
@@ -58,7 +58,7 @@ vec3 env(vec3 r,vec3 L){
   return c;
 }
 void main(){
-  bool front=vF.z>=0.;float kind=front?vKind.x:vKind.y,flags=vKind.z,wx=vKind.w;
+  bool front=vF.z>=0.;float kind=front?vKind.x:vKind.y,flags=vKind.z;
   bool today=mod(flags,2.)>.5&&front,adj=mod(floor(flags/2.),2.)>.5,mark=mod(floor(flags/4.),2.)>.5,dim=mod(floor(flags/8.),2.)>.5;
   float lift=vFx.x,heat=vFx.y,seed=fract(vFx.z),press=vFx.w;
   vec3 N=normalize(vN),V=normalize(vec3(0.,0.,${P}.)-vP),L=normalize(uL);
@@ -92,16 +92,6 @@ void main(){
     }else if(kind>3.5){
       vec2 w=q*.075;float c=0.;for(int i=0;i<3;i++){w+=vec2(sin(w.y*1.3+t*.35+float(i)),cos(w.x*1.2-t*.28));c+=1./max(.35,abs(sin(w.x+w.y))*6.);}
       base+=vec3(.42,.78,1.)*min(c*.012,.05);
-    }
-    if(front&&wx>.5){
-      if(wx>2.5&&wx<4.5){ // forecast rain: streaks falling inside the glass
-        float col=floor((in1.x+in1.y*.14)/4.2),r1=h21(vec2(col,seed*17.)),f=fract((in1.x+in1.y*.14)/4.2)-.5;
-        float y=fract(in1.y/(19.+r1*13.)-t*(1.5+r1)+r1*7.);
-        base+=vec3(.45,.78,1.)*step(.42,r1)*exp(-f*f*30.)*smoothstep(.55,1.,y)*(wx>3.5?.62:.44);
-        if(wx>3.5)base+=vec3(.75,.85,1.)*step(.985,vn(vec2(t*3.1+seed*9.,seed)))*.55;
-      }else if(wx>1.5&&wx<2.5)base+=vec3(.70,.80,.95)*smoothstep(.42,.80,fbm(in1*.055+vec2(t*.13+seed*7.,seed*3.)))*.22;
-      else if(wx<1.5){vec2 s=(in1-vec2(vRect.z*.7,-vRect.w*.78))/vRect.zw;base+=vec3(1.,.80,.36)*exp(-dot(s,s)*2.6)*.34;}
-      else base+=vec3(.85,.92,1.)*smoothstep(.5,.75,vn(in1*.2+vec2(sin(t*.7),-t*1.6)))*.16;
     }
   }
   if(heat>=0.&&front)base=mix(vec3(.050,.095,.175),mix(vec3(.42,.195,.042),vec3(.55,.105,.085),clamp((heat-1.)/3.,0.,1.)),clamp(heat,0.,1.)*.92)*(1.12-.42*g);
@@ -161,7 +151,8 @@ void main(){float L=(vSeg.y-vSeg.x)*.5,x=clamp(vQ.x,-L,L),d=length(vQ-vec2(x,0.)
   float gl=exp(-max(d-R,0.)/2.6)*.34*vK.y*(.65+pulse*1.6);
   float a=body*vK.z;o=vec4(c*a+A*gl*vK.z*(1.-body),a);}`;
 
-let cv=null,gl=null,pr={},vao={},buf={},failed=false,host=null,plane=null,cells=[],tiles=[],segs=[],dim=[7,5],grid=[0,0,1,1],cellHalf=[20,26];
+const WX=root.MyShiftBoardWx;
+let cv=null,gl=null,wxp=null,live=0,pr={},vao={},buf={},failed=false,host=null,plane=null,cells=[],tiles=[],segs=[],dim=[7,5],grid=[0,0,1,1],cellHalf=[20,26];
 let level=0,ema=16,slow=0,prevTick=0;
 let W=0,H=0,dpr=1,raf=0,last=0,t0=performance.now(),seen=true,moving=true,page='',pending=0,mode='';
 const cam={x:REST_X,y:0,tx:REST_X,ty:0,gx:0,gy:0,drag:0,vdrag:0},rip=Array.from({length:4},()=>({x:0,y:0,t:9,a:0}));let ripAt=0,flash=0,nextFlash=4;
@@ -208,8 +199,10 @@ function init(){
     buf.rail=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf.rail);gl.bufferData(gl.ARRAY_BUFFER,MAX*32,gl.DYNAMIC_DRAW);
     for(let i=0;i<2;i++){gl.enableVertexAttribArray(2+i);gl.vertexAttribPointer(2+i,4,gl.FLOAT,false,32,i*16);gl.vertexAttribDivisor(2+i,1)}
     gl.bindVertexArray(null);
+    // The weather windows are a program of their own: if a phone refuses it, the blocks stay and the small weather objects appear.
+    wxp=null;try{if(WX)wxp=WX.make(gl,P,ok=>{if(!ok)wxp=null;if(host&&gl)read(false);moving=true;kick()})}catch(e){console.log('board: weather as small objects',e&&e.message)}
     if(!cv.dataset.on){cv.dataset.on='1';
-      cv.addEventListener('webglcontextlost',e=>{e.preventDefault();gl=null;if(host)host.removeAttribute('data-gl');reset()});
+      cv.addEventListener('webglcontextlost',e=>{e.preventDefault();gl=wxp=null;if(host)host.removeAttribute('data-gl');reset()});
       cv.addEventListener('webglcontextrestored',()=>{page='';attach()})}
     return true;
   }catch(e){failed=true;gl=null;console.log('board: CSS fallback',e&&e.message);return false}
@@ -229,12 +222,13 @@ function read(first){
   grid=[ax+cellHalf[0]-px/2-PW/2,ay+cellHalf[1]-py/2-PH/2,px,py];
   tiles=list.map((el,i)=>{
     const [ex,ey]=place(el),cl=el.classList,kind=[...cl].map(k=>KIND[k.replace('v4-s-','')]).find(Boolean)||0;
-    const today=cl.contains('today'),adj=cl.contains('adj'),mark=cl.contains('marked'),dimmed=marking&&!mark,chosen=cl.contains('sel');
+    const wx=wxp&&mode!=='people'?WX.parse(el.dataset.wxp):null,today=cl.contains('today'),adj=cl.contains('adj')&&!wx,mark=cl.contains('marked'),dimmed=marking&&!mark,chosen=cl.contains('sel');
     const heat=mode==='people'?(cl.contains('unknown')?-.0:Number(el.querySelector('.c-leave b')?.textContent)||0):-1;
     let half=adj?3:kind===4||!kind?4.5:7.5;if(mode==='people')half=adj?3:4.5+Math.min(heat,5)*2.2;if(today)half=Math.max(half,8.5);if(mark)half+=2.5;if(dimmed)half=Math.min(half,3.4);
-    const o=old[i]||{half,z:-20,vz:0,lift:0,press:0,flip:0,wait:0};
-    return {el,key:el.dataset.date,x:ex+cellHalf[0]-PW/2,y:ey+cellHalf[1]-PH/2,kind,prev:o.kind??kind,today,wasToday:o.today,adj,mark,dimmed,heat,chosen,want:half,half:o.half,z:o.z,vz:o.vz,lift:o.lift,press:0,flip:o.flip||0,wait:o.wait,css:null,wx:Number(el.dataset.wx)||0,seed:h(i),i};
+    const o=old[i]||{half,z:-20,vz:0,lift:0,press:0,flip:0,wait:0},same=wx&&o.wx&&o.key===el.dataset.date;
+    return {el,key:el.dataset.date,x:ex+cellHalf[0]-PW/2,y:ey+cellHalf[1]-PH/2,kind,prev:o.kind??kind,today,wasToday:o.today,adj,mark,dimmed,heat,chosen,want:half,half:o.half,z:o.z,vz:o.vz,lift:o.lift,press:0,flip:o.flip||0,wait:o.wait,css:null,wx,show:same?o.show:0,grow:same?o.grow:0,seed:h(i),i};
   });
+  live=tiles.reduce((n,x)=>n+(x.wx?1:0),0);if(wxp?.ready)host.dataset.panes='1';else host.removeAttribute('data-panes');
   // One glass-fibre rail per unbroken run of the same shift inside a week.
   segs=[];
   if(mode!=='people')for(let r=0;r<dim[1];r++){let s=0;for(let k=1;k<=7;k++){const A=tiles[r*7+s],B=tiles[r*7+k];if(k<7&&B&&A&&B.kind===A.kind&&B.kind)continue;
@@ -279,7 +273,7 @@ function rot(){
   return new Float32Array([cb,sa*sb,-ca*sb, 0,ca,sa, sb,-sa*cb,ca*cb]);
 }
 function size(){
-  const w=host.offsetWidth+BLEED*2,h2=host.offsetHeight+BLEED*2,q=low()||level>0;dpr=Math.min(root.devicePixelRatio||1,q?1.25:2.25);
+  const w=host.offsetWidth+BLEED*2,h2=host.offsetHeight+BLEED*2,q=low()||level>0;dpr=Math.min(root.devicePixelRatio||1,q?(level===1&&!low()?2:1.25):live?3:2.25);
   const area=w*h2*dpr*dpr;if(area>1.5e6)dpr*=Math.sqrt(1.5e6/area);
   W=w;H=h2;const a=Math.round(w*dpr),b=Math.round(h2*dpr);if(cv.width!==a||cv.height!==b){cv.width=a;cv.height=b}
 }
@@ -294,7 +288,8 @@ function step(dt,now){
   for(const x of tiles){
     if(x.wait>0){x.wait-=dt;busy=true;if(!s)continue}
     const lt=x.chosen?1:0;
-    if(s){x.half=x.want;x.lift=lt;x.z=0;x.flip=0;x.press=0;continue}
+    if(s){x.half=x.want;x.lift=lt;x.z=0;x.flip=0;x.press=0;x.show=x.grow=1;continue}
+    if(x.wx&&wxp?.ready){x.show=Math.min(1,x.show+dt/.7);x.grow=Math.min(1,x.grow+dt/3.4)} // the sky opens, then the ice takes its time
     const f=1-Math.exp(-dt*13);x.half=ease(x.half,x.want,f);x.lift=ease(x.lift,lt,1-Math.exp(-dt*15));
     if(x.z){x.vz+=(-x.z*190-x.vz*19)*dt;x.z+=x.vz*dt;if(Math.abs(x.z)<.05&&Math.abs(x.vz)<.5)x.z=x.vz=0;busy=true}
     if(x.flip){const d=x.flip>0?1:-1;x.flip-=d*dt*(6.2+Math.abs(x.flip)*1.6);if(x.flip*d<.02){x.flip=0;x.prev=x.kind}busy=true}
@@ -305,13 +300,14 @@ function step(dt,now){
   flash*=Math.exp(-dt*7);if(sky.storm&&!s){nextFlash-=dt;if(nextFlash<0){flash=1;nextFlash=3+Math.random()*7}}
   return busy;
 }
+let moonAt=0,moonIs=.5;const moonNow=()=>{if(Date.now()-moonAt>36e5)try{moonAt=Date.now();moonIs=root.NatureEffects.moonPhase(moonAt)}catch{}return moonIs};
 function pose(x){const float=x.lift*13;return {zc:x.half+float+x.z,top:x.half*2+float+x.z}}
 function draw(now){
   size();const t=(now-t0)/1000%3600,R=rot(),PW=plane.offsetWidth,PH=plane.offsetHeight,q=low()||level>1?0:1;
   const inst=new Float32Array(MAX*16),info=new Float32Array(MAX*4);
   tiles.forEach((x,i)=>{
     if(i>=MAX)return;const p=pose(x),up=x.flip?Math.sin(Math.abs(x.flip))*15:0,vis=x.wait>0&&x.z<-20?0:1,flags=(x.today?1:0)+(x.adj?2:0)+(x.mark?4:0)+(x.dimmed?8:0);
-    inst.set([x.x,x.y,vis?cellHalf[0]:0.01,vis?cellHalf[1]:0.01, p.zc+up,Math.max(1.2,x.half),x.flip,0, x.kind,x.prev,flags,x.wx, x.lift,x.heat,i+x.seed*.98,x.press],i*16);
+    inst.set([x.x,x.y,vis?cellHalf[0]:0.01,vis?cellHalf[1]:0.01, p.zc+up,Math.max(1.2,x.half),x.flip,0, x.kind,x.prev,flags,0, x.lift,x.heat,i+x.seed*.98,x.press],i*16);
     const glow=x.today?1:x.lift>.02?.95*x.lift:x.mark?.62:x.adj||x.dimmed?.0:x.kind===4||!x.kind?.05:.20;
     info.set([p.top+up,glow*(x.flip?.4:1),x.today?9:x.kind,vis*(x.flip?Math.abs(Math.cos(x.flip)):1)],i*4);
   });
@@ -324,7 +320,12 @@ function draw(now){
   gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
   gl.disable(gl.DEPTH_TEST);common(pr.table);gl.bindVertexArray(vao.table);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
-  common(pr.tile);gl.bindVertexArray(vao.tile);gl.bindBuffer(gl.ARRAY_BUFFER,buf.inst);gl.bufferSubData(gl.ARRAY_BUFFER,0,inst);gl.drawElementsInstanced(gl.TRIANGLES,buf.n,gl.UNSIGNED_SHORT,0,Math.min(MAX,tiles.length));
+  common(pr.tile);
+  // A block is a closed body seen through its own glass: without this its far side was painted first and shone through as bright wedges.
+  gl.enable(gl.CULL_FACE);gl.frontFace(gl.CW);gl.cullFace(gl.BACK);
+  gl.bindVertexArray(vao.tile);gl.bindBuffer(gl.ARRAY_BUFFER,buf.inst);gl.bufferSubData(gl.ARRAY_BUFFER,0,inst);gl.drawElementsInstanced(gl.TRIANGLES,buf.n,gl.UNSIGNED_SHORT,0,Math.min(MAX,tiles.length));gl.disable(gl.CULL_FACE);
+  if(live&&wxp)wxp.draw(common,tiles.filter(x=>x.wx&&!(x.wait>0&&x.z<-20)).map(x=>({x:x.x,y:x.y,hw:cellHalf[0],hh:cellHalf[1],z:pose(x).zc+(x.flip?Math.sin(Math.abs(x.flip))*15:0),half:Math.max(1.2,x.half),flip:x.flip,
+    show:x.show*(x.dimmed?.30:1)*Math.max(0,Math.min(1,(Math.cos(x.flip)-.05)*4)),grow:x.grow,seed:x.seed,today:x.today,kind:x.kind,wx:x.wx})),{day:1-sky.night,still:still(),wide:document.documentElement.lang==='id',moon:moonNow()});
   if(segs.length){
     const d=new Float32Array(MAX*8);let n=0;
     for(const s of segs){const own=tiles.slice(s.from,s.to+1);if(own.some(x=>x.flip||x.wait>0||Math.abs(x.z)>4))continue;
@@ -349,7 +350,7 @@ function loop(now){
   raf=0;if(!gl||!host||!host.isConnected||blocked())return;
   // A phone that cannot keep up loses resolution first, then the layers inside the glass, then idle motion.
   if(prevTick&&now-prevTick<400){ema+=(now-prevTick-ema)*.05;slow=ema>38?slow+1:0;if(slow>70&&level<3&&!root.MyShiftBoard?.hold){level++;slow=0;ema=20}}prevTick=now;
-  const dt=Math.min(.05,(now-last)/1000||.016),gap=moving?0:low()||level>1?64:32;
+  const dt=Math.min(.05,(now-last)/1000||.016),gap=moving?0:low()||level>1?64:live&&!level?15:32; // falling rain needs every frame it can get
   if(now-last>=gap-2){readSky(now);moving=step(dt,now);draw(now);last=now}
   if((still()||level>2)&&!moving)return;
   raf=requestAnimationFrame(loop);
@@ -383,7 +384,7 @@ root.MyShiftBoard={
   drag(dx){cam.drag=Math.max(-150,Math.min(150,dx));moving=true;kick()},
   release(){if(cam.drag){cam.vdrag=cam.drag*.08;cam.drag=0;moving=true;kick()}},
   touch(key,amp=1){const x=tiles.find(v=>v.key===key);if(!x||still())return;rip[ripAt=(ripAt+1)%4]={x:x.x,y:x.y,t:0,a:amp};x.press=1;moving=true;kick()},
-  state:()=>({gl:!!gl,failed,level,ema:Math.round(ema),tiles:tiles.length,unseen:tiles.filter(x=>x.wait>0&&x.z<-20).length,page,cam:{...cam},sky:{...sky},canvas:cv?[cv.width,cv.height]:null}),
+  state:()=>({gl:!!gl,failed,level,ema:Math.round(ema),tiles:tiles.length,weather:live,windows:!!wxp?.ready,unseen:tiles.filter(x=>x.wait>0&&x.z<-20).length,page,cam:{...cam},sky:{...sky},canvas:cv?[cv.width,cv.height]:null}),
   _sky(o){Object.assign(sky,o);sky.at=1e12}
 };
 attach();

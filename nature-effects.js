@@ -36,6 +36,22 @@
     if(temp<=10)return 'cold';
     return code>=2?'cloud':'clear';
   }
+  /* 班表上每一天那格要演什麼。未來的日子給那天的預報，今天給現在的實況（lo、hi 都傳現在的氣溫）。
+     寒冷分三級，門檻用氣象署分冷空氣強弱的 14／12／10 度（大陸冷氣團、強烈大陸冷氣團、寒流），高溫從高溫資訊的 36 度起，
+     強風用陸上強風特報的平均 6 級（39 km/h）或陣風 8 級（62 km/h）。回傳的 v 就是 v4/board-wx.js 要的九個數字。 */
+  function dayScene(d){
+    if(!d||!known(d.code))return null;
+    const num=v=>known(v)?Number(v):null,code=Number(d.code),lo=num(d.lo),hi=num(d.hi),mm=num(d.rain)||0,wind=num(d.wind)||0,gust=num(d.gust)||0,dir=num(d.dir);
+    const snow=(code>=71&&code<=77)||code===85||code===86,fog=code===45||code===48,wet=code>=51&&!snow,storm=code>=95,hail=code===96||code===99;
+    let rain=!wet?0:hail||[65,67,82].includes(code)?1:storm?.88:[51,53].includes(code)?.34:[61,66,80].includes(code)?.58:.74;
+    if(wet&&mm>=80)rain=1;else if(wet&&mm>=40)rain=Math.max(rain,.86); // 大雨、豪雨的日雨量
+    const sky=storm||rain>=.86?4:wet||snow||fog||code>=3?3:clamp(Math.round(code),0,2);
+    const cold=lo===null?0:lo<=10?1:lo<=12?.68:lo<=14?.36:0,heat=hi===null?0:hi>=38?1:hi>=36?.7:0,blow=wind>=39||gust>=62?1:wind>=29||gust>=50?.5:0;
+    const slant=clamp((dir===null?-.5:-Math.sin(dir*Math.PI/180))*Math.max(wind,blow*34)/46,-.62,.62);
+    const kind=hail?'hail':storm?'storm':wet?(rain>=.86?'heavy':rain<.5?'drizzle':'rain'):snow?'snow':fog?'fog':cold?'cold':heat?'heat':blow===1?'wind':code>=2?'cloud':'clear';
+    const r=v=>Math.round(v*100)/100;
+    return {kind,cold:cold===1?3:cold>.5?2:cold?1:0,heat:heat===1?2:heat?1:0,wind:blow===1,rain,v:[sky,r(rain),r(slant),blow,cold,heat,snow?.8:0,(storm?1:0)+(hail?2:0)+(fog?4:0),d.night?1:0]};
+  }
   // NOAA fractional-year solar position (elevation + azimuth, degrees).
   function solarPosition(stamp,lat,lon){
     if(!known(lat)||!known(lon)||Math.abs(lat)>90||Math.abs(lon)>180)return null;
@@ -97,7 +113,7 @@
     const nd=Math.round(clamp(.4+.21/Math.max(.02,sky.hi),.62,1)*100)/100,edge=part(0,1).c,gray=luma(edge),bar='#'+edge.map(v=>Math.round(clamp((gray+(v-gray)*1.15)*nd,0,255)).toString(16).padStart(2,'0')).join('');
     return{bar,sky:dark(sky),land:dark(land),bright:Math.round(hi*100)/100,gb:Math.round(clamp(.54/Math.max(.02,hi),.55,1.2)*100)/100,nd};
   }
-  root.NatureEffects={classify,solarPosition,moonPhase,visualState,windTransport,ambient,create:function(){
+  root.NatureEffects={classify,dayScene,solarPosition,moonPhase,visualState,windTransport,ambient,create:function(){
     let canvas,sky,ctx,bg,w=0,h=0,raf=0,last=0,time=0,frameCount=0,accum=0,dprFx=1,dprSky=1;
     let details={},weatherState=visualState(null),solar=null;
     let flow=windTransport(null,0,0),lastScene='',lastHud='',lastEvidence='',lastEvidenceNode=null;
@@ -122,7 +138,7 @@
     const glassMode=()=>{if(typeof document!=='undefined'&&document.documentElement.classList)document.documentElement.classList.toggle('glass-lite',glassLite||effLevel()==='subtle')};
     /* 背後實景的小色塊（48 像素）：面板和不透明玻璃拿它當底，顏色就和眼前的風景一致，不用再即時模糊 */
     let swatchAt=-1e9,swatchKey='',swCv=null;
-    let barColor='';const paintAmbient=q=>{const S=typeof document!=='undefined'&&document.documentElement&&document.documentElement.style;if(!S||!S.setProperty||!q||!/^#[0-9a-f]{6}$/.test(q.sky)||!/^#[0-9a-f]{6}$/.test(q.land)||!(q.gb>0))return;S.setProperty('--amb',q.sky);S.setProperty('--land',q.land);S.setProperty('--gb',String(q.gb));S.setProperty('--nd',String(q.v===2&&q.nd||.68));if(/^#[0-9a-f]{6}$/.test(q.bar||''))barColor=q.bar};
+    let barColor='',barDim=.68;const paintAmbient=q=>{const S=typeof document!=='undefined'&&document.documentElement&&document.documentElement.style;if(!S||!S.setProperty||!q||!/^#[0-9a-f]{6}$/.test(q.sky)||!/^#[0-9a-f]{6}$/.test(q.land)||!(q.gb>0))return;S.setProperty('--amb',q.sky);S.setProperty('--land',q.land);S.setProperty('--gb',String(q.gb));S.setProperty('--nd',String(q.v===2&&q.nd||.68));if(/^#[0-9a-f]{6}$/.test(q.bar||''))barColor=q.bar;barDim=q.v===2&&q.nd||.68};
     let amb='';try{amb=localStorage.getItem('myshift.amb')||'';paintAmbient(JSON.parse(amb||'null'))}catch(e){} // 先用上次的顏色，畫面不會一打開就變色
     /* 眼前實景的小樣：整個畫面縮成 9×16 取顏色（ambient），再放大成 48×86 給面板當底。
        staged＝拖著太陽或時間軸在看別的時刻：只更新玻璃和減光鏡，不存起來，放開後馬上換回現在的顏色 */
@@ -579,7 +595,10 @@
     function syncChrome(phase,m){
       const meta=document.querySelector('meta[name="theme-color"]');if(!meta)return;
       const stormy=['storm','typhoon','hail','heavy'].includes(m),c=barColor||(phase==='night'?'#0a1726':phase==='golden'||phase==='dusk'?'#5d5266':stormy?'#3c4a57':['rain','drizzle','fog','cloud'].includes(m)?'#7d8b96':'#6e9cc0');
-      document.documentElement.dataset.sceneChrome='1';if(meta.getAttribute('content')!==c)meta.setAttribute('content',c);
+      // The page darkens the sky behind its header; the bar has to be darkened by the same amount: the calendar one step more (--g-nd2), light glass not at all.
+      const lite=document.documentElement.classList.contains('glass-lite'),k=!barColor?1:lite?1/barDim:document.querySelector('.app-shell[data-screen=calendar]')?.83:1;
+      const tone=k===1?c:'#'+[1,3,5].map(i=>Math.round(clamp(parseInt(c.slice(i,i+2),16)*k,0,255)).toString(16).padStart(2,'0')).join('');
+      document.documentElement.dataset.sceneChrome='1';if(meta.getAttribute('content')!==tone)meta.setAttribute('content',tone);
     }
     function onBackground(fn){const fc=ctx,fd=dprFx;ctx=bg;dprFx=dprSky;try{fn()}finally{ctx=fc;dprFx=fd;bg.setTransform(dprSky,0,0,dprSky,0,0);bg.globalAlpha=1}}
     // Adaptive budget: a slow phone drops to a lighter density for the session instead of freezing.

@@ -18,6 +18,8 @@ const paths=['index.html',
   ...['clear','fair','cloud','gray','storm','gold','glow','dusk'].map(key=>'images/scene/sky/'+key+'.webp?v='+scene),
   // Real stars, the moon and the list of films and calls.
   'images/scene/stars.json?v='+heaven,'images/scene/moon.webp?v='+heaven,'wild/index.json?v='+wild,'images/scene/bolts.webp?v='+bolt,
+  // The pictures behind the weather on each calendar block carry the version of the script that draws them.
+  'images/scene/cells.webp?v='+/v4\/board-wx\.js\?v=(\d+)/.exec(html)[1],
   'manifest.json','icons/icon-192x192.png','icons/icon-512x512.png','icons/icon-apple.png'];
 const entries=paths.map(asset=>({path:asset,sha256:crypto.createHash('sha256').update(fs.readFileSync(path.join(root,asset.split('?')[0]))).digest('hex')}));
 const sw=path.join(root,'sw.js'),source=fs.readFileSync(sw,'utf8');

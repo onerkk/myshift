@@ -25,8 +25,8 @@ test('first screen: the scene stays free, and dragging it or the sun is possible
 });
 test('type: every font file named by type.css exists, is in the offline list, and carries the same version as its builder',()=>{
   const css=read('v4/type.css'),V=/^V='(\d+)'/m.exec(read('scripts/fonts/build.py'))[1],files=[...css.matchAll(/url\(\.\.\/(fonts\/[a-z-]+\.woff2)\?v=(\d+)\)/g)];
-  assert.deepEqual(files.map(m=>m[1]).sort(),['fonts/figures.woff2','fonts/num.woff2','fonts/serif-core.woff2','fonts/serif-more.woff2','fonts/serif-wild.woff2']);
-  const sw=read('sw.js');for(const [,f,v] of files){assert.equal(v,V);assert.ok(fs.existsSync(path.join(root,f)),f);assert.equal(sw.includes(`"${f}?v=${v}"`),!f.includes('wild'),f+': all but the species names are kept offline')}
+  assert.deepEqual(files.map(m=>m[1]).sort(),['fonts/figures.woff2','fonts/num.woff2','fonts/serif-admin.woff2','fonts/serif-core.woff2','fonts/serif-more.woff2','fonts/serif-wild.woff2']);
+  const sw=read('sw.js');for(const [,f,v] of files){assert.equal(v,V);assert.ok(fs.existsSync(path.join(root,f)),f);assert.equal(sw.includes(`"${f}?v=${v}"`),!/wild|admin/.test(f),f+': all but the species names and the admin pages are kept offline')}
   assert.ok(files.every(([,f])=>fs.statSync(path.join(root,f)).size<300*1024),'small enough for a phone on mobile data');
   // the parts of the serif never overlap, or the phone would download two files for one word
   const sets=[...css.matchAll(/serif-(?:core|more|wild)[^}]*unicode-range:([^}]+)\}/g)].map(m=>{const o=new Set();for(const r of m[1].split(',')){const [a,b]=r.replace('U+','').split('-').map(x=>parseInt(x,16));for(let i=a;i<=(b||a);i++)o.add(i)}return o});

@@ -16,7 +16,7 @@ function page({worker=true,online=true,installing=null,open=false,typing=false,f
 const flush=()=>new Promise(r=>setImmediate(r));
 test('the version in the page, the worker and the release list agree',()=>{
   const v=/VERSION='(\d+)'/.exec(read('v4/update.js'))[1];assert.match(read('sw.js'),new RegExp("^const CACHE_NAME = 'myshift-v"+v+"';"));assert.ok(read('index.html').includes('./v4/update.js?v='+v+'"'));
-  const {U}=page();for(const n of U.NEWS){assert.ok(+n[0]<=+v,'nothing is announced before it is out');assert.ok(fs.existsSync(path.join(root,n[1])),n[1]);assert.ok(n[2]&&n[3]&&n[4]&&n[5]);assert.doesNotMatch(n[4]+n[5],/[\u4e00-\u9fff]/);assert.ok(['','wild','day','night','storm','ical','hour','share','tide'].includes(n[6]))}
+  const {U}=page();for(const n of U.NEWS){assert.ok(+n[0]<=+v,'nothing is announced before it is out');assert.ok(fs.existsSync(path.join(root,n[1])),n[1]);assert.ok(n[2]&&n[3]&&n[4]&&n[5]);assert.doesNotMatch(n[4]+n[5],/[\u4e00-\u9fff]/);assert.ok(['','wild','day','night','storm','ical','hour','share','tide','cal'].includes(n[6]))}
 });
 test('coming back to the app looks for a new version, but not more than once a minute',async()=>{
   const p=page();for(const f of p.on.visibilitychange)f();await flush();await flush();assert.equal(p.calls.update,1);
