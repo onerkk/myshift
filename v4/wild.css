@@ -13,6 +13,8 @@ html body.v4 .x-wild{display:block;position:relative;height:clamp(410px,124vw,54
 .wl-pill i,.wl-pillb i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--wl-g);animation:wl-beat 2.2s ease-out infinite}
 @keyframes wl-beat{0%{box-shadow:0 0 0 0 #7df3c2a6}70%,100%{box-shadow:0 0 0 9px #7df3c200}}
 .wl-ear{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 15px 0 12px;border-radius:22px;font-size:.92rem;font-weight:750;color:var(--wl-ink);background:linear-gradient(#c9ffe9,#7df3c2);border:1px solid #ffffffb3;box-shadow:inset 0 1px #fff,0 8px 18px -9px #000}
+/* 今天頁的卡片帶著 v4-root：skin.css 的「[class^=v4-] button{color:inherit;font:inherit}」會把字變成白色，淺綠底上看不見 */
+html body.v4 .x-wild .wl-ear{font-size:.92rem;font-weight:750;color:var(--wl-ink)}
 .wl-foot{position:absolute;left:0;right:0;bottom:0;padding:0 16px 12px}
 .wl-cap h3{margin:0;font-size:2.05rem;font-weight:800;line-height:1.16;letter-spacing:.01em;color:#fff;text-wrap:balance;text-shadow:0 2px 14px #000a}
 .wl-cap p{margin:5px 0 0;font-size:.95rem;line-height:1.4;color:#eef7fc}.wl-cap p b{color:var(--wl-g);font-size:1.08em}

@@ -90,7 +90,7 @@ html body.v4 .r-date .i3{flex:none}
 html body.v4.studio .r-hero h1.r-title{display:flex;align-items:baseline;flex-wrap:wrap;margin:3px 0 0 -2px;font-size:clamp(3.3rem,18.5vw,4.9rem);font-weight:600!important;line-height:1.08;letter-spacing:-.012em;color:#fff;background:none;-webkit-text-fill-color:currentColor;filter:none;text-shadow:0 2px 3px #0006,0 6px 30px #000a;font-variant-numeric:lining-nums}
 html body.v4 .r-title i{font-style:normal}html body.v4.studio .r-hero h1.r-title small{margin:0 .34em 0 .10em;font-size:.36em;font-weight:700;letter-spacing:.02em;color:#fff;opacity:.94}html body.v4.studio .r-hero h1.r-title small:last-child{margin-right:0}
 html body.v4.studio .r-hero h1.r-title.text{font-size:clamp(2.7rem,14.6vw,3.9rem);font-weight:700!important;letter-spacing:.02em;line-height:1.2}
-html body.v4 .r-lead{display:flex;flex-wrap:wrap;gap:0 10px;margin-top:3px;font-size:1rem;font-weight:550;color:#e8f0fc}html body.v4 .r-lead b{font-weight:700;color:color-mix(in srgb,var(--s) 52%,#fff);white-space:nowrap}
+html body.v4 .r-lead{display:flex;flex-wrap:wrap;gap:0 10px;margin-top:3px;font-size:1rem;font-weight:600;color:#f6f9fe}html body.v4 .r-lead b{font-weight:700;color:color-mix(in srgb,var(--s) 52%,#fff);white-space:nowrap}
 html body.v4 .r-path{position:relative;margin:4px calc(var(--margin)*-1) 0}
 html body.v4 .r-arc{position:relative;height:132px;touch-action:pan-y;cursor:grab;-webkit-user-select:none;user-select:none}html body.v4 .r-arc.held{cursor:grabbing}html body.v4 .r-arc canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 html body.studio .r-arc:focus-visible{outline-offset:-6px!important;border-radius:22px}
@@ -340,3 +340,4 @@ html body.v4.studio :is(.app-shell,#mr) .day-stage .v4-chip.tone-wx{background:l
  /* translate／scale 不用 transform：skin.css 有些卡片寫了 transform:none!important，會蓋過動畫 */
  @keyframes page-in{from{translate:var(--from,0) 14px;scale:.98}}
 }
+html body.v4.studio .x-skies button b{text-shadow:0 0 3px #08182eb3,0 1px 3px #08182ecc}html body.v4.studio .x-skies .is-light{box-shadow:inset 0 -46px 34px -22px #0b2a4d99,inset 0 1px 0 #ffffff66}
