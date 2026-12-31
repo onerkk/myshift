@@ -5,20 +5,38 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="theme-color" content="#0c192c">
+  <meta name="theme-color" content="#071619">
   <link rel="manifest" href="./manifest.json">
   <link rel="apple-touch-icon" href="./icons/icon-apple.png">
   <title>我的班表｜My Shift</title>
   <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
-  <!-- The original opening can paint before any stylesheet or SDK arrives.
-       All complete stylesheets still apply before the application renders. -->
+  <!-- 開場。這一段寫在頁面裡，任何樣式或程式到手之前就畫得出來：
+       上次離開時的實景（或此刻的天色）先對焦，實景活過來，太陽走到現在的位置，字再換成今天的班。後半段在 v4/opening.js -->
   <style>
-    body{margin:0;font:400 1rem/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;-webkit-font-smoothing:antialiased}
+    @font-face{font-family:"MS Open";font-display:block;src:url(data:font/woff2;base64,d09GMk9UVE8AAAWsAAkAAAAABzwAAAVpAAIAgwAAAAAAAAAAAAAAAAAAAAAAAAAADYpbBmAATAE2AiQDDAQGBQYHIBuYBiCOw3QbL5dkMrnKW/APXO79f2PpyOqAjwKbQycmMi2kTAML7P7+2/Q3kJUYjTGzxEQq6qQeUcEspKoxq0FqYl9P7tJTOTqVY6+xx2AwgkG+y9ydNDbQXIL1CnbjporVWpGCeq1vU8Q6xhgIlbacFj0S7GIRGpOMbGdn5GYs4GdvSZswfcbWzMBwK2C9Qgxjzzi0mDsxjkaME4txZjO2xn8a/hx1MEt3IDl4m7mzI0b319wNjYxDY+aeDniiuQe6aoUlMiI4G4qaD+ij35TwpqFhYWkagbs0ysQuPvsCTANcMGjWrG+Qi3LLLn/NiGaACAcp0qQ4LX1D0I366y654DJ9rksez5j0lXbgAVwTuZVpG/kZx8GfysFgfEv7sW1EGIgh+utgkTERKJgVwLZiG1w4hrWGE9zqOrxzQ9cM8XzqR/J3tBR2DVNwbogbuwBik8F+nbCCvid+JLunpCAYCkhpOo4yIIrwKYmtWFV/DhxohUAhE6mQt56GWWR5fW1xDrAlLU7lpK56b7m2SFMs2dGWRiGeYpf+qR2qIO8dvXhgeG+TioaJ23HkhmaQaiD3ufWFTA6PiHefK6mgEdXz7cLTW9TxpT2rRjcM85/x+4Y02oZDm/R7UAxdKSham7W4JJNXVVzbUqLacHhrZ1a/7urAzRPX9zXIJWIFuF+jCxdkzds6P/9S+c3qexQ6QqgVIoXAeXXnhHMtdjOScLAhal41f2j9eEAoVbYqIaCdbvXElbCBC1PRZKJbelJ+RHa0cnebUt42QTBFMo3iGFiGq1zw0OC/WOQOsrKXP5TQVdlAa7e0r5WsobKPrO9tsds4E69CGmRLqBQiRZtzWtd0fYvd/DgcigjTFSjQuJbf6QccJRaXr63Mqh8BHq0UyhVCNXJ8+uPGlYFGBQ0OfBy1fSEVUoFM4CzIb81rKjiV1qfWnKqEaYsgGuLAVFZFo72IfRmlt6ESCj0hDwik8jY1hYrF3DnROCwhpBn4d3gSOGLjDQBMamswyYRabgq6rW/mrQ0LffFcBIggVO00vXPhpZ7l0XgteoI4wnR996SxX4zDHGZWcqvrehd2x4km8v4LQ0ZoBwy8piAU/cOF6G68YUF1fM1iqo4A9jD+u7GDHOk9oHK+jwISO8juc/ukrc7MZ3KXSC2RyCjAXh/m4hHEse6eMwdOUXtVEq3IeR1M4UIrBKBWEo4YowBohwCC0RlWcSF0KAsCF0LUIneesga/phu7O/qaQrOIWvhcBSvStlBVVdWNRfbZk0TClc7NZSNV3SUdRTxtsSiDb3djoL3zpLPukhrNkDDe+wRKiVTm+oWeOR2HMGJXV0ePtp/a26yUCZUUh/lseMGFUDUO1vB9rjffAwtGvdfsBZNfTpWPvkekuoE1GIPvJHEF/WHfq6MPOylwIAtrq1ZlOj0GU4lIKhHLecj23j93L3Q3KOmU/NT8mSUUyiLHekYHO0fPQgvCwA9NShbrTwzoD7Wqabed/p1JN54eet6lO7q3QSYSy8DuHZ2+au7EhQtXjPKvZD2lGBNC8wTrerzSOzMahwJkgs74im7smqLz5sYzuHDEQu+XFB705sRAc9Er4qBwmlzBwSwjUxvGxdxL4IAvsmZcy08stf75ifuz1BYLguesUSwCf1hLMZglno5Yq4gVm8RIlHLWaDVnCtZcrRo3szP/NkJ4N3LiZAUdCesJR0MMMUzQLAkQsiHDb+SkGF+tcn7k1zZu/vsXo3qo49/Kbaoo0GKCAB7GvJskgbZrxiX8R7HZnzEMfho8iy2/LOCrWTrJEWcC7AjqkT9vveIrQH5PwFeNkC4QbmRAnym94hoizMcE17qujxYC) format("woff2")}
+    @font-face{font-family:"MS Num";font-weight:400 800;font-display:swap;src:url(./fonts/num.woff2?v=480) format("woff2");unicode-range:U+20-7E}
+    @font-face{font-family:"MS Figures";font-weight:400 700;font-display:swap;src:url(./fonts/figures.woff2?v=480) format("woff2")}
+    body{margin:0;background:#071619;font:400 1rem/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;-webkit-font-smoothing:antialiased}
     #splash,#splash *{box-sizing:border-box;margin:0;padding:0}
-    #splash{position:fixed;inset:0;z-index:10000;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(150deg,#263f65,#10243e);color:#fff;pointer-events:none}
-    #splash img{width:74px;height:74px;border-radius:22px;border:1px solid #a6c4ea5c;box-shadow:inset 0 1px 0 #fff8,0 4px 0 #0b1930,0 15px 30px #07152a70}
-    #splash h1{font-size:1.625rem;margin-top:21px;letter-spacing:-.025em}
-    #splash p{font-size:.8125rem;color:#c3d4e8;margin-top:5px;letter-spacing:.07em}
+    #splash{position:fixed;inset:0;z-index:10000;overflow:hidden;color:#fff;pointer-events:none;-webkit-user-select:none;user-select:none}
+    #splash:not(.out)~:not(canvas){visibility:hidden}
+    #splash>*{position:absolute}
+    #splash .o-bg{inset:0;overflow:hidden;background:linear-gradient(180deg,var(--o1,#0d1a3a),var(--o2,#24345f) 48%,var(--o3,#4a4c6c) 82%);animation:o-dawn .55s ease-out both;transition:opacity .75s ease-in-out}
+    #splash .o-bg::before{content:"";position:absolute;inset:-5%;background:var(--o-pic,none) center/cover no-repeat;animation:o-focus 1.5s cubic-bezier(.2,.7,.2,1) both}
+    #splash.lit .o-bg{opacity:0}
+    #splash .o-nd{left:0;right:0;top:-11px;height:470px;background:linear-gradient(180deg,#0713249e 55%,#07132400)}
+    #splash img{left:15px;top:calc(9px + env(safe-area-inset-top,0px));width:42px;height:42px;animation:o-rise .8s cubic-bezier(.2,.8,.2,1) .05s both;filter:drop-shadow(0 5px 9px #000a)}
+    #splash :is(time,h1,p){left:17px;white-space:nowrap;text-shadow:0 0 2px #08111f8c,0 1px 3px #08111fb3,0 0 18px #08111f8c}
+    #splash time{display:flex;gap:9px;top:calc(93px + env(safe-area-inset-top,0px));font:600 .98rem/1.65 "MS Num","Noto Sans TC","PingFang TC",sans-serif;color:#f2f7ff;animation:o-rise .7s cubic-bezier(.2,.8,.2,1) .12s both}
+    #splash time b{font-weight:700}
+    #splash h1{left:15px;top:calc(122px + env(safe-area-inset-top,0px));font:700 clamp(2.7rem,14.6vw,3.9rem)/1.2 "MS Open","MS Figures","Noto Serif TC","Songti TC",serif;letter-spacing:.02em;text-shadow:0 2px 3px #0006,0 6px 30px #000a}
+    #splash h1 span{display:inline-block;animation:o-rise .85s cubic-bezier(.2,.8,.2,1) calc(var(--n,0)*90ms + .16s) both}
+    #splash p{top:calc(188px + env(safe-area-inset-top,0px));font:600 1rem/1.55 "MS Num","Noto Sans TC","PingFang TC",sans-serif;color:#f6f9fe;letter-spacing:.02em;animation:o-rise .8s cubic-bezier(.2,.8,.2,1) .62s both}
+    @media(max-height:660px) and (orientation:portrait){#splash h1{font-size:clamp(2.4rem,12.6vw,3.3rem)}#splash p{top:calc(176px + env(safe-area-inset-top,0px))}}
+    @keyframes o-dawn{0%{opacity:0}}
+    @keyframes o-focus{0%{opacity:0;filter:blur(24px);transform:scale(1.12)}40%{opacity:1}100%{filter:blur(2px);transform:none}}
+    @keyframes o-rise{0%{opacity:0;filter:blur(10px);transform:translateY(14px)}}
+    @media(prefers-reduced-motion:reduce){#splash *,#splash *::before{animation:none!important;transition:none!important}}
   </style>
   <script>
     window.myshiftShellStartedAt=performance.now();
@@ -36,17 +54,17 @@
       if(p){p.textContent='連線中斷，點此重新載入';p.style.pointerEvents='auto';p.onclick=function(){location.reload()};}
     };
   </script>
-  <link rel="stylesheet" href="./base.css?v=463" data-shell-style media="print" onload="myshiftStyleLoaded(this)" onerror="myshiftStyleFailed()">
+  <link rel="stylesheet" href="./base.css?v=484" data-shell-style media="print" onload="myshiftStyleLoaded(this)" onerror="myshiftStyleFailed()">
   <link rel="stylesheet" href="./v4/skin.css?v=480" data-shell-style media="print" onload="myshiftStyleLoaded(this)" onerror="myshiftStyleFailed()">
-  <link rel="stylesheet" href="./v4/studio.css?v=480" data-shell-style media="print" onload="myshiftStyleLoaded(this)" onerror="myshiftStyleFailed()">
+  <link rel="stylesheet" href="./v4/studio.css?v=484" data-shell-style media="print" onload="myshiftStyleLoaded(this)" onerror="myshiftStyleFailed()">
   <link rel="stylesheet" href="./v4/calendar-studio.css?v=480" data-shell-style media="print" onload="myshiftStyleLoaded(this)" onerror="myshiftStyleFailed()">
   <link rel="stylesheet" href="./v4/details-studio.css?v=481" data-shell-style media="print" onload="myshiftStyleLoaded(this)" onerror="myshiftStyleFailed()">
   <link rel="stylesheet" href="./v4/panels-studio.css?v=481" data-shell-style media="print" onload="myshiftStyleLoaded(this)" onerror="myshiftStyleFailed()">
   <link rel="stylesheet" href="./v4/pages-studio.css?v=481" data-shell-style media="print" onload="myshiftStyleLoaded(this)" onerror="myshiftStyleFailed()">
   <link rel="stylesheet" href="./v4/diorama.css?v=481" data-shell-style media="print" onload="myshiftStyleLoaded(this)" onerror="myshiftStyleFailed()">
-  <link rel="stylesheet" href="./v4/wild.css?v=483" data-shell-style media="print" onload="myshiftStyleLoaded(this)" onerror="myshiftStyleFailed()">
+  <link rel="stylesheet" href="./v4/wild.css?v=484" data-shell-style media="print" onload="myshiftStyleLoaded(this)" onerror="myshiftStyleFailed()">
   <link rel="stylesheet" href="./v4/type.css?v=480" data-shell-style media="print" onload="myshiftStyleLoaded(this)" onerror="myshiftStyleFailed()">
-  <link rel="stylesheet" href="./v4/real.css?v=483" data-shell-style media="print" onload="myshiftStyleLoaded(this)" onerror="myshiftStyleFailed()">
+  <link rel="stylesheet" href="./v4/real.css?v=484" data-shell-style media="print" onload="myshiftStyleLoaded(this)" onerror="myshiftStyleFailed()">
   <!-- Same official Firebase SDK bytes; available with the site and offline. -->
   <script defer src="./vendor/firebase/10.12.0/firebase-app-compat.js"></script>
   <script defer src="./vendor/firebase/10.12.0/firebase-auth-compat.js"></script>
@@ -56,8 +74,8 @@
   <script defer src="./weather-data.js?v=466"></script>
   <script defer src="./payroll.js?v=457"></script>
   <script defer src="./nature-context.js?v=469"></script>
-  <script defer src="./sky-gl.js?v=476"></script>
-  <script defer src="./nature-effects.js?v=481"></script>
+  <script defer src="./sky-gl.js?v=484"></script>
+  <script defer src="./nature-effects.js?v=484"></script>
   <script defer src="./nature-audio.js?v=474"></script>
   <script defer src="./config-sync.js?v=325-night-auto"></script>
   <script defer src="./schedule-experience.js?v=460"></script>
@@ -67,7 +85,7 @@
   <script defer src="./ui-effects.js?v=482"></script>
   <script defer src="./v4/icons3d.js?v=480"></script>
   <script defer src="./v4/orrery.js?v=480"></script>
-  <script defer src="./v4/arc.js?v=480"></script>
+  <script defer src="./v4/arc.js?v=484"></script>
   <script defer src="./v4/view.js?v=480"></script>
   <script defer src="./v4/today.js?v=480"></script>
   <script defer src="./v4/calendar.js?v=460"></script>
@@ -87,18 +105,36 @@
   <script defer src="./v4/bolt.js?v=474"></script>
   <script defer src="./v4/wild.js?v=474"></script>
   <script defer src="./v4/ical.js?v=474"></script>
-  <script defer src="./v4/update.js?v=483"></script>
+  <script defer src="./v4/update.js?v=484"></script>
   <script defer src="./v4/placemap.js?v=445"></script>
   <script defer src="./v4/finder.js?v=480"></script>
   <script defer src="./v4/salary.js?v=446"></script>
   <script defer src="./v4/leaves.js?v=460"></script>
-  <script defer src="./v4/weather.js?v=480"></script>
+  <script defer src="./v4/weather.js?v=484"></script>
   <script defer src="./v4/ribbon.js?v=472"></script>
   <script defer src="./v4/glance.js?v=458"></script>
   <script defer src="./v4/panels.js?v=480"></script>
+  <script defer src="./v4/opening.js?v=484"></script>
 </head>
 <body class="myshift-ui depth-v337 v4 studio">
-  <div id="splash"><img src="./icons/icon-192x192.png" alt=""><h1>我的班表</h1><p>My Shift</p></div>
+  <div id="splash"><i class="o-bg"></i><i class="o-nd"></i><img src="./icons/icon-192x192.png" alt=""><time></time><h1><span>我</span><span style="--n:1">的</span><span style="--n:2">班</span><span style="--n:3">表</span></h1><p>My Shift</p></div>
+  <script>
+    /* 此刻的天色：用時間和上次的位置算太陽高度（簡式，誤差約 0.1 度），不等任何檔案 */
+    (function(){try{
+      var S=document.documentElement.style,sp=document.getElementById('splash'),o={},now=new Date(),z=1;try{o=JSON.parse(localStorage.getItem('myshift.open')||'{}')||{};z=(localStorage.getItem('sb_l')||'zh')!=='id'}catch(e){}
+      var r=Math.PI/180,la=(o.la||23.7)*r,lo=o.lo||121,t=now/864e5-10957.5,g=(357.529+.98560028*t)*r,l=(280.459+.98564736*t+1.915*Math.sin(g)+.02*Math.sin(2*g))*r,e=23.439*r,d=Math.asin(Math.sin(e)*Math.sin(l)),h=(280.46062+360.98564737*t+lo)*r-Math.atan2(Math.cos(e)*Math.sin(l),Math.cos(l)),
+        el=Math.asin(Math.sin(la)*Math.sin(d)+Math.cos(la)*Math.cos(d)*Math.cos(h))/r;
+      var T=[[-18,0x060b18,0x0c1730,0x16243a],[-9,0x0d1a3a,0x24345f,0x4a4c6c],[-3,0x22406e,0x6a6a8e,0xd08c64],[3,0x3f6fa6,0xa9b0b8,0xf0c08a],[14,0x3d7ab4,0x8db7d6,0xd9e2e2],[40,0x2f74b8,0x7fb3dc,0xd5e6ee]],i=0;while(i<4&&el>T[i+1][0])i++;
+      var k=Math.max(0,Math.min(1,(el-T[i][0])/(T[i+1][0]-T[i][0]))),mix=function(a,b){return'rgb('+[16,8,0].map(function(s){var x=a>>s&255,y=b>>s&255;return Math.round(x+(y-x)*k)})+')'};
+      for(var n=1;n<4;n++)S.setProperty('--o'+n,mix(T[i][n],T[i+1][n]));
+      document.querySelector('meta[name="theme-color"]').content='rgb('+mix(T[i][1],T[i+1][1]).match(/\d+/g).map(function(v){return Math.round(v*.66)})+')';
+      // 上次離開時的實景：天色差不多才用，白天的照片不會出現在半夜
+      if(o.img&&(Math.abs(el-o.el)<7||el>16&&o.el>16||el<-10&&o.el<-10))S.setProperty('--o-pic','url('+o.img+')');
+      var W=now.getDay();sp.querySelector('time').innerHTML='<b>'+(z?(now.getMonth()+1)+' 月 '+now.getDate()+' 日</b><span>週'+'日一二三四五六'[W]:now.getDate()+' '+['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'][now.getMonth()]+'</b><span>'+['Min','Sen','Sel','Rab','Kam','Jum','Sab'][W])+'</span>';
+      if(!z){sp.querySelector('h1').innerHTML='<span>Jadwal</span>';sp.querySelector('p').textContent='My Shift'}
+      if(o.geo&&o.geo.w===innerWidth)['img','time','h1','p'].forEach(function(q){var a=o.geo[q],s=a&&sp.querySelector(q).style;if(s){s.left=a[0]+'px';s.top=a[1]+'px';if(a[2])s.fontSize=a[2]+'px'}});
+    }catch(e){}})();
+  </script>
   <div id="app"></div>
   <div id="mr"></div>
 </body>

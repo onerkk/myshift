@@ -75,15 +75,17 @@ window.rainObsHtml=function(){
 window.wxAlertHtml=function(){
   if(S.step!=='cal')return'';
   // 同縣市別的鄉鎮才有的特報：天氣頁說明一下就好，不佔今天頁的位置，也不算進數量
-  const alerts=evaluateWxAlerts().filter(a=>!a.elsewhere||UI_TAB==='weather');if(!alerts.length)return'';const zh=lang==='zh',mine=alerts.filter(a=>!a.elsewhere).length;
+  const alerts=evaluateWxAlerts().filter(a=>!a.elsewhere||UI_TAB==='weather');if(!alerts.length)return'';const zh=lang==='zh',mine=alerts.filter(a=>!a.elsewhere).length,quiet=!mine; // 沒有一則是你這個鄉鎮的：收成一條，點開才看範圍和期限，不佔掉氣溫的位置
   const items=alerts.map(a=>{
     const level=['danger','warn','info'].includes(a.level)?a.level:'warn';
     // 每一項自成一塊，放不下就整塊換行，不留一條分隔線掛在行尾
     const detail=_limitText(String(a.detail||'').replace(/[📍⏰]/g,''),240).split(/\s*[｜|]\s*/).filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join(''),hue={'黃':'#ffd54a','橙':'#ff9d3c','紅':'#ff5a52','紫':'#b98cff'}[a.color];
     const badge=a.elsewhere?(zh?'同縣市':'Sekabupaten'):a.official?(a.regional?(zh?'縣市公告':'Tingkat kabupaten'):(zh?'官方警特報':'Resmi')):(a.realtimeObs?(zh?'測站實況':'Hasil ukur'):(a.officialForecast?(zh?'官方預報':'Prakiraan resmi'):(a.modelOnly?(zh?'模式參考':'Model'):'')));
     const more=a.bodyFull?`<details class="v4-alert-more"><summary>${zh?'查看官方說明':'Keterangan resmi (Mandarin)'}</summary><div>${esc(String(a.bodyFull).slice(0,700))}</div></details>`:'';
+    if(quiet)return `<details class="v4-alert lv-${level}"><summary><span class="v4-alert-ic" aria-hidden="true">${studioAlertVisual(a.id)}</span><strong>${hue?`<i class="hue" style="--c:${hue}"></i>`:''}${esc(a.title)}</strong>${badge?`<span class="v4-badge">${badge}</span>`:''}${uiIcon('chevron',16)}</summary><div class="v4-alert-copy"><p class="bits">${detail}</p>${more}</div></details>`;
     return `<article class="v4-alert lv-${level}"><div class="v4-alert-ic" aria-hidden="true">${studioAlertVisual(a.id)}</div><div class="v4-alert-copy"><div class="v4-alert-title"><strong>${hue?`<i class="hue" style="--c:${hue}"></i>`:''}${esc(a.title)}</strong>${badge?`<span class="v4-badge">${badge}</span>`:''}</div><p class="bits">${detail}</p>${more}</div></article>`;
   }).join('');
+  if(quiet)return `<div class="v4-root v4-slab v4-alerts quiet">${items}</div>`;
   return `<div class="v4-root v4-slab v4-alerts"><div class="v4-sec-head tight"><span class="v4-sec-ic">${obj('shield',40,studioIcon('shield',18))}</span><div><h2>${zh?'即時災防與天氣':'Bencana & cuaca'}</h2></div>${mine?`<span class="v4-sec-count">${mine}</span>`:''}</div>${items}</div>`;
 };
 

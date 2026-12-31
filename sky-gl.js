@@ -596,6 +596,6 @@ void main(){
     ggl.uniform1f(GU.uDay,Math.max(0,Math.min(1,(s.elevation+8)/20)));ggl.uniform1f(GU.uFog,fog);ggl.uniform1f(GU.uHeat,heat);ggl.uniform1f(GU.uCold,cold);
     ggl.disable(ggl.SCISSOR_TEST);ggl.clearColor(0,0,0,0);ggl.clear(ggl.COLOR_BUFFER_BIT);scissor(ggl,gcanvas);ggl.drawArrays(ggl.TRIANGLES,0,3);
   }
-  const api={ok:false,still,crop(a){part=a||null;drawn=false},init,resize,render,show,setMask,setScene,setSky,skyFor,light,theatre(on){if(theatre===!!on)return;theatre=!!on;resize(w,h,quality)},busy:()=>!!before||clock-have.swapAt<2.6,scene:()=>now,glassActive:()=>glassOn,canvas:()=>canvas,glassCanvas:()=>gcanvas,_debug:()=>({ok:api.ok,lost,failed,scale,size:canvas?[canvas.width,canvas.height]:null,glass:{on:glassOn,failed:gfailed,size:gcanvas?[gcanvas.width,gcanvas.height]:null}})};
+  const api={ok:false,still,crop(a){part=a||null;drawn=false},init,resize,render,show,setMask,setScene,setSky,skyFor,light,theatre(on){if(theatre===!!on)return;theatre=!!on;resize(w,h,quality)},busy:()=>!!before||clock-have.swapAt<2.6,fading:()=>!!before,scene:()=>now,glassActive:()=>glassOn,canvas:()=>canvas,glassCanvas:()=>gcanvas,_debug:()=>({ok:api.ok,lost,failed,scale,size:canvas?[canvas.width,canvas.height]:null,glass:{on:glassOn,failed:gfailed,size:gcanvas?[gcanvas.width,gcanvas.height]:null}})};
   root.SkyGL=api;
 })(window);

@@ -153,9 +153,6 @@ html body.studio .v4-guide select option{color:white;background:#142641}
 html body.studio .v4-guide footer button{border-radius:13px}
 html body.studio .v4-guide .guide-demo i svg{color:#09284c!important}
 html body.studio .v4-guide .guide-demo.hold small{color:#125440}
-html body.studio #splash{background:radial-gradient(ellipse at 50% 42%,#254771,#0a152e 57%,#050d1b)}
-html body.studio #splash img{border-radius:24%;box-shadow:0 4px 9px #051024ad,0 0 0 1px #e9fbff78,0 0 42px #6cbcff5e}
-html body.studio #splash p{letter-spacing:.2em;text-transform:uppercase;color:var(--ice)}
 html[data-compact] body.studio .shift-display{display:block;padding:0}
 html[data-compact] body.studio .v4-hero .v4-count{font-size:1.65rem}
 html[data-compact] body.studio .v4-hero .v4-count small{font-size:.51em}

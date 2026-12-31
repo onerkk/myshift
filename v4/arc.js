@@ -63,6 +63,10 @@ function draw(){
   const ms=clamp(sel??Date.now(),t0,t1),e=elev(ms),x=X(ms),y=Y(e),day=e>-3,B=horizon();
   for(const k of marks)if(Math.abs(k.mid-x)>k.w/2+20||y<B-24)text(c,k.s,k.x,k.y,{s:12,w:600,a:k.a,c:'rgba(255,226,182,.98)'}); // 字寫在白天那一側，夜裡的月亮不會壓到
   const l=c.createLinearGradient(0,Math.min(y,B),0,Math.max(y,B));l.addColorStop(0,'rgba(255,255,255,.75)');l.addColorStop(1,'rgba(255,255,255,.12)');c.fillStyle=l;c.fillRect(x-.5,Math.min(y,B),1,Math.abs(B-y));
+  orb(c,x,y,ms,day);
+}
+/* 太陽或月亮本體：c 用 CSS 像素 */
+function orb(c,x,y,ms,day){
   const R=day?36:28,g=c.createRadialGradient(x,y,0,x,y,R);g.addColorStop(0,day?'rgba(255,226,150,.85)':'rgba(210,222,255,.60)');g.addColorStop(.35,day?'rgba(255,200,100,.34)':'rgba(180,198,255,.22)');g.addColorStop(1,'rgba(255,200,100,0)');c.fillStyle=g;c.fillRect(x-R,y-R,R*2,R*2);
   if(day){if(sunOk)c.drawImage(sunPic,x-23,y-23,46,46);else{c.fillStyle='#fff1c2';c.beginPath();c.arc(x,y,12,0,7);c.fill()}}
   else{const Q=root.MyShiftHeaven,[la,lo_]=place(),m=Q&&Q.face?Q.face(ms,la,lo_,Math.round(26*dpr)):null;c.fillStyle='rgba(12,22,44,.9)';c.beginPath();c.arc(x,y,13.5,0,7);c.fill();if(m&&m.canvas)c.drawImage(m.canvas,x-13,y-13,26,26);else{c.fillStyle='rgba(226,235,252,.92)';c.beginPath();c.arc(x,y,12.5,0,7);c.fill()}c.strokeStyle='rgba(255,255,255,.55)';c.lineWidth=1;c.beginPath();c.arc(x,y,13.5,0,7);c.stroke()}
@@ -92,7 +96,14 @@ function boxes(){
   if(!el||!el.isConnected||!bg)return[];const r=el.getBoundingClientRect(),q=(x,y,w,h)=>({left:r.left+x,top:r.top+y,width:w,height:h}),ms=clamp(sel??Date.now(),t0,t1);
   return[q(X(ms)-16,Y(elev(ms))-16,32,32),...marks.map(k=>q(k.mid-k.w/2,k.y-13,k.w,17)),...ends.map(([x,y])=>q(x-20,y-13,40,17))];
 }
-Object.assign(root.MyShiftArc,{attach,boxes,go:ms=>go(ms),home:()=>go(Date.now(),true),state:()=>({t0,t1,sel,W,H:Ht,key})});
+/* 開場用（v4/opening.js）：從這一天太陽上一次穿過地平線（或圖的左端）走到現在的路，和到了之後要停的那顆太陽或月亮。圖還沒載好就回 null */
+function film(){
+  if(!el||!el.isConnected||!bg||!W)return null;const now=clamp(Date.now(),t0,t1),e=elev(now),day=e>-3;if(day&&!sunOk)return null;
+  const from=crossings(t0,now,elev).reduce((a,k)=>Math.max(a,k.ms),t0),pts=[],n=30;for(let i=0;i<=n;i++){const t=mix(from,now,i/n);pts.push([X(t),Y(elev(t))])}
+  const q=document.createElement('canvas');q.width=q.height=Math.round(92*dpr);const g=q.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);orb(g,46,46,now,day);
+  return{rect:el.getBoundingClientRect(),bg,live:cv,pts,orb:q,W,H:Ht};
+}
+Object.assign(root.MyShiftArc,{attach,boxes,film,go:ms=>go(ms),home:()=>go(Date.now(),true),state:()=>({t0,t1,sel,W,H:Ht,key})});
 const app=document.getElementById('app');if(app&&root.MutationObserver)new MutationObserver(attach).observe(app,{childList:true,subtree:true});
 root.addEventListener('resize',again);document.addEventListener('myshift:moon',again);attach();
 })(typeof window!=='undefined'?window:globalThis);

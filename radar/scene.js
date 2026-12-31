@@ -213,7 +213,7 @@ class View{
     if(this.fly_){const f=this.fly_;f.k=Math.min(1,f.k+dt/f.ms);const e=f.k<.5?4*f.k**3:1-Math.pow(-2*f.k+2,3)/2;for(const k of['x','z','tilt','az'])this.cam[k]=mix(f.f[k],f.t[k],e);this.cam.d=Math.exp(mix(Math.log(f.f.d),Math.log(f.t.d),e));this.dirty=true;this.moved++;if(f.k>=1){this.fly_=null;this.onrest&&this.onrest()}}
     else if(!this.touching&&(Math.abs(this.vel.x)+Math.abs(this.vel.z))>1e-7*this.cam.d){this.cam.x+=this.vel.x*dt;this.cam.z+=this.vel.z*dt;const k=Math.exp(-dt/210);this.vel.x*=k;this.vel.z*=k;if(Math.abs(this.vel.x)+Math.abs(this.vel.z)<4e-5*this.cam.d)this.vel.x=this.vel.z=0;this.limit()}
     // 靜止時的環境動態降到約 30 張／秒；減少動態時只在有變化才畫
-    this.idle=(this.idle||0)+dt;const busy=this.dirty||this.touching;if(!busy&&(this.reduce||this.idle<31))return;
+    this.idle=(this.idle||0)+dt;const busy=this.dirty||this.touching;if(!busy&&(this.reduce||this.quiet||this.idle<31))return;
     if(!this.reduce)this.clock+=Math.min(.1,this.idle/1000);this.idle=0;this.dirty=false;this.matrices();
     const t=performance.now();this.draw(dt);if(this.seen!==this.moved||this.ovDirty||this.show.path||(this.pin&&!this.reduce&&false)){this.seen=this.moved;this.ovDirty=false;this.overlay()}
     this.onframe&&this.onframe(performance.now()-t,dt);
@@ -329,7 +329,7 @@ class Scene extends View{
     gl.depthMask(true);gl.bindVertexArray(null);
     // 自動畫質：連續偏慢就降一級，不會自己升回去（避免來回跳）
     if(dt>40&&!this.fixed)this.slow+=dt>70?3:1;else this.slow=Math.max(0,this.slow-.5);
-    if(this.slow>50&&this.level>0){this.level--;this.slow=0;this.volume();this.maxDpr=[1.25,1.5,2,2.5][this.level];if(this.level<2)this.fieldTarget(768);this.vw=0;this.resize();this.matrices();this.draw(0)}
+    if(this.slow>50&&this.onslow&&this.onslow())this.slow=0;else if(this.slow>50&&this.level>0){this.level--;this.slow=0;this.volume();this.maxDpr=[1.25,1.5,2,2.5][this.level];if(this.level<2)this.fieldTarget(768);this.vw=0;this.resize();this.matrices();this.draw(0)}
   }
   heightAt(){return 0}
 }

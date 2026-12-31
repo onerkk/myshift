@@ -154,8 +154,6 @@ html.modal-open,body.modal-open{overflow:hidden}
 .myshift-ui .day .lun-mini{font-size:.75rem!important;line-height:1.25;max-width:100%;overflow:hidden;color:inherit;opacity:.85}
 .myshift-ui .alm-strip{font-size:.75rem;line-height:1.75;background:var(--amber-soft);color:var(--amber);border:1px solid #b48b4040;border-radius:10px;margin:0 2px 12px;padding:10px;min-height:44px}
 .myshift-ui .alm-box{background:var(--surface-2);border-color:var(--line);border-radius:15px;color:var(--ink)}.myshift-ui .alm-hd{background:var(--surface-3);color:var(--ink)}.myshift-ui .alm-row{border-color:var(--line)}.myshift-ui .alm-row .k,.myshift-ui .alm-row .v{color:var(--ink-2);font-size:.8125rem}.myshift-ui .alm-note,.myshift-ui .alm-god,.myshift-ui .alm-dirs{font-size:.75rem;line-height:1.7;color:var(--ink-2)}
-#splash{position:fixed;inset:0;z-index:10000;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(150deg,#263f65,#10243e);color:#fff;pointer-events:none}
-#splash img{width:74px;height:74px;border-radius:22px;border:1px solid #a6c4ea5c;box-shadow:inset 0 1px 0 #fff8,0 4px 0 #0b1930,0 15px 30px #07152a70}#splash h1{font-size:1.625rem;margin-top:21px;letter-spacing:-.025em}#splash p{font-size:.8125rem;color:#c3d4e8;margin-top:5px;letter-spacing:.07em}
 .sfx-btn{display:none!important}#wxfx{pointer-events:none;opacity:.22}
 html[data-theme="dark"] #wxfx{opacity:.16}
 html[data-theme="dark"] .day,html[data-theme="dark"] .insight-icon{box-shadow:inset 0 1px 0 #ffffff0b,0 2px 0 #00000028}

@@ -8,7 +8,7 @@ html body.v4.studio{
  --f-display:"MS Figures","MS Serif TC","Noto Serif TC","Songti TC","Source Han Serif TC",serif;
  --f-num:"MS Num","SF Pro Rounded","Roboto Flex","Roboto","Noto Sans TC",system-ui,sans-serif;--v4-num:var(--f-num);
  --g-tint:linear-gradient(178deg,color-mix(in srgb,var(--ink1) 36%,transparent),color-mix(in srgb,var(--ink1) 44%,transparent) 46%,color-mix(in srgb,var(--ink2) 58%,transparent));--g-deep:linear-gradient(178deg,color-mix(in srgb,var(--land1) 76%,transparent),color-mix(in srgb,var(--ink2) 88%,transparent));
- --g-blur:blur(20px) saturate(1.8) brightness(var(--gb,.7));--g-nd:brightness(var(--nd,.6)) saturate(1.15);--ex:var(--margin);--ey:60px;
+ --g-blur:blur(20px) saturate(1.8) brightness(var(--gb,.7));--g-nd:brightness(var(--nd,.68)) saturate(1.15);--g-nd2:brightness(calc(var(--nd,.68)*.83)) saturate(1.15);--ex:var(--margin);--ey:60px;
  --g-edge:inset 0 0 0 .6px #ffffff33,inset 0 1px .5px #ffffff73,inset 0 -1px .5px #ffffff1f;--g-drop:0 24px 44px -26px #000c,0 2px 10px -4px #0006;
  --g-key:linear-gradient(180deg,#ffffff24,#ffffff0f);--g-keyedge:inset 0 0 0 .6px #ffffff2b,inset 0 1px 0 #ffffff47;
  --g-sheet:linear-gradient(180deg,color-mix(in srgb,var(--land1) 80%,transparent),color-mix(in srgb,var(--ink1) 88%,transparent) 50%,color-mix(in srgb,var(--ink2) 94%,transparent));
@@ -17,7 +17,9 @@ html body.v4.studio{
  --hair:transparent;--panel:var(--g-deep);--x-glass:var(--g-deep);--x-lip:var(--g-edge);--x-drop:var(--g-drop);--edge:var(--g-edge),var(--g-drop);
 }
 html.glass-lite body.v4.studio{--g-tint:linear-gradient(178deg,color-mix(in srgb,var(--land1) 90%,transparent),color-mix(in srgb,var(--ink1) 93%,transparent) 52%,color-mix(in srgb,var(--ink2) 95%,transparent));--g-deep:linear-gradient(178deg,var(--land1),var(--ink2));--g-blur:none}
-html.glass-lite body.v4.studio{--g-glow:none;--g-nd:none}
+html.glass-lite body.v4.studio{--g-glow:none;--g-nd:none;--g-nd2:none}
+/* 減光鏡：日間與夜間外觀一樣深（base.css 舊規則在日間把它變成六成透明），亮度改變時慢慢過去 */
+html body.v4.studio .app-main>:is(.r-hero,.x-sky)::before,html body.v4 .v4-month[data-cal-mode]::before,html body.v4.studio .app-shell[data-screen]:is([data-screen=pay],[data-screen=more]) .app-main::before{opacity:1!important;transition:backdrop-filter .7s}
 html.glass-lite body.v4 :is(.app-main>.r-hero,.x-sky,.v4-month[data-cal-mode],.app-shell:is([data-screen=pay],[data-screen=more]) .app-main)::before{background:color-mix(in srgb,var(--sky1) 56%,transparent)!important}
 
 /* ── 字 ── */
@@ -129,7 +131,7 @@ html body.v4.studio .app-shell[data-screen]:is([data-screen=pay],[data-screen=mo
 html body.v4.studio .app-shell[data-screen]:is([data-screen=pay],[data-screen=more]) .app-main::before{content:"";position:absolute;z-index:-1;left:0;right:0;top:-64px;height:196px;pointer-events:none;background:none;-webkit-backdrop-filter:var(--g-nd);backdrop-filter:var(--g-nd);-webkit-mask-image:linear-gradient(180deg,#000 40%,transparent);mask-image:linear-gradient(180deg,#000 40%,transparent)}
 html body.v4.studio .app-main.screen-calendar>.v4-month[data-cal-mode]{--rowh:clamp(47px,calc((100svh - 466px)/var(--weeks)),80px)}
 html body.v4 .v4-month .v4-calhead{align-items:center;min-height:46px;padding-bottom:4px}html body.v4 .v4-month #cal-month-trigger{min-height:44px;padding-block:0;line-height:1}html body.v4 .v4-month #cal-month-trigger b{line-height:1.02}
-html body.v4 .v4-month[data-cal-mode]::before{display:block!important;opacity:1!important;inset:-90px -14px auto;height:260px;background:none;-webkit-backdrop-filter:var(--g-nd);backdrop-filter:var(--g-nd);-webkit-mask-image:linear-gradient(180deg,#000 78%,transparent);mask-image:linear-gradient(180deg,#000 78%,transparent)}
+html body.v4 .v4-month[data-cal-mode]::before{display:block!important;opacity:1!important;inset:-90px -14px auto;height:260px;background:none;-webkit-backdrop-filter:var(--g-nd2);backdrop-filter:var(--g-nd2);-webkit-mask-image:linear-gradient(180deg,#000 78%,transparent);mask-image:linear-gradient(180deg,#000 78%,transparent)}
 html body.v4 .v4-month #cal-month-trigger b{font-family:var(--f-display);font-size:2.5rem;font-weight:600;letter-spacing:-.01em;font-variant-numeric:lining-nums}html body.v4 .v4-month #cal-month-trigger b small{font-size:.52em;margin-left:5px}html body.v4 .v4-month #cal-month-trigger span{font-size:1.06rem;font-weight:550;color:#e6f1ff}
 html body.v4 .v4-month[data-cal-mode] .v4-calhead-nav{position:relative;isolation:isolate;gap:0;--gr:99px}
 html body.v4 .v4-month[data-cal-mode] .v4-calhead-nav button{min-height:44px;min-width:46px;border:0;border-radius:99px;background:none!important;box-shadow:none!important;color:#fff!important}
@@ -147,6 +149,7 @@ html.glass-lite body.v4 :is(.v4-month :is(.cal-content,.v4-calhead-nav),.day-sta
 html body.v4 .v4-month .v4-wk{background:none!important;padding:5px 12px 1px}html body.v4 .v4-month .v4-wk div{font-size:.8rem;font-weight:650;color:#e4eefb;text-shadow:0 1px 2px #0008}html body.v4 .v4-month .v4-wk div.we{color:#ffc9b8}
 html body.v4 .cal-board .v4-cell .c-num{font-family:var(--f-display);font-size:clamp(1.22rem,6cqi,1.6rem);font-weight:600;letter-spacing:-.02em;font-variant-numeric:lining-nums}html body.v4 .cal-board .v4-cell .c-num.dated{font-family:var(--f-num);font-weight:650}
 html body.v4 .cal-board .v4-cell:is(.we,.hol) .c-num{color:#ffdcd2}html body.v4 .cal-board .v4-cell .c-shift{font-weight:700;color:color-mix(in srgb,var(--s) 26%,#fff)}html body.v4 .cal-board .v4-cell:not(.today) :is(.c-num,.c-shift){text-shadow:0 0 2px #06101ea6,0 1px 3px #06101ecc}
+html body.v4 .v4-month[data-cal-mode=people] .cal-board .v4-cell:not(.today) .c-num{text-shadow:0 0 2px #140d04e6,0 0 5px #140d04b3,0 1px 3px #140d04}html body.v4 .cal-board .v4-cell:not(.today) .c-shift{text-shadow:0 0 2px #06101ef2,0 0 5px #06101eb3,0 1px 3px #06101e}
 html body.v4 .cal-board .v4-cell.today :is(.c-num,.c-shift,.lun-mini,.c-tags){color:#26344e!important;text-shadow:none}
 /* 物件站在磚的右下角、班別旁邊：日期整行留給數字，圖也能做大。第二件或「+N」縮小放右上角 */
 html:not(:lang(id)) body.v4 .cal-board .c-ico{align-content:space-between;margin:0 -2px -3px 0}html:not(:lang(id)) body.v4 .cal-board .c-ico.n1:not(.more){align-content:end}
@@ -167,6 +170,20 @@ html body.v4 .v4-hl-tile strong{font-family:var(--f-display);font-weight:700}
 /* ══ 天氣 ══ 數字寫在天空裡，底下留一段真的風景，再來是一片玻璃 */
 html body.v4.studio .app-shell[data-screen=weather] .app-main>.x-sky{overflow:visible;display:flex;flex-direction:column;min-height:clamp(480px,calc(100svh - 146px - var(--safe-top)),700px);padding:0;isolation:isolate;border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 html body.v4.studio .app-shell[data-screen=weather] .app-main>.x-sky::before{content:""!important;display:block!important;position:absolute;z-index:-1;left:calc(var(--margin)*-1);right:calc(var(--margin)*-1);top:-90px;height:400px;pointer-events:none;background:none;-webkit-backdrop-filter:var(--g-nd);backdrop-filter:var(--g-nd);-webkit-mask-image:linear-gradient(180deg,#000 62%,#0009 82%,transparent);mask-image:linear-gradient(180deg,#000 62%,#0009 82%,transparent)}
+/* 天空前面還有警特報時：卡片疊在減光鏡上面（不會被壓暗），減光鏡往上接到頁首；卡片很高時頁首另外補一塊 */
+html body.v4.studio .app-shell[data-screen=weather] .app-main>.v4-alerts{z-index:1}
+html body.v4.studio .app-shell[data-screen=weather] .app-main>.v4-alerts.quiet:not(:has(.v4-alert[open]))+.x-sky::before{top:-152px;height:462px}
+html body.v4.studio .app-shell[data-screen=weather] .app-main>.v4-alerts:is(:not(.quiet),:has(.v4-alert[open]))+.x-sky::before{top:-70px;height:380px;-webkit-mask-image:linear-gradient(180deg,transparent,#000 60px,#000 60%,#0009 82%,transparent);mask-image:linear-gradient(180deg,transparent,#000 60px,#000 60%,#0009 82%,transparent)}
+html body.v4.studio .app-shell[data-screen=weather] .app-main:is(:has(>.v4-alerts:not(.quiet)),:has(>.v4-alerts>.v4-alert[open])){position:relative;isolation:isolate}
+html body.v4.studio .app-shell[data-screen=weather] .app-main:is(:has(>.v4-alerts:not(.quiet)),:has(>.v4-alerts>.v4-alert[open]))::before{content:"";position:absolute;z-index:-1;left:calc(var(--margin)*-1);right:calc(var(--margin)*-1);top:-64px;height:130px;opacity:1!important;pointer-events:none;background:none;-webkit-backdrop-filter:var(--g-nd);backdrop-filter:var(--g-nd);-webkit-mask-image:linear-gradient(180deg,#000 45%,transparent);mask-image:linear-gradient(180deg,#000 45%,transparent)}
+/* 警特報：和其他卡片同一種玻璃，嚴重程度用卡片裡的光色表示 */
+html body.v4.studio .v4-alerts .v4-alert{border:0;border-radius:20px;background:var(--g-key);box-shadow:var(--g-keyedge),inset 0 0 44px -14px color-mix(in srgb,var(--a) 62%,transparent)}
+html body.v4.studio .v4-alerts .v4-alert strong{font-size:1rem;font-weight:700;color:#fff}html body.v4.studio .v4-alerts .v4-alert-copy p{font-size:.86rem;color:#e6eefa}html body.v4.studio .v4-alerts .v4-badge{border:0;color:#eef4fc;background:#ffffff24;box-shadow:inset 0 0 0 .6px #ffffff3d}
+html body.v4.studio .v4-alerts .v4-alert-more summary{min-height:44px;color:#d6e8ff}html body.v4.studio .v4-alerts .v4-alert-more div{border-radius:16px;background:#0000003d}
+html body.v4.studio .v4-alerts.quiet{padding:4px 6px!important}html body.v4.studio .v4-alerts.quiet .v4-alert{display:block;margin:0;padding:0;background:none;box-shadow:none}html body.v4.studio .v4-alerts.quiet .v4-alert+.v4-alert{border-top:.6px solid var(--g-line);border-radius:0}
+html body.v4 .v4-alerts.quiet summary{display:flex;align-items:center;gap:9px;min-height:50px;padding:0 10px 0 4px;list-style:none;cursor:pointer}html body.v4 .v4-alerts.quiet summary::-webkit-details-marker{display:none}html body.v4 .v4-alerts.quiet .v4-alert>summary strong{flex:1;min-width:0;font-size:.95rem;font-weight:650;line-height:1.3}
+html body.v4.studio .v4-alerts.quiet .v4-alert>summary .v4-alert-ic{width:40px;height:40px;background:none;box-shadow:none}html body.v4.studio .v4-alerts.quiet .v4-alert>summary .v4-alert-ic .i3{--is:38px!important}html body.v4 .v4-alerts.quiet .v4-alert>summary>svg{flex:none;opacity:.8;transform:rotate(90deg);transition:transform .25s}html body.v4 .v4-alerts.quiet .v4-alert[open]>summary>svg{transform:rotate(-90deg)}
+html body.v4 .v4-alerts.quiet .v4-alert-copy{padding:0 12px 10px 53px}
 html body.v4.studio .app-shell[data-screen][data-screen=weather] .sky-deck .local-sky{background:none!important}
 html body.v4.studio .app-shell[data-screen=weather] .sky-caption .ls-now{display:none}html body.v4.studio .app-shell[data-screen=weather] .sky-caption{align-content:center}html body.v4.studio .app-shell[data-screen=weather] .local-sky .ls-place strong{font-size:1.12rem;font-weight:700}
 html body.v4.studio .x-sky-main{align-items:flex-start;min-height:0;padding:14px 2px 0 4px}
@@ -250,7 +267,7 @@ html body.v4.studio :is(.app-shell,#mr,.wx-detail,#v4-dialog) .v4-btn.primary{bo
 }
 
 /* ══ 今日顯示（放在桌上、插著充電時看的那一頁）══ 錶面是一片玻璃，看得到後面的天色 */
-html body.v4 .x-gz::before{background:linear-gradient(180deg,transparent 40%,color-mix(in srgb,var(--ink2) 70%,transparent));-webkit-backdrop-filter:brightness(calc(var(--nd,.6) + .06)) saturate(1.15);backdrop-filter:brightness(calc(var(--nd,.6) + .06)) saturate(1.15)}
+html body.v4 .x-gz::before{background:linear-gradient(180deg,transparent 40%,color-mix(in srgb,var(--ink2) 70%,transparent));-webkit-backdrop-filter:brightness(calc(var(--nd,.68)*1.667 - .607)) saturate(1.15);backdrop-filter:brightness(calc(var(--nd,.68)*1.667 - .607)) saturate(1.15)}
 html body.v4.studio .x-gz-act :is(a,button){border:0;border-radius:99px;font-weight:650;background:var(--g-tint);-webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur);box-shadow:var(--g-edge),0 10px 20px -14px #000c}
 html body.v4 .x-gz-wx>b{font-family:var(--f-display);font-weight:500}
 html body.v4 .x-gz-time time{font-family:var(--f-display);font-weight:500;letter-spacing:-.025em;font-variant-numeric:lining-nums tabular-nums;text-shadow:0 2px 3px #0005,0 10px 34px #0009}
@@ -309,6 +326,7 @@ html body.v4 .x-vista :is(.r,.lights,.about){border:0;background:color-mix(in sr
 html body.v4 .x-vista .about{background:color-mix(in srgb,var(--ink1,#16243a) 72%,transparent)}
 html body.v4 .x-vista .lights [aria-pressed=true]{background:linear-gradient(180deg,#ffffff57,#ffffff24);box-shadow:inset 0 0 0 .7px #ffffff80,inset 0 1px 0 #ffffffbf}
 html.glass-lite body.v4 .x-vista :is(.r,.lights,.about){-webkit-backdrop-filter:none;backdrop-filter:none;background:color-mix(in srgb,var(--ink1,#16243a) 92%,transparent)}
+html body.v4 .x-upd>i{background:linear-gradient(90deg,#ffffff1f,#ffffff57)}html body.v4 .x-upd.done>i{background:none}html body.v4 .x-upd button{font-weight:700}
 html body.v4 .x-upd{border:0;background:var(--sheet-solid);box-shadow:inset 0 0 0 .6px #ffffff40,inset 0 1px 0 #ffffff66,0 18px 34px -16px #000d}
 html body.studio .v4-guide .guide-progress{background:var(--ink2,#0c1628)}html body.studio .v4-guide .guide-demo{border:0;background:var(--g-key),color-mix(in srgb,var(--ink2,#0c1628) 40%,transparent);box-shadow:var(--g-keyedge)}
 html body.v4 .tl-row:not(.today) .tl-date{border:0;background:linear-gradient(180deg,color-mix(in srgb,var(--s) 40%,#ffffff12),color-mix(in srgb,var(--s) 18%,#ffffff0a));box-shadow:inset 0 0 0 .7px color-mix(in srgb,var(--s) 60%,#ffffff40),inset 0 1px 0 #ffffff66}
@@ -334,10 +352,29 @@ html body.v4.studio :is(.app-shell,#mr) .day-stage .v4-chip.tone-wx{background:l
 /* ── 換頁 ── 卡片從你按的那一邊依序滑進來。只動位置、不動透明度：半透明的時候玻璃的模糊會整片消失，結束時再跳出來 */
 @media(prefers-reduced-motion:no-preference){
  html:not(.ui-still) body.v4.studio .app-shell[data-enter=r]{--from:46px}html:not(.ui-still) body.v4.studio .app-shell[data-enter=l]{--from:-46px}
- html:not(.ui-still) body.v4.studio .app-shell[data-enter] :is(.app-main>:not(.v4-month,.r-hero,.x-sky,.v4-pay),.v4-pay>*,.r-hero>:is(.r-path,.r-spot,.r-bar),.r-sky>*,.x-sky>.w-panel,.x-sky-main){animation:page-in .52s cubic-bezier(.16,.88,.22,1) calc(var(--k,0)*38ms) both!important}
- html:not(.ui-still) body.v4.studio .app-shell[data-enter] :is(.app-main,.v4-pay,.r-sky)>:nth-child(2){--k:1}html:not(.ui-still) body.v4.studio .app-shell[data-enter] :is(.app-main,.v4-pay,.r-sky)>:nth-child(3){--k:2}html:not(.ui-still) body.v4.studio .app-shell[data-enter] :is(.app-main,.v4-pay,.r-sky)>:nth-child(n+4){--k:3}
- html:not(.ui-still) body.v4.studio .app-shell[data-enter] .r-path{--k:3}html:not(.ui-still) body.v4.studio .app-shell[data-enter] :is(.r-spot,.w-panel){--k:4}html:not(.ui-still) body.v4.studio .app-shell[data-enter] .r-bar{--k:5}
+ html:not(.ui-still) body.v4.studio .app-shell:is([data-enter=l],[data-enter=r]) :is(.app-main>:not(.v4-month,.r-hero,.x-sky,.v4-pay),.v4-pay>*,.r-hero>:is(.r-path,.r-spot,.r-bar),.r-sky>*,.x-sky>.w-panel,.x-sky-main){animation:page-in .52s cubic-bezier(.16,.88,.22,1) calc(var(--k,0)*38ms) both!important}
+ html:not(.ui-still) body.v4.studio .app-shell:is([data-enter=l],[data-enter=r]) :is(.app-main,.v4-pay,.r-sky)>:nth-child(2){--k:1}html:not(.ui-still) body.v4.studio .app-shell:is([data-enter=l],[data-enter=r]) :is(.app-main,.v4-pay,.r-sky)>:nth-child(3){--k:2}html:not(.ui-still) body.v4.studio .app-shell:is([data-enter=l],[data-enter=r]) :is(.app-main,.v4-pay,.r-sky)>:nth-child(n+4){--k:3}
+ html:not(.ui-still) body.v4.studio .app-shell:is([data-enter=l],[data-enter=r]) .r-path{--k:3}html:not(.ui-still) body.v4.studio .app-shell:is([data-enter=l],[data-enter=r]) :is(.r-spot,.w-panel){--k:4}html:not(.ui-still) body.v4.studio .app-shell:is([data-enter=l],[data-enter=r]) .r-bar{--k:5}
  /* translate／scale 不用 transform：skin.css 有些卡片寫了 transform:none!important，會蓋過動畫 */
  @keyframes page-in{from{translate:var(--from,0) 14px;scale:.98}}
 }
+/* ── 開場 ── 字換成今天的班，卡片從畫面外滑進來（v4/opening.js）。沒有半透明過程：玻璃一直是玻璃 */
+html body.v4 #splash .o-nd{background:none;-webkit-backdrop-filter:var(--g-nd);backdrop-filter:var(--g-nd);-webkit-mask-image:linear-gradient(180deg,#000 66%,#000a 80%,transparent);mask-image:linear-gradient(180deg,#000 66%,#000a 80%,transparent)}
+html.glass-lite body.v4 #splash .o-nd{background:color-mix(in srgb,var(--sky1) 56%,transparent)}
+html body.v4 #splash .o-arc :is(canvas){position:absolute;left:0;top:0}html body.v4 #splash .o-arc>canvas:not(.o-orb){width:100%;height:100%}html body.v4 #splash .o-orb{width:92px;height:92px;will-change:transform}
+html body.v4 #splash.out :is(.o-arc,.o-nd){display:none}
+html body.v4 #splash.out .o-bg{opacity:0;transition-duration:.42s}
+html body.v4 #splash.out time{display:none}
+html body.v4 #splash.out :is(img,p,h1 span){animation:o-off .38s ease-in calc(var(--n,0)*24ms) both!important}
+@keyframes o-off{to{opacity:0;filter:blur(9px);translate:0 -10px}}
+@media(prefers-reduced-motion:no-preference){
+ html:not(.ui-still) body.v4.studio .app-shell[data-enter=open] :is(.r-title,.r-lead,.x-sky-main,.v4-calhead-nav){animation:o-in .62s cubic-bezier(.2,.8,.2,1) calc(130ms - var(--el,0)*1ms) both!important}
+ html:not(.ui-still) body.v4.studio .app-shell[data-enter=open] .r-lead{animation-delay:calc(250ms - var(--el,0)*1ms)!important}
+ html:not(.ui-still) body.v4.studio .app-shell[data-enter=open] .r-date em{animation:o-in .5s ease-out calc(330ms - var(--el,0)*1ms) both!important}
+ html:not(.ui-still) body.v4.studio .app-shell[data-enter=open] :is(.v4-top,.sky-caption){animation:o-drop .72s cubic-bezier(.16,.9,.2,1) calc(60ms - var(--el,0)*1ms) both!important}
+ html:not(.ui-still) body.v4.studio .app-shell[data-enter=open] :is(.r-spot,.r-bar,.v4-nav,.app-main>:not(.r-hero,.x-sky),.v4-pay>*){animation:o-up .86s cubic-bezier(.16,.92,.2,1) calc(var(--k,0)*70ms - var(--el,0)*1ms) both!important}
+ html:not(.ui-still) body.v4.studio .app-shell[data-enter=open] .r-spot{--k:1.4;--far:270px}html:not(.ui-still) body.v4.studio .app-shell[data-enter=open] .r-bar{--k:.7;--far:220px}html:not(.ui-still) body.v4.studio .app-shell[data-enter=open] .v4-nav{--k:0;--far:120px}
+ @keyframes o-in{0%{opacity:0;filter:blur(10px);translate:0 14px}}@keyframes o-drop{0%{translate:0 -92px}}@keyframes o-up{0%{translate:0 var(--far,300px)}}
+}
+
 html body.v4.studio .x-skies button b{text-shadow:0 0 3px #08182eb3,0 1px 3px #08182ecc}html body.v4.studio .x-skies .is-light{box-shadow:inset 0 -46px 34px -22px #0b2a4d99,inset 0 1px 0 #ffffff66}
