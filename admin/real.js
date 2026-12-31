@@ -1,9 +1,9 @@
-/* 管理後台的真實物件（v486），取代原本的人偶沙盤。
+/* 管理後台的真實物件（v487），取代原本的人偶沙盤。
    安全帽：同一頂帽子用同一組燈光算兩次（scripts/admin/helmet.py），一張只有塑膠本身的明暗、一張只有反光和帽帶；單位的顏色乘上去、再把反光加回來，任何顏色都像真的塑膠。
    架子：鋼板的紋路取自掃描（scripts/admin/build.py）。輪班轉盤：一天一齒的鋼齒輪，光不跟著轉。 */
 (function(root){
 'use strict';
-const TONE={'早':'#3fd08f','中':'#f5a83c','晚':'#8d7bff','休':'#8ea6bd'},V='486';
+const TONE={'早':'#3fd08f','中':'#f5a83c','晚':'#8d7bff','休':'#8ea6bd'},V='487';
 if(typeof document==='undefined'||!document.createElement)return;
 const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches,clamp=(v,a,b)=>v<a?a:v>b?b:v;
 
