@@ -161,7 +161,7 @@ body.v4 .v4-rots .v4-rot {
 }
 body.v4 .v4-rots .v4-rot-badge {
   align-content:center;gap:3px;width:50px;height:58px;border-radius:15px;
-  color:var(--ds-ice);background:linear-gradient(145deg,#112f53,#061731);
+  color:var(--ds-ice);background:linear-gradient(145deg,var(--land1,#1d3350),var(--ink2,#0c1628));
   box-shadow:inset 0 3px 6px #020b209c,inset 0 -1px 1px #daefff3b;
 }
 body.v4 .v4-rot-badge strong {font-size:1.34rem;color:#fff}
@@ -209,7 +209,7 @@ html body.v4 .v4-setup #unitSel,html body.v4 .screen-more .v4-legacy #unitChg {
   background:#10233f!important;color:#eff7ff!important;border-color:#bce8ff50!important;
   -webkit-text-fill-color:#eff7ff;
 }
-html body.v4 .v4-setup #unitSel:disabled {opacity:1;background:#263957!important;-webkit-text-fill-color:var(--ds-tone)}
+html body.v4 .v4-setup #unitSel:disabled {opacity:1;background:color-mix(in srgb,var(--ink2,#0c1628) 70%,transparent)!important;-webkit-text-fill-color:var(--ds-tone)}
 html body.v4 .v4-setup>.v4-setup-card.ds-annual {padding-block:4px}
 /* Theme and weather choices reuse the same local skies as the live stage. */
 html body.v4 #ds-more-appearance .v4-seg button {

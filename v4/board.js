@@ -68,9 +68,9 @@ void main(){
   vec3 A=accent(kind);
   vec3 lo,hi;
   if(kind<.5){lo=vec3(.045,.060,.085);hi=vec3(.090,.115,.150);}
-  else if(kind<1.5){lo=vec3(.012,.115,.092);hi=vec3(.040,.270,.205);}
-  else if(kind<2.5){lo=vec3(.230,.100,.025);hi=vec3(.500,.250,.070);}
-  else if(kind<3.5){lo=vec3(.085,.062,.235);hi=vec3(.215,.165,.480);}
+  else if(kind<1.5){lo=vec3(.010,.100,.080);hi=vec3(.026,.172,.134);}
+  else if(kind<2.5){lo=vec3(.200,.085,.022);hi=vec3(.330,.155,.044);}
+  else if(kind<3.5){lo=vec3(.075,.055,.215);hi=vec3(.150,.112,.360);}
   else{lo=vec3(.040,.058,.088);hi=vec3(.095,.128,.175);}
   // 透得到後面：休假最淡，上班的日子實一點
   // Depth inside the glass: shift the inner layer against the view and the phone's tilt.
@@ -104,7 +104,7 @@ void main(){
       else base+=vec3(.85,.92,1.)*smoothstep(.5,.75,vn(in1*.2+vec2(sin(t*.7),-t*1.6)))*.16;
     }
   }
-  if(heat>=0.&&front)base=mix(vec3(.050,.095,.175),mix(vec3(.66,.34,.07),vec3(.80,.15,.12),clamp((heat-1.)/3.,0.,1.)),clamp(heat,0.,1.)*.92)*(1.12-.42*g);
+  if(heat>=0.&&front)base=mix(vec3(.050,.095,.175),mix(vec3(.42,.195,.042),vec3(.55,.105,.085),clamp((heat-1.)/3.,0.,1.)),clamp(heat,0.,1.)*.92)*(1.12-.42*g);
   float metal=0.;
   if(today){float sw=fract(t*.13)*5.-1.6;base=mix(vec3(1.,.955,.87),vec3(.93,.80,.58),smoothstep(-.1,1.05,g));base+=vec3(1.,.97,.88)*exp(-pow((uv.x+uv.y*.55-sw)*3.2,2.))*.30;A=vec3(1.,.90,.70);metal=.12;}
   if(adj&&!today)base=mix(vec3(dot(base,vec3(.33))),base,.42)*.50;

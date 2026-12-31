@@ -8,7 +8,6 @@ body.v4{
   --panel-press:inset 0 1px 1px #effaff8c,inset 0 -2px 1px #123b6240,0 3px 0 #04132670,0 6px 14px #010d2433;
   --panel-blue:var(--g-primary);
 }
-html:not([data-theme=dark]) body.v4{--panel-top:#1f4169;--panel-base:#102544}
 html body.v4 #mr .modal-bg>.modal-sheet,html body.v4 .wx-detail>.wx-detail-sheet,
 html body.v4 #v4-dialog .v4-dlg,html body.v4 dialog.v4-guide{
   color-scheme:dark;scrollbar-width:thin;
@@ -55,7 +54,7 @@ html body.v4 #mr .modal-sheet .share-actions .share-primary{
 html body.v4 #mr .modal-sheet :is(input:not([type=checkbox],[type=radio],[type=range]),select,textarea),
 html body.v4 #v4-dialog .v4-dlg input,html body.v4 .v4-guide select{
   color-scheme:dark;color:#eff7ff!important;
-  background-color:#0b1a31!important;border-color:var(--panel-rim)!important;
+  background-color:color-mix(in srgb,var(--ink2,#0c1628) 90%,transparent)!important;border-color:var(--panel-rim)!important;
   box-shadow:inset 0 2px 6px #020c1b8c,0 1px 0 #d0eeff30!important;
   font-size:1rem!important;border-radius:13px!important;
 }
@@ -258,7 +257,7 @@ html body.v4 #v4-dialog .x-alre[aria-checked=true] i{background:linear-gradient(
 html body.v4 #v4-dialog .x-alre[aria-checked=true] i::after{translate:21px 0}
 html body.v4 #v4-dialog .x-aldlg [hidden]{display:none!important}
 html body.v4 #v4-dialog .x-aldlg .v4-dlg-note{margin-top:12px;font-size:.875rem;line-height:1.55;color:#c6d9ee;text-wrap:pretty}
-html body.v4 #v4-dialog .x-aldlg .v4-dlg-actions{position:sticky;bottom:-12px;margin:6px -16px 0;padding:10px 16px 16px;border-radius:0 0 23px 23px;background:linear-gradient(#10254400,var(--panel-base) 26%)}
+html body.v4 #v4-dialog .x-aldlg .v4-dlg-actions{position:sticky;bottom:-12px;margin:6px -16px 0;padding:10px 16px 16px;border-radius:0 0 23px 23px;background:linear-gradient(transparent,var(--panel-base) 26%)}
 /* 請假表單：特休還剩多少，跟著所選時段即時算 */
 html body.v4 #mr .x-alq{display:flex;align-items:center;gap:10px;margin:8px 0 12px;padding:10px 10px 10px 14px;border-radius:17px;border:1px solid #7fe8bd4d;background:linear-gradient(150deg,#4fcf9b2e,#1c4a4a2b);box-shadow:var(--panel-edge)}
 html body.v4 #mr .x-alq[hidden]{display:none}

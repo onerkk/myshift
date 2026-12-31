@@ -85,7 +85,18 @@
   // 沒有 WebGL 時的底圖：台南北門井仔腳瓦盤鹽田的實景照片（來源見 images/scene/ATTRIBUTION.md），天空是實拍
   const PLATES=Object.fromEntries(['day','night','overcast','storm'].map(k=>[k,`images/scene/plate-${k}.webp`]));
 
-  root.NatureEffects={classify,solarPosition,moonPhase,visualState,windTransport,create:function(){
+  /* 玻璃和面板的顏色從眼前的實景取（v481）。px 是縮到很小的畫面（RGBA，由上到下）。
+     sky、land：天空與地面那一截的顏色，壓到夠暗、讓白字看得清楚；gb：背景越亮，玻璃後面就壓得越暗，晚上反而放亮。
+     改這裡的數字之後跑 scripts/preview/contrast.py，它會量每一行字和背後畫面的對比。 */
+  function ambient(px,w,h){
+    const luma=c=>.299*c[0]+.587*c[1]+.114*c[2],NAVY=[23,34,52];
+    const part=(a,b)=>{const c=[0,0,0],l=[];for(let y=a;y<b;y++)for(let x=0;x<w;x++){const i=(y*w+x)*4;for(let k=0;k<3;k++)c[k]+=px[i+k];l.push(luma([px[i],px[i+1],px[i+2]]))}l.sort((p,q)=>p-q);return{c:c.map(v=>v/l.length),hi:l[Math.floor((l.length-1)*.85)]/255}};
+    const dark=q=>{const y=Math.max(1,luma(q.c)),L=30+16*Math.min(1,q.hi/.8),w1=Math.min(1,y/36);return'#'+q.c.map((v,k)=>{const t=clamp(L+(v-y)*L/y*1.3,0,255);return Math.round(NAVY[k]+(t-NAVY[k])*w1).toString(16).padStart(2,'0')}).join('')};
+    const sky=part(0,Math.max(1,Math.round(h*.4))),land=part(Math.round(h*.35),h),hi=Math.max(land.hi,sky.hi*.9);
+    // nd：頁首那一段天空套上漸層減光鏡（像攝影師拍天空那樣），雲和顏色都還在，白字才看得清楚
+    return{sky:dark(sky),land:dark(land),bright:Math.round(hi*100)/100,gb:Math.round(clamp(.54/Math.max(.02,hi),.55,1.2)*100)/100,nd:Math.round(clamp(.35/Math.max(.02,sky.hi),.38,1)*100)/100};
+  }
+  root.NatureEffects={classify,solarPosition,moonPhase,visualState,windTransport,ambient,create:function(){
     let canvas,sky,ctx,bg,w=0,h=0,raf=0,last=0,time=0,frameCount=0,accum=0,dprFx=1,dprSky=1;
     let details={},weatherState=visualState(null),solar=null;
     let flow=windTransport(null,0,0),lastScene='',lastHud='',lastEvidence='',lastEvidenceNode=null;
@@ -110,9 +121,16 @@
     const glassMode=()=>{if(typeof document!=='undefined'&&document.documentElement.classList)document.documentElement.classList.toggle('glass-lite',glassLite||effLevel()==='subtle')};
     /* 背後實景的小色塊（48 像素）：面板和不透明玻璃拿它當底，顏色就和眼前的風景一致，不用再即時模糊 */
     let swatchAt=-1e9,swatchKey='',swCv=null;
-    function swatch(){
-      const G=root.SkyGL,src=G&&G.canvas&&G.canvas(),V=root.MyShiftVista;if(!src||!src.width||G.busy())return;const key=(V&&V.shown?V.shown.id:'')+'|'+Math.round((elNow||0)/3)+'|'+Math.round(cloudBlend*4);if(key===swatchKey&&time-swatchAt<120)return;if(time-swatchAt<4)return;swatchAt=time;swatchKey=key;
-      try{swCv=swCv||[document.createElement('canvas'),document.createElement('canvas')];const[a,b]=swCv,x=a.getContext('2d'),y=b.getContext('2d');a.width=9;a.height=16;b.width=48;b.height=86;x.imageSmoothingQuality=y.imageSmoothingQuality='high';x.drawImage(src,0,0,9,16);y.drawImage(a,0,0,48,86);document.documentElement.style.setProperty('--scene','url('+b.toDataURL('image/jpeg',.8)+')')}catch(e){}
+    const paintAmbient=q=>{const S=typeof document!=='undefined'&&document.documentElement&&document.documentElement.style;if(!S||!S.setProperty||!q||!/^#[0-9a-f]{6}$/.test(q.sky)||!/^#[0-9a-f]{6}$/.test(q.land)||!(q.gb>0))return;S.setProperty('--amb',q.sky);S.setProperty('--land',q.land);S.setProperty('--gb',String(q.gb));S.setProperty('--nd',String(q.nd||.6))};
+    let amb='';try{amb=localStorage.getItem('myshift.amb')||'';paintAmbient(JSON.parse(amb||'null'))}catch(e){} // 先用上次的顏色，畫面不會一打開就變色
+    /* 眼前實景的小樣：整個畫面縮成 9×16 取顏色（ambient），再放大成 48×86 給面板當底。
+       staged＝拖著太陽或時間軸在看別的時刻：只更新玻璃和減光鏡，不存起來，放開後馬上換回現在的顏色 */
+    function swatch(staged){
+      const G=root.SkyGL,src=G&&G.canvas&&G.canvas(),V=root.MyShiftVista;if(!src||!src.width||G.busy())return;
+      const key=(staged?'~':'')+(V&&V.shown?V.shown.id:'')+'|'+Math.round((elNow||0)/3)+'|'+Math.round(cloudBlend*4),wait=staged?.3:swatchKey[0]==='~'?.3:4;if(!staged&&key===swatchKey&&time-swatchAt<120)return;if(time-swatchAt<wait)return;swatchAt=time;swatchKey=key;
+      try{swCv=swCv||[document.createElement('canvas'),document.createElement('canvas')];const[a,b]=swCv,x=a.getContext('2d',{willReadFrequently:true});if(a.width!==9){a.width=9;a.height=16}x.imageSmoothingQuality='high';x.drawImage(src,0,0,9,16);
+        const q=ambient(x.getImageData(0,0,9,16).data,9,16),t=JSON.stringify(q);if(t!==amb){amb=t;paintAmbient(q);if(!staged)try{localStorage.setItem('myshift.amb',t)}catch(e){}}
+        if(staged)return;const y=b.getContext('2d');b.width=48;b.height=86;y.imageSmoothingQuality='high';y.drawImage(a,0,0,48,86);document.documentElement.style.setProperty('--scene','url('+b.toDataURL('image/jpeg',.8)+')')}catch(e){}
     }
     // Low-memory phones start one step lighter for this session; the budget loop can still move either way.
     try{const mem=navigator.deviceMemory;if(mem&&mem<=2)sessionLevel=level==='rich'?'balanced':level==='balanced'?'subtle':'';}catch(e){}
@@ -545,7 +563,7 @@
       drawSignature(weather?m:'none',phase,name,glSky);
       if(!reduced.matches)drawBeads(dt,m);
       if(!bare()){ctx.globalCompositeOperation='destination-out';ctx.drawImage(mask,0,0,w,h);ctx.globalCompositeOperation='source-over'}
-      if(fresh&&!inVista()&&!inStage()&&!stageView&&!preview)swatch();
+      if(fresh&&!inVista()&&!inStage()&&!preview)swatch(!!stageView);
       if(fresh&&inStage())root.MyShiftDiorama.paint(canvas); // 逐時與潮汐面板：把剛畫好的那一塊拿過去
     }
     // Sliding glass pill under the active dock item.

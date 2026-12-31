@@ -40,3 +40,18 @@ test('glass: a phone that cannot keep up gets solid panels instead of blur',()=>
   // Chrome fades a blur out along the right and lower edge, so the blurred layer must be larger than the panel and clipped back
   for(const m of css.matchAll(/([^{}]*)::before\{([^}]*backdrop-filter:var\(--g-blur\)[^}]*)\}/g)){assert.match(m[2],/inset:0 calc\(var\(--ex\)\*-1\) calc\(var\(--ey\)\*-1\) 0/,m[1].slice(-80));assert.match(m[2],/clip-path:inset\(0 var\(--ex\) var\(--ey\) 0/)}
 });
+test('glass takes its colour from the scene: bright scenes are held back, night is let through, white text always has something dark behind it',()=>{
+  const c={window:{},Math,Date,Number,Intl,setTimeout,document:undefined};c.window=c;vm.createContext(c);vm.runInContext(read('nature-effects.js'),c);const f=c.NatureEffects.ambient;
+  const pic=(top,low)=>{const px=new Uint8ClampedArray(9*16*4);for(let y=0;y<16;y++)for(let x=0;x<9;x++)px.set([...(y<7?top:low),255],(y*9+x)*4);return f(px,9,16)};
+  const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),luma=h=>{const[r,g,b]=rgb(h);return .299*r+.587*g+.114*b};
+  const fog=pic([205,208,212],[190,194,198]),noon=pic([90,150,215],[120,130,90]),dusk=pic([235,170,110],[150,95,60]),night=pic([12,18,34],[8,10,16]);
+  for(const q of [fog,noon,dusk,night])for(const h of [q.sky,q.land]){assert.match(h,/^#[0-9a-f]{6}$/);assert.ok(luma(h)<=52,h+' stays dark enough for white text')}
+  assert.ok(fog.gb<noon.gb&&noon.gb<night.gb,'the brighter the scene, the more the glass holds back');assert.ok(night.gb>=1,'city lights shine through at night');assert.equal(night.nd,1,'no filter on a night sky');assert.ok(fog.nd<.5);
+  const n=rgb(noon.sky),d=rgb(dusk.sky);assert.ok(n[2]>n[0]+20,'blue sky, blue shade');assert.ok(d[0]>d[2]+10,'sunset, warm shade');
+  const blank=f(new Uint8ClampedArray(9*16*4),9,16);assert.match(blank.sky,/^#[0-9a-f]{6}$/);assert.ok(Number.isFinite(blank.gb)&&Number.isFinite(blank.nd));
+});
+test('no page writes its own solid blue panel any more: colours come from the scene tokens',()=>{
+  const css=read('v4/real.css').replace(/\/\*[\s\S]*?\*\//g,'');
+  assert.match(css,/--g-tint:linear-gradient\(178deg,color-mix\(in srgb,var\(--ink1\)/);assert.match(css,/--g-blur:blur\(20px\)[^;]*brightness\(var\(--gb,/);assert.match(css,/--g-nd:brightness\(var\(--nd,/);
+  assert.doesNotMatch(css,/data-theme=dark\]\) body\.v4\.studio\{--g-tint/,'day and night share one glass');
+});
