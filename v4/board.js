@@ -303,7 +303,7 @@ function step(dt,now){
 let moonAt=0,moonIs=.5;const moonNow=()=>{if(Date.now()-moonAt>36e5)try{moonAt=Date.now();moonIs=root.NatureEffects.moonPhase(moonAt)}catch{}return moonIs};
 function pose(x){const float=x.lift*13;return {zc:x.half+float+x.z,top:x.half*2+float+x.z}}
 function draw(now){
-  size();const t=(now-t0)/1000%3600,R=rot(),PW=plane.offsetWidth,PH=plane.offsetHeight,q=low()||level>1?0:1;
+  size();const t=(now-t0)/1000%1200,R=rot(),PW=plane.offsetWidth,PH=plane.offsetHeight,q=low()||level>1?0:1;
   const inst=new Float32Array(MAX*16),info=new Float32Array(MAX*4);
   tiles.forEach((x,i)=>{
     if(i>=MAX)return;const p=pose(x),up=x.flip?Math.sin(Math.abs(x.flip))*15:0,vis=x.wait>0&&x.z<-20?0:1,flags=(x.today?1:0)+(x.adj?2:0)+(x.mark?4:0)+(x.dimmed?8:0);
@@ -385,6 +385,7 @@ root.MyShiftBoard={
   release(){if(cam.drag){cam.vdrag=cam.drag*.08;cam.drag=0;moving=true;kick()}},
   touch(key,amp=1){const x=tiles.find(v=>v.key===key);if(!x||still())return;rip[ripAt=(ripAt+1)%4]={x:x.x,y:x.y,t:0,a:amp};x.press=1;moving=true;kick()},
   state:()=>({gl:!!gl,failed,level,ema:Math.round(ema),tiles:tiles.length,weather:live,windows:!!wxp?.ready,unseen:tiles.filter(x=>x.wait>0&&x.z<-20).length,page,cam:{...cam},sky:{...sky},canvas:cv?[cv.width,cv.height]:null}),
+  _age(s){t0-=s*1000}, // tests: as if the page had been open for longer
   _sky(o){Object.assign(sky,o);sky.at=1e12}
 };
 attach();

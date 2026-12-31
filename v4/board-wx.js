@@ -27,7 +27,8 @@ in vec2 vP;flat in vec4 vR,vS,vA,vB;out vec4 o;
 uniform sampler2D uTex;uniform float uTm,uDay,uQ,uStill,uWide,uMoon;
 #define OVER(C,A) {float a_=clamp(A,0.,1.);acc=acc*(1.-a_)+vec4((C)*a_,a_);}
 float h11(float n){return fract(sin(n*127.1+11.7)*43758.5453);}
-float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+// Cells are counted with time: without the wrap the numbers outgrow the phone's precision after some minutes and the rain freezes into stripes.
+float h21(vec2 p){p=mod(p,289.);p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){return vn(p)*.56+vn(p*2.07+7.)*.29+vn(p*4.1+3.)*.15;}
 float rr(vec2 p,vec2 h,float r){vec2 q=abs(p)-h+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}
@@ -91,7 +92,7 @@ void main(){
   }
   float flash=0.;
   if(bolt){
-    float cyc=t*.52+s*7.,k=floor(cyc),ph=cyc-k,side=h11(k+s*9.);flash=exp(-ph*11.)+exp(-abs(ph-.14)*40.)*.8;float after=exp(-ph*2.3);
+    float cyc=t*.52+s*7.,k=floor(cyc),ph=cyc-k,side=h11(mod(k,61.)+s*9.);flash=exp(-ph*11.)+exp(-abs(ph-.14)*40.)*.8;float after=exp(-ph*2.3);
     if(uStill>.5){flash=.30;after=1.;side=.4;}
     float bx=(p.x-h.x*(.34+.22*(side-.5)))/(h.y*1.16)+.5,b=bx>.02&&bx<.98&&u.y>0.&&u.y<1.?texture(uTex,vec2(.5+(bx+(side>.5?1.:0.))*.125,.5+clamp(u.y,.01,.99)*.5)).r:0.;
     c+=vec3(.55,.62,.95)*flash*.62+vec3(.88,.93,1.)*(smoothstep(.34,.96,b)*flash*1.1+pow(b,1.5)*after*1.2);

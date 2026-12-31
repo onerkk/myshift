@@ -81,6 +81,7 @@ test('the window program: nine values in, every edge runs upward, its picture is
   assert.equal(c.MyShiftBoardWx.parse(''),null);assert.equal(c.MyShiftBoardWx.parse('1,2'),null);assert.equal(c.MyShiftBoardWx.parse('0,x,0,0,0,0,0,0,0'),null);
   const p=c.MyShiftBoardWx.parse('3,.5,-.2,0,1,0,0,1,1');assert.equal(p.night,true);assert.equal(p.a.length+p.b.length,8);
   for(const m of src.matchAll(/smoothstep\((-?[\d.]+),(-?[\d.]+),/g))assert.ok(Number(m[1])<Number(m[2]),'reversed smoothstep is undefined in GLSL: '+m[0]);
+  assert.match(src,/float h21\(vec2 p\)\{p=mod\(p,289\.\);/,'cells counted with time stay inside what a phone can tell apart, however long the app has been open');
   const v1=/v4\/board-wx\.js\?v=(\d+)/.exec(read('index.html'))[1];assert.ok(read('sw.js').includes('images/scene/cells.webp?v='+v1));
   assert.ok(read('index.html').indexOf('v4/board-wx.js')<read('index.html').indexOf('v4/board.js'));
 });
