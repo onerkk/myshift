@@ -112,7 +112,8 @@ html body.v4 .r-bar :is(.hero-leave-number,.r-task>span){display:inline-flex;ali
 html body.v4 .r-globe .x-orbit{margin-top:-8px}html body.v4.studio .r-globe .x-readout{top:48px;color:#12233a;background:#ffffffeb;box-shadow:0 10px 22px -8px #000a;font-size:.88rem;font-weight:700;padding:6px 15px}html body.v4 .r-globe .x-head>span{font-size:.8rem;color:#dbe6f6}html body.v4.studio .r-globe .x-clock{top:auto;bottom:12px}html body.v4.studio .r-globe .x-clock button[data-step="0"]{margin-top:16px}html body.v4 .r-globe .x-hours i:nth-child(4){bottom:33px}html body.v4.studio .app-main>.r-globe{padding:4px 9px 12px}
 @media(max-width:380px){html:lang(id) body.v4.studio .r-spot .x-site small{display:none}}
 @media(max-width:345px){html body.v4.studio .r-spot .x-site :is(small,svg){display:none}html body.v4 .r-hero .r-read{font-size:.8rem;padding-inline:12px}html body.v4.studio .r-bar>.r-next{gap:7px;padding-left:9px}html body.v4 .r-next .i3{--is:30px!important}html:lang(id) body.v4 .r-next b{font-size:.86rem;letter-spacing:-.01em}html body.v4.studio .r-bar>button{min-width:56px;padding-inline:8px}html body.v4 .r-prog{gap:0 10px;font-size:.82rem}html body.v4 .r-bar b{font-size:.94rem}}
-@media(max-height:640px){html body.v4 .r-arc{height:112px}html body.v4 .r-free{min-height:56px}}
+/* LINE 內建瀏覽器這種矮的視窗：第一個畫面照樣放得下下一班、請假、行程 */
+@media(max-height:660px) and (orientation:portrait){html body.v4 .r-hero{min-height:calc(100svh - 160px - var(--safe-top))}html body.v4 .r-sky{padding-top:4px}html body.v4.studio .r-hero h1.r-title{font-size:clamp(2.8rem,15.5vw,4rem)}html body.v4.studio .r-hero h1.r-title.text{font-size:clamp(2.4rem,12.6vw,3.3rem)}html body.v4 .r-path{margin-top:0}html body.v4 .r-arc{height:104px}html body.v4 .r-free{min-height:18px}html body.v4 .r-hero .r-ear{bottom:calc(100% - 2px)}}
 
 /* 往下捲時，後面的實景慢慢退暗，卡片之間不會太花 */
 html body.v4 .app-shell[data-screen]::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:#050c18;opacity:.30}
@@ -323,3 +324,19 @@ html body.v4 .v4-month .v4-aday-date strong{font-family:var(--f-display);font-si
 html body.v4 .v4-month .v4-aday.today{box-shadow:inset 0 0 0 1.2px #ffd99b,0 0 18px -6px #ffbf51a6}
 html body.v4 .v4-month[data-cal-mode] .v4-filters button{border:0;border-radius:99px;background:var(--g-key);box-shadow:var(--g-keyedge)}html body.v4 .v4-month[data-cal-mode] .v4-filters button[aria-pressed=true]{background:var(--g-primary)}
 html body.v4.studio :is(.app-shell,#mr) .day-stage .v4-chip.tone-wx{background:linear-gradient(180deg,#3f8fd24d,#2a6aa838),color-mix(in srgb,var(--ink2) 46%,transparent)}html body.v4 .x-sum>i,html body.v4 .x-sum>.out b{color:#fff1ec}html body.v4.studio .x-sky-main strong i{text-shadow:0 0 3px #08111f8c,0 1px 4px #08111fb3}
+
+/* 比手機直放寬的畫面（橫放、平板）：減光鏡鋪滿整個視窗，不要在內容兩側留下直線 */
+@media(min-width:721px){
+ html body.v4{overflow-x:clip}html body.v4.studio .app-shell[data-screen][data-screen] .app-main{overflow:visible}
+ html body.v4 .app-main>.r-hero::before,html body.v4 .app-main>.r-hero::after,html body.v4.studio .app-shell[data-screen=weather] .app-main>.x-sky::before,html body.v4 .v4-month[data-cal-mode]::before,html body.v4.studio .app-shell[data-screen]:is([data-screen=pay],[data-screen=more]) .app-main::before{left:calc(50% - 50vw);right:calc(50% - 50vw)}
+}
+
+/* ── 換頁 ── 卡片從你按的那一邊依序滑進來。只動位置、不動透明度：半透明的時候玻璃的模糊會整片消失，結束時再跳出來 */
+@media(prefers-reduced-motion:no-preference){
+ html:not(.ui-still) body.v4.studio .app-shell[data-enter=r]{--from:46px}html:not(.ui-still) body.v4.studio .app-shell[data-enter=l]{--from:-46px}
+ html:not(.ui-still) body.v4.studio .app-shell[data-enter] :is(.app-main>:not(.v4-month,.r-hero,.x-sky,.v4-pay),.v4-pay>*,.r-hero>:is(.r-path,.r-spot,.r-bar),.r-sky>*,.x-sky>.w-panel,.x-sky-main){animation:page-in .52s cubic-bezier(.16,.88,.22,1) calc(var(--k,0)*38ms) both!important}
+ html:not(.ui-still) body.v4.studio .app-shell[data-enter] :is(.app-main,.v4-pay,.r-sky)>:nth-child(2){--k:1}html:not(.ui-still) body.v4.studio .app-shell[data-enter] :is(.app-main,.v4-pay,.r-sky)>:nth-child(3){--k:2}html:not(.ui-still) body.v4.studio .app-shell[data-enter] :is(.app-main,.v4-pay,.r-sky)>:nth-child(n+4){--k:3}
+ html:not(.ui-still) body.v4.studio .app-shell[data-enter] .r-path{--k:3}html:not(.ui-still) body.v4.studio .app-shell[data-enter] :is(.r-spot,.w-panel){--k:4}html:not(.ui-still) body.v4.studio .app-shell[data-enter] .r-bar{--k:5}
+ /* translate／scale 不用 transform：skin.css 有些卡片寫了 transform:none!important，會蓋過動畫 */
+ @keyframes page-in{from{translate:var(--from,0) 14px;scale:.98}}
+}

@@ -3,7 +3,7 @@
    檔案由 sw.js 下載並逐一核對，全部正確才會換上（app.js 的 controllerchange 重新載入，載入前先問這裡的 ready()）。 */
 (function(root){
 'use strict';
-const VERSION='481',KEY='myshift.ver',MIN=60*1000;
+const VERSION='482',KEY='myshift.ver',MIN=60*1000;
 const zh=()=>typeof lang==='undefined'||lang==='zh',tr=(a,b)=>zh()?a:b,esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 /* 換了什麼：[版本, 圖, 標題, 說明, 標題（印尼文）, 說明（印尼文）, 動作]。最新的放最前面，看過的版本不再提 */
 const NEWS=[

@@ -55,3 +55,9 @@ test('no page writes its own solid blue panel any more: colours come from the sc
   assert.match(css,/--g-tint:linear-gradient\(178deg,color-mix\(in srgb,var\(--ink1\)/);assert.match(css,/--g-blur:blur\(20px\)[^;]*brightness\(var\(--gb,/);assert.match(css,/--g-nd:brightness\(var\(--nd,/);
   assert.doesNotMatch(css,/data-theme=dark\]\) body\.v4\.studio\{--g-tint/,'day and night share one glass');
 });
+test('changing page: cards slide in before the first paint, only by position, and only once',()=>{
+  const js=read('ui-effects.js'),css=read('v4/real.css');
+  assert.match(js,/now\.dataset\.screen !== lastScreen\) \{ sync\(\); return; \}/,'not one frame late');assert.match(js,/delete shell\.dataset\.enter/);
+  const key=/@keyframes page-in\{([^@]*?)\}\}/.exec(css)[1];assert.match(key,/translate:/);assert.doesNotMatch(key,/opacity|transform|filter/,'opacity would switch the blur off while it moves');
+  assert.match(css,/prefers-reduced-motion:no-preference\)\{\s*html:not\(\.ui-still\)[^}]*\[data-enter=r\]/);
+});

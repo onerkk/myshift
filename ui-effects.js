@@ -27,6 +27,9 @@
         const button=items[idx];
         button.style.setProperty('--travel',lastIndex-idx);
         button.classList.add('moved');
+        // Cards come in from the side of the button that was pressed (real.css). Taken off again so later redraws stay still.
+        shell.dataset.enter=idx>lastIndex?'r':'l';
+        setTimeout(()=>{delete shell.dataset.enter},1000);
       }
       lastIndex=idx;
       lastScreen=screen;
@@ -34,6 +37,9 @@
   }
   const app = document.getElementById('app');
   if (app) new MutationObserver(() => {
+    // A new page has to get its entrance before it is painted once, or it shows up at rest for one frame and then jumps.
+    const now = app.querySelector('.app-shell[data-screen]');
+    if (now && now.dataset.screen !== lastScreen) { sync(); return; }
     if (scheduled) return;
     scheduled = true;
     requestAnimationFrame(sync);
